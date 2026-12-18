@@ -90,6 +90,7 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 
 ## Validation status
 - The frontend build and full Rust workspace tests/checks passed on Ubuntu, Windows and macOS in CI run [50258420826](https://github.com/lucamoldovan/open-dmx/actions/runs/50258420826).
+- Reproducible `package-lock.json` and `Cargo.lock` are now committed; the expanded CI workflow uses `npm ci` and `cargo --locked`.
 - That run verified the domain, project schema/migration/atomic replacement, scheduler coalescing/failure isolation, virtual backend and virtual-output Tauri bridge.
 - Later commits add GDTF profile conversion, Art-Net/sACN Tauri commands, native network confirmation and per-universe UI telemetry; those changes are awaiting a separate green CI run.
 - Live Art-Net node and sACN receiver interoperability tests remain pending.

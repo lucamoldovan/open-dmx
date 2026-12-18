@@ -15,7 +15,7 @@ The `feat/desktop-foundation` branch contains the initial frontend/Tauri shell, 
 These are active prototypes awaiting CI and interoperability validation. The virtual backend is software-only and never emits a physical DMX signal. The Overview workspace can explicitly arm Art-Net unicast or sACN network output, but node discovery, interface selection and hardware interoperability are still unverified. Art-Net discovery, full GDTF feature coverage, USB drivers, operator workspaces and physical hardware support are not complete.
 
 ## Run locally
-Prerequisites: Node.js 22+, Rust stable (1.88+ baseline), and platform-specific Tauri 2 development dependencies. CI generates and commits reproducible npm/Cargo lockfiles.
+Prerequisites: Node.js 22+, Rust stable (1.88+ baseline), and platform-specific Tauri 2 development dependencies. `package-lock.json` and `Cargo.lock` are committed; CI verifies them with `npm ci` and `cargo --locked`.
 
 ```bash
 npm install

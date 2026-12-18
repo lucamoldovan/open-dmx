@@ -15,7 +15,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Validate latest full workspace on Windows, macOS and Linux.
 - [ ] Validate native Tauri launch and frontend-to-Rust bridge.
 - [x] Connect the Overview workspace to safe virtual-output start, frame submit, status and stop commands.
-- [ ] Commit reproducible npm/Cargo lockfiles.
+- [x] Generate and commit `package-lock.json` and `Cargo.lock`; CI consumes them with `npm ci` and `cargo --locked`.
 - [ ] Decide repository license before public distribution.
 
 ## M1 — Fixture model and project persistence
@@ -27,7 +27,8 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Same-directory temporary-file atomic-save prototype.
 - [x] First-pass GDTF conversion for single-break 8/16-bit channels, multiple logical channels and DMX function ranges, with explicit warnings.
 - [ ] Extend GDTF mapping for multiple breaks, channel sets/sub-channel sets, geometry tree, wheels, physical descriptions, relations and macros.
-- [ ] Validate atomic replacement and recovery behavior on all target OSes.
+- [x] Validate atomic replacement of an existing project file on Linux, Windows and macOS.
+- [ ] Validate recovery after forced process termination and interrupted writes.
 - [ ] Decide final project container and asset packaging.
 
 ## M2 — Deterministic output pipeline
@@ -36,9 +37,10 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Monotonic fixed-cadence refresh.
 - [x] Bounded universe capacity and latest-frame coalescing.
 - [x] Per-universe send/error counters.
-- [ ] Verify deterministic scheduling and fault handling in CI.
+- [x] Verify scheduler coalescing and per-universe fault isolation in cross-platform CI.
 - [ ] Add frame recording/replay and operator-facing output monitor.
-- [ ] Benchmark 8/16/32 universes and 64-universe stress.
+- [x] Add virtual benchmark harness for 8/16/32/64 test points.
+- [ ] Run and record benchmark measurements on representative Windows, macOS and Linux hardware.
 
 ## M3 — Network output
 **Status:** In progress

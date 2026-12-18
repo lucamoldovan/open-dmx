@@ -122,3 +122,7 @@
 - Added a CI lockfile-preparation job that generates npm/Cargo lockfiles when absent or stale, uploads them for the same workflow run and commits updated lockfiles to feature branches.
 - Frontend and Rust CI jobs now consume the generated lockfiles and use `npm ci` / `cargo --locked`.
 - This removes the need for a local package-registry connection to produce the initial lockfiles.
+
+## 2026-12-18 — Lockfiles committed
+- The lockfile-preparation job generated and committed `package-lock.json` and `Cargo.lock` to the feature branch (commit `b869e4f4faeaa6b06bb2077c2767671612924372`).
+- The latest CI run's lockfile job succeeded and the frontend passed `npm ci` plus `npm run build`; cross-platform Rust jobs are still running.
