@@ -336,6 +336,45 @@ fn import_gdtf_archive(bytes: Vec<u8>, file_name: Option<String>) -> Result<Gdtf
         .map_err(|error| format!("GDTF import failed: {}", error.0))
 }
 
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SerialPortDescriptor {
+    port_name: String,
+    port_type: String,
+}
+
+#[tauri::command]
+fn list_serial_ports() -> Result<Vec<SerialPortDescriptor>, String> {
+    let ports = serialport::available_ports()
+        .map_err(|error| format!("Could not enumerate serial ports: {error}"))?;
+    Ok(ports.into_iter().map(|port| {
+        let port_type = match port.port_type {
+            serialport::SerialPortType::UsbPort(_) => "usb",
+            serialport::SerialPortType::PciPort => "pci",
+            serialport::SerialPortType::BluetoothPort => "bluetooth",
+            serialport::SerialPortType::Unknown => "unknown",
+        };
+        SerialPortDescriptor { port_name: port.port_name, port_type: port_type.into() }
+    }).collect())
+}
+
+#[tauri::command]
+fn start_enttec_pro_output(
+    state: State<'_, AppState>,
+    port_name: String,
+    universe: u32,
+    confirmed_physical_output: bool,
+) -> Result<OutputStatus, String> {
+    if !confirmed_physical_output {
+        return Err("Explicit confirmation is required before starting physical USB-DMX output".into());
+    }
+    let config = EnttecProConfig { port_name, universe: UniverseId(universe) };
+    let driver = EnttecProOutput::new(config)
+        .map_err(|error| format!("Invalid ENTTEC DMX USB Pro configuration: {error}"))?;
+    install_output(&state, driver, "enttec-dmx-usb-pro")
+}
+
 #[tauri::command]
 fn get_output_status(state: State<'_, AppState>) -> OutputStatus {
     state.output.lock().ok()
