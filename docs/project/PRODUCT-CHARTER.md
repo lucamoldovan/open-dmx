@@ -1,6 +1,6 @@
 # Open DMX — Product Charter
 
-**Status:** Draft for discussion  
+**Status:** Product direction approved; detailed scope remains in progress  
 **Last updated:** 2026-12-18
 
 ## 1. Vision
@@ -48,13 +48,21 @@ The functional reference is not proof of proprietary implementation details. Whe
 
 The product is intended to support **Windows, macOS and Linux**. Cross-platform support is a product requirement, not merely a future possibility. The implementation and release process must include platform-specific packaging, testing and hardware compatibility validation.
 
-## 6. Proposed application approach (not yet accepted)
+## 6. Approved application architecture direction
 
-Recommended direction for discussion: a desktop application with a web-technology user interface (React + TypeScript), packaged with Tauri 2, and a native Rust backend for lighting, timing and hardware integration. This is a proposal until the owner approves it after the repository and hardware audit.
+The approved technology stack is:
 
-The main operator application should not depend on a normal browser tab for reliable DMX output. A browser-based Touch client may be provided separately, connected securely to the desktop application's shared engine.
+- **React + TypeScript** for the user interface and interactive workspaces.
+- **Tauri 2** for packaging the desktop application on Windows, macOS and Linux.
+- **Rust** for the native lighting engine, deterministic timing, project services and hardware/protocol integration.
 
-## 6. Success criteria
+The main operator application is a desktop application, not a browser-only website. Its core lighting and DMX output functionality must work locally without requiring an internet connection.
+
+A browser-based Touch client is planned as an option for phones and tablets. Its deployment model, pairing flow and permissions still need to be designed. It must connect securely to the same authoritative lighting engine.
+
+The approved stack is a product-level decision; implementation details and hardware compatibility still require a repository audit and proof-of-concept validation.
+
+## 7. Success criteria
 
 A first usable release should allow an operator to:
 - Create and save a project.
@@ -66,5 +74,3 @@ A first usable release should allow an operator to:
 - Recover a saved project after closing and reopening the app.
 
 Later releases can add advanced effects, timeline programming, synchronization, external mappings, Touch and visualizer functionality.
-
-
