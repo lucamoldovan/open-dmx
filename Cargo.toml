@@ -12,6 +12,7 @@ members = [
   "crates/output-artnet",
   "crates/output-sacn",
   "crates/output-enttec-pro",
+  "crates/network-interfaces",
 ]
 
 [workspace.package]
