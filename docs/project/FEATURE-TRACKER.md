@@ -83,3 +83,10 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Added [Frontend Functional Completion Plan](FRONTEND-FUNCTIONAL-COMPLETION-PLAN.md), which breaks the work into independently auditable vertical slices from project/Setup through Control, programmer, scenes, effects, Show Builder and Touch.
 - Reconfirmed that only Overview is currently interactive. Existing Tauri project/GDTF/network/USB/fixture-rendering commands are backend foundations, not completed frontend workflows.
 - No feature is newly marked Implemented or Tested in this planning commit. The first implementation slice is FE-01 (project lifecycle and Setup foundation); it must pass frontend build and native integration CI before its tracker status is advanced.
+
+
+## Functional frontend implementation — 2026-12-19
+- FE-01 Project/Setup first pass: Implemented, validation pending. Native path-based project open/save and validation, dirty-state protection, GDTF archive import with warnings, fixture profile/mode listing, patch creation/removal with native validation, network-interface inventory, Art-Net discovery and serial-port inventory are now wired into the frontend.
+- FE-02 Control/programmer first pass: Implemented, validation pending. Profile-driven 8/16-bit controls, offline frame rendering and explicit live frame submission are wired to the native engine commands. Multi-logical-channel selection and advanced programmer semantics remain follow-ups.
+- Overview now exposes Virtual, Art-Net, sACN and ENTTEC DMX USB Pro selection with explicit network/physical-output acknowledgement. Open DMX USB is not supported by this driver and is not advertised as supported.
+- No frontend build or native runtime validation is claimed yet: assistant-side clone/build was blocked by unavailable DNS/network access; GitHub Actions run status must be checked. FE-03–FE-09 remain unimplemented.
