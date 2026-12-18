@@ -309,6 +309,31 @@ fn stop_output(state: State<'_, AppState>) -> Result<(), String> {
     Ok(())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sacn_cid_is_created_once_and_reused_across_starts() {
+        let directory = tempfile::tempdir().unwrap();
+        let first = load_or_create_sacn_cid(directory.path()).unwrap();
+        let second = load_or_create_sacn_cid(directory.path()).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(
+            fs::read_to_string(directory.path().join("sacn-cid.txt")).unwrap(),
+            first.to_string()
+        );
+    }
+
+    #[test]
+    fn invalid_persisted_sacn_cid_is_reported_instead_of_silently_rotated() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("sacn-cid.txt"), "not-a-uuid").unwrap();
+        assert!(load_or_create_sacn_cid(directory.path()).unwrap_err().contains("invalid"));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
