@@ -41,7 +41,7 @@ No device in this matrix is currently marked Supported.
 - Crate: `crates/output-enttec-pro`.
 - Protocol: ENTTEC Pro widget framing (0x7E start, Label 0x06, little-endian payload length 513, Null START Code 0x00, 512 slots, 0xE7 end).
 - Serial transport: explicitly selected OS serial-port path; 57600 is the documented virtual-COM setting for this widget and does not control USB bus speed.
-- Application mapping: exactly one application universe per configured driver instance.
+- Application mapping: exactly one application universe per configured driver instance. The adapter sends only when frame contents change; the hardware buffer handles continuous DMX output between updates.
 - Native commands: enumerate serial ports; start the selected Pro output only after explicit physical-output confirmation.
 - Current stop behavior: closes the serial handle and does not inject a blackout. This is intentionally not presented as a validated safe-stop policy.
 - Tests: packet framing and config validation only. No USB device, DMX analyzer or real fixture test has been performed.
