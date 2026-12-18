@@ -16,15 +16,20 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Domain | Canonical fixture profile model | Tested | 8/16-bit physical channels, multiple logical channels, modes and functions; all-platform CI passed |
 | Domain | Fixture profile validation | Tested | Footprint, offsets, overlaps, default/function ranges covered by tests |
 | Domain | Fixture patch overlap validation | Tested | Project-level same-universe overlap tests pass across CI platforms |
-| Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |\n| Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; serialization/build validation pending |
-| Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |\n| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; latest integration awaits cross-platform CI |
+| Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |
+| Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; serialization/build validation pending |
+| Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |
+| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; latest integration awaits cross-platform CI |
 | Persistence | Atomic project save | Tested | Same-directory tempfile save and replacement test passed on Linux, Windows and macOS CI |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
 | Output | Virtual backend | Tested | In-memory backend and Tauri Overview bridge compile/tests pass; local desktop runtime still pending |
-| Output | Output scheduler | Tested | Dedicated thread, monotonic ticks, coalescing, universe cap, per-universe counters and failure-isolation tests pass on all CI platforms |\n| Output | Atomic multi-universe batch submission | In progress | Whole-batch capacity preflight and all-or-nothing pending-frame updates added; tests await CI |\n| Engine | Fixture-to-DMX frame compiler | In progress | Profile validation, patch overlap checks, explicit logical-channel controls, 8/16-bit MSB-first encoding and universe isolation; tests await CI |
+| Output | Output scheduler | Tested | Dedicated thread, monotonic ticks, coalescing, universe cap, per-universe counters and failure-isolation tests pass on all CI platforms |
+| Output | Atomic multi-universe batch submission | In progress | Whole-batch capacity preflight and all-or-nothing pending-frame updates added; tests await CI |
+| Engine | Fixture-to-DMX frame compiler | In progress | Profile validation, patch overlap checks, explicit logical-channel controls, 8/16-bit MSB-first encoding and universe isolation; tests await CI |
 | Output | Scheduler failure isolation and diagnostics | Tested | Fault-injection tests pass; per-universe counters exposed through native status and Overview UI (latest UI CI pending) |
 | Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation passed in run 50260506383; network interoperability remains pending |
-| Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |\n| Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller supplies interface/broadcast IPv4; service/Tauri tests await CI |
+| Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |
+| Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller supplies interface/broadcast IPv4; service/Tauri tests await CI |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
 | Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map configuration and UI arming; interface binding/interoperability pending |
 | Output | USB buffered serial | Not started | Exact models and OS matrix required |
