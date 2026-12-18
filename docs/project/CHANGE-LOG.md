@@ -113,3 +113,7 @@
 - Frontend build, full Rust workspace tests and full Rust workspace checks passed on Ubuntu, Windows and macOS.
 - This run covered the 512-slot domain, fixture model, project schema/migration/atomic replacement tests, scheduler coalescing/failure isolation, virtual output and the virtual-output Tauri bridge.
 - Later commits add the GDTF first-pass converter, network Tauri commands, native network confirmation and per-universe UI telemetry; those later changes require their own green CI run.
+
+## 2026-12-18 — Art-Net IPv4 validation CI fix
+- Cross-platform CI caught that the IPv6 rejection test had been added before the corresponding validation branch was committed.
+- Added the missing IPv4-only validation to ArtNetConfig; the Windows failure is fixed in source and the cross-platform suite is being rerun.

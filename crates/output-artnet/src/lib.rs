@@ -22,6 +22,9 @@ impl ArtNetConfig {
         if self.target.port() != ARTNET_UDP_PORT {
             return Err(format!("Art-Net uses UDP port {ARTNET_UDP_PORT}"));
         }
+        if !self.target.is_ipv4() {
+            return Err("This Art-Net adapter currently supports IPv4 targets only".into());
+        }
         if matches!(self.target, SocketAddr::V4(address) if address.ip().is_broadcast()) {
             return Err("Art-Net 4 ArtDmx output must use a unicast target".into());
         }
