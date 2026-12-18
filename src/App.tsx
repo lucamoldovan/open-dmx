@@ -182,6 +182,41 @@ export default function App() {
     updateProject({ ...project, fixture_groups: project.fixture_groups.filter((g) => g.id !== groupId) });
     if (selectedGroup === groupId) setSelectedGroup("");
   }
+  function captureScene() {
+    if (!project) { setError("Create or open a project first."); return; }
+    if (!project.patches.length) { setError("Patch fixtures before capturing a scene."); return; }
+    const name = sceneName.trim();
+    if (!name) { setError("Enter a scene name."); return; }
+    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.map((item) => ({ patch_id: item.patch_id, channel_index: item.channel_index, logical_channel_index: item.logical_channel_index, value: item.value })) };
+    updateProject({ ...project, scenes: [...project.scenes, scene] });
+    setSelectedScene(scene.id);
+    setSceneName(`Scene ${project.scenes.length + 2}`);
+  }
+  function recallScene(sceneId: string) {
+    if (!project) return;
+    const scene = project.scenes.find((item) => item.id === sceneId);
+    if (!scene) return;
+    const values: Record<string, number> = {};
+    const logical: Record<string, number> = {};
+    for (const item of scene.values) {
+      const selectionKey = `${item.patch_id}:${item.channel_index}`;
+      logical[selectionKey] = item.logical_channel_index;
+      values[`${selectionKey}:${item.logical_channel_index}`] = item.value;
+    }
+    setControlValues(values);
+    setSelectedLogicalChannels(logical);
+    setSelectedScene(scene.id);
+    setSelectedPatch(scene.values[0]?.patch_id ?? project.patches[0]?.id ?? "");
+    setSelectedGroup("");
+    setControlMode("fixtures");
+    setPreview([]);
+    setNotice(`Scene "${scene.name}" recalled into the programmer. No DMX was transmitted.`);
+  }
+  function deleteScene(sceneId: string) {
+    if (!project || !window.confirm("Delete this saved scene snapshot?")) return;
+    updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId) });
+    if (selectedScene === sceneId) setSelectedScene("");
+  }
   const selectedPatchData = project?.patches.find((p) => p.id === selectedPatch);
   const selectedProfile = project?.fixture_profiles.find((p) => p.id === selectedPatchData?.profile_id);
   const selectedMode = selectedProfile?.modes.find((m) => m.name === selectedPatchData?.mode_name);
