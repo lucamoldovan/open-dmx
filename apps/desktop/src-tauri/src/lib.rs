@@ -1,6 +1,7 @@
 use std::{collections::BTreeMap, net::{Ipv4Addr, SocketAddr}, sync::Mutex};
 
-use open_dmx_domain::{DmxFrame, UniverseId, DMX_SLOTS_PER_UNIVERSE};
+use open_dmx_domain::{DmxFrame, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
+use open_dmx_engine::{compile_universe_frames, FixtureControl};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
 use open_dmx_output_sacn::{SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
@@ -206,6 +207,24 @@ fn submit_dmx_frame(state: State<'_, AppState>, universe: u32, slots: Vec<u8>) -
         .map_err(|error| format!("{error:?}"))
 }
 
+
+#[tauri::command]
+fn render_and_submit_fixture_controls(
+    state: State<'_, AppState>,
+    profiles: Vec<FixtureProfile>,
+    patches: Vec<FixturePatch>,
+    controls: Vec<FixtureControl>,
+) -> Result<Vec<u32>, String> {
+    let frames = compile_universe_frames(&profiles, &patches, &controls)
+        .map_err(|error| format!("Fixture rendering failed: {error:?}"))?;
+    let universes = frames.keys().map(|universe| universe.0).collect::<Vec<_>>();
+    let output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
+    let active = output.as_ref().ok_or_else(|| "No output backend is running".to_string())?;
+    active.scheduler.handle().submit_frames(frames)
+        .map_err(|error| format!("Could not queue rendered universe frames: {error:?}"))?;
+    Ok(universes)
+}
+
 #[tauri::command]
 fn get_output_status(state: State<'_, AppState>) -> OutputStatus {
     state.output.lock().ok()
@@ -228,7 +247,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, discover_artnet, submit_dmx_frame, get_output_status, stop_output
+            start_sacn_output, discover_artnet, submit_dmx_frame, render_and_submit_fixture_controls, get_output_status, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");
