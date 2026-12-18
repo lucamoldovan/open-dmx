@@ -126,3 +126,16 @@
 ## 2026-12-18 — Lockfiles committed
 - The lockfile-preparation job generated and committed `package-lock.json` and `Cargo.lock` to the feature branch (commit `b869e4f4faeaa6b06bb2077c2767671612924372`).
 - The latest CI run's lockfile job succeeded and the frontend passed `npm ci` plus `npm run build`; cross-platform Rust jobs are still running.
+
+
+## 2026-12-18 — Expanded cross-platform CI verified
+- GitHub Actions run [50260506383](https://github.com/lucamoldovan/open-dmx/actions/runs/50260506383) completed successfully.
+- Lockfile generation, frontend `npm ci` / build, Rust workspace tests and Rust workspace checks passed on Ubuntu, Windows and macOS.
+- The run verifies the GDTF first-pass converter, Art-Net/sACN native commands, network-output confirmation and per-universe telemetry in addition to the earlier foundation.
+- Native Tauri application launch, installers and physical/network interoperability are still not proven by this CI workflow.
+
+## 2026-12-18 — Art-Net discovery packet codec
+- Added a pure ArtPoll request encoder and ArtPollReply parser in `crates/output-artnet/src/discovery.rs`.
+- Parser validates the Art-Net identifier, opcode, minimum 207-byte reply prefix and Art-Net UDP port; it extracts node names/status, MAC, optional BindIndex and output Port-Addresses.
+- Added unit tests for the request packet, node parsing, output-port filtering, unspecified-IP fallback and malformed replies.
+- This is not live discovery: network-interface selection, directed-broadcast calculation, UDP polling, response collection, node lifecycle and subscription-aware routing remain open. The new tests are awaiting cross-platform CI.
