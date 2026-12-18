@@ -4,10 +4,10 @@ import { invoke } from "@tauri-apps/api/core";
 type Backend = "virtual" | "artnet" | "sacn";
 type RuntimeStatus = {
   application: string; version: string; phase: string;
-  outputReady: boolean; outputMode: string; universes: number;
+  coreReady: boolean; outputReady: boolean; outputMode: string; universes: number;
 };
 type OutputStatus = {
-  running: boolean; backend: string; framesReceived: number; framesCoalesced: number;
+  running: boolean; driverState: string; backend: string; framesReceived: number; framesCoalesced: number;
   framesRejected: number; framesSent: number; sendErrors: number; ticks: number;
   activeUniverses: number; lastError: string | null;
   perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[];
@@ -16,10 +16,10 @@ type UniverseMapping = { applicationUniverse: number; protocolUniverse: number }
 
 const initialRuntime: RuntimeStatus = {
   application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…",
-  outputReady: false, outputMode: "not-configured", universes: 0,
+  coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0,
 };
 const initialOutput: OutputStatus = {
-  running: false, backend: "not-configured", framesReceived: 0, framesCoalesced: 0,
+  running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0,
   framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0,
   activeUniverses: 0, lastError: null, perUniverse: [],
 };
@@ -121,13 +121,21 @@ export default function App() {
 
   const stopOutput = () => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); });
   function sendTestFrame() {
-    const slots = Array.from({ length: 512 }, () => 0);
-    slots[0] = 255; slots[1] = 128; slots[2] = 64;
-    return runCommand(() => invoke("submit_dmx_frame", { universe: 1, slots }));
+    return runCommand(async () => {
+      const universe = backend === "artnet"
+        ? parseMappings(artnetMappings)[0].applicationUniverse
+        : backend === "sacn"
+          ? parseMappings(sacnMappings)[0].applicationUniverse
+          : 1;
+      const slots = Array.from({ length: 512 }, () => 0);
+      slots[0] = 255; slots[1] = 128; slots[2] = 64;
+      await invoke("submit_dmx_frame", { universe, slots });
+    });
   }
 
   const outputIsVirtual = output.backend === "virtual" || output.backend === "virtual-test";
-  const coreLabel = error ? "CORE ERROR" : runtime.outputReady ? "CORE READY" : "CORE STARTING";
+  const outputFaulted = output.driverState === "faulted";
+  const coreLabel = runtime.coreReady ? "CORE READY" : "CORE STARTING";
 
   return (
     <div className="app-shell">
@@ -139,8 +147,8 @@ export default function App() {
         <div className="toolbar-divider" />
         <div className="project-name"><span>PROJECT</span><strong>No project open</strong></div>
         <div className="toolbar-spacer" />
-        <div className="toolbar-status"><i className={error ? "lamp fault" : runtime.outputReady ? "lamp ready" : "lamp"} />{coreLabel}</div>
-        <div className="toolbar-status"><i className={output.running ? "lamp ready" : "lamp"} />{output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
+        <div className="toolbar-status"><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{coreLabel}</div>
+        <div className="toolbar-status"><i className={outputFaulted ? "lamp fault" : output.running ? "lamp ready" : "lamp"} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
         <div className="toolbar-version">v{runtime.version}</div>
       </header>
 
@@ -169,7 +177,7 @@ export default function App() {
             <section className="main-console">
               <div className="section-heading">
                 <div><span className="section-label">OUTPUT SYSTEM</span><h1>DMX output</h1></div>
-                <div className={output.running ? "running-label is-running" : "running-label"}><i />{output.running ? "RUNNING" : "STOPPED"}</div>
+                <div className={outputFaulted ? "running-label is-faulted" : output.running ? "running-label is-running" : "running-label"}><i />{outputFaulted ? "FAULTED" : output.running ? "RUNNING" : "STOPPED"}</div>
               </div>
 
               <div className="output-selector">
@@ -212,7 +220,7 @@ export default function App() {
 
             <aside className="monitor-panel">
               <div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
-              <div className="monitor-state"><span>Output state</span><strong className={output.running ? "state-on" : ""}>{output.running ? "Active" : "Stopped"}</strong></div>
+              <div className="monitor-state"><span>Output state</span><strong className={outputFaulted ? "state-error" : output.running ? "state-on" : ""}>{outputFaulted ? "Faulted" : output.running ? "Active" : "Stopped"}</strong></div>
               <div className="monitor-state"><span>Driver</span><strong>{output.running ? output.backend : "—"}</strong></div>
               <div className="monitor-state"><span>Active universes</span><strong>{output.activeUniverses}</strong></div>
               <div className="monitor-state"><span>Scheduler ticks</span><strong>{output.ticks.toLocaleString()}</strong></div>
@@ -230,7 +238,7 @@ export default function App() {
             {output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}
           </section>
 
-          <footer className="status-bar"><span><i className={runtime.outputReady ? "lamp ready" : "lamp"} />{runtime.outputReady ? "NATIVE CORE CONNECTED" : "NATIVE CORE NOT READY"}</span><span>{output.running ? `OUTPUT ACTIVE · ${output.backend.toUpperCase()}` : "OUTPUT INACTIVE"}</span><span>{outputIsVirtual && output.running ? "VIRTUAL SESSION" : output.running ? "NETWORK / DEVICE SESSION" : "READY"}</span></footer>
+          <footer className="status-bar"><span><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{runtime.coreReady ? "NATIVE CORE CONNECTED" : "NATIVE CORE NOT READY"}</span><span>{output.running ? `OUTPUT ACTIVE · ${output.backend.toUpperCase()}` : "OUTPUT INACTIVE"}</span><span>{outputIsVirtual && output.running ? "VIRTUAL SESSION" : output.running ? "NETWORK / DEVICE SESSION" : "READY"}</span></footer>
         </main>
       </div>
     </div>
