@@ -1,0 +1,289 @@
+//! Profile-driven fixture value compilation into complete DMX universe frames.
+//!
+//! This crate is deliberately independent of the UI and output protocols. It
+//! translates fixture patches plus explicit logical-channel values into
+//! deterministic 512-slot frames. Output timing and transport remain owned by
+//! the output scheduler and drivers.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use open_dmx_domain::{
+    DmxFrame, FixturePatch, FixtureProfile, UniverseId,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FixtureControl {
+    pub patch_id: String,
+    /// Zero-based index into the selected fixture mode's physical channels.
+    pub channel_index: usize,
+    /// Zero-based logical-channel index on that physical channel.
+    pub logical_channel_index: usize,
+    /// 8-bit values are 0..=255; 16-bit values are 0..=65535.
+    pub value: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineError {
+    DuplicateProfileId(String),
+    DuplicatePatchId(String),
+    MissingProfile { patch_id: String, profile_id: String },
+    MissingMode { patch_id: String, mode_name: String },
+    InvalidPatchFootprint(String),
+    OverlappingPatches { first: String, second: String, universe: u32 },
+    UnknownPatch(String),
+    ChannelOutOfRange { patch_id: String, channel_index: usize },
+    LogicalChannelOutOfRange { patch_id: String, channel_index: usize, logical_channel_index: usize },
+    ValueOutOfRange { patch_id: String, channel_index: usize, value: u16, maximum: u16 },
+    ConflictingPhysicalChannelControl { patch_id: String, channel_index: usize },
+}
+
+#[derive(Debug, Clone)]
+struct ResolvedPatch<'a> {
+    patch: &'a FixturePatch,
+    mode: &'a open_dmx_domain::FixtureMode,
+}
+
+fn resolve_patches<'a>(
+    profiles: &'a [FixtureProfile],
+    patches: &'a [FixturePatch],
+) -> Result<Vec<ResolvedPatch<'a>>, EngineError> {
+    let mut profile_map = BTreeMap::new();
+    for profile in profiles {
+        if profile_map.insert(profile.id.as_str(), profile).is_some() {
+            return Err(EngineError::DuplicateProfileId(profile.id.clone()));
+        }
+    }
+
+    let mut patch_ids = BTreeSet::new();
+    let mut resolved = Vec::with_capacity(patches.len());
+    for patch in patches {
+        if !patch_ids.insert(patch.id.as_str()) {
+            return Err(EngineError::DuplicatePatchId(patch.id.clone()));
+        }
+        let profile = profile_map.get(patch.profile_id.as_str()).ok_or_else(|| {
+            EngineError::MissingProfile {
+                patch_id: patch.id.clone(),
+                profile_id: patch.profile_id.clone(),
+            }
+        })?;
+        let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name)
+            .ok_or_else(|| EngineError::MissingMode {
+                patch_id: patch.id.clone(),
+                mode_name: patch.mode_name.clone(),
+            })?;
+        if patch.address.footprint() != mode.footprint {
+            return Err(EngineError::InvalidPatchFootprint(patch.id.clone()));
+        }
+        resolved.push(ResolvedPatch { patch, mode });
+    }
+
+    for (index, left) in resolved.iter().enumerate() {
+        for right in resolved.iter().skip(index + 1) {
+            if left.patch.universe == right.patch.universe
+                && left.patch.address.start() <= right.patch.address.end()
+                && right.patch.address.start() <= left.patch.address.end()
+            {
+                return Err(EngineError::OverlappingPatches {
+                    first: left.patch.id.clone(),
+                    second: right.patch.id.clone(),
+                    universe: left.patch.universe.0,
+                });
+            }
+        }
+    }
+    Ok(resolved)
+}
+
+/// Compile a full frame for every universe containing a patched fixture.
+///
+/// Each physical channel defaults to the first logical channel's declared
+/// default. A control explicitly selects one logical channel on that physical
+/// channel. At most one control may target a physical channel per fixture;
+/// callers must resolve mutually exclusive logical-channel selection before
+/// rendering. 16-bit values are written coarse/MSB first, then fine/LSB.
+pub fn compile_universe_frames(
+    profiles: &[FixtureProfile],
+    patches: &[FixturePatch],
+    controls: &[FixtureControl],
+) -> Result<BTreeMap<UniverseId, DmxFrame>, EngineError> {
+    let resolved = resolve_patches(profiles, patches)?;
+    let mut profile_frames: BTreeMap<UniverseId, DmxFrame> = BTreeMap::new();
+    let mut seen_controls = BTreeSet::new();
+
+    let mut controls_by_patch: BTreeMap<&str, Vec<&FixtureControl>> = BTreeMap::new();
+    let known_patch_ids: BTreeSet<&str> = resolved.iter().map(|item| item.patch.id.as_str()).collect();
+    for control in controls {
+        if !known_patch_ids.contains(control.patch_id.as_str()) {
+            return Err(EngineError::UnknownPatch(control.patch_id.clone()));
+        }
+        controls_by_patch.entry(control.patch_id.as_str()).or_default().push(control);
+    }
+
+    for item in resolved {
+        let frame = profile_frames.entry(item.patch.universe).or_insert_with(DmxFrame::new);
+        let fixture_controls = controls_by_patch.get(item.patch.id.as_str()).cloned().unwrap_or_default();
+
+        for (channel_index, channel) in item.mode.channels.iter().enumerate() {
+            let matching = fixture_controls.iter().copied()
+                .filter(|control| control.channel_index == channel_index)
+                .collect::<Vec<_>>();
+            if matching.len() > 1 {
+                return Err(EngineError::ConflictingPhysicalChannelControl {
+                    patch_id: item.patch.id.clone(),
+                    channel_index,
+                });
+            }
+
+            let value = if let Some(control) = matching.first() {
+                let logical = channel.logical_channels.get(control.logical_channel_index)
+                    .ok_or_else(|| EngineError::LogicalChannelOutOfRange {
+                        patch_id: item.patch.id.clone(),
+                        channel_index,
+                        logical_channel_index: control.logical_channel_index,
+                    })?;
+                let _ = logical;
+                let maximum = channel.resolution.maximum();
+                if control.value > maximum {
+                    return Err(EngineError::ValueOutOfRange {
+                        patch_id: item.patch.id.clone(),
+                        channel_index,
+                        value: control.value,
+                        maximum,
+                    });
+                }
+                control.value
+            } else {
+                channel.logical_channels[0].default_value
+            };
+
+            let coarse_address = item.patch.address.start() + channel.offsets[0];
+            frame.set(coarse_address, (value >> if channel.offsets.len() == 2 { 8 } else { 0 }) as u8)
+                .map_err(|_| EngineError::InvalidPatchFootprint(item.patch.id.clone()))?;
+            if channel.offsets.len() == 2 {
+                let fine_address = item.patch.address.start() + channel.offsets[1];
+                frame.set(fine_address, (value & 0xff) as u8)
+                    .map_err(|_| EngineError::InvalidPatchFootprint(item.patch.id.clone()))?;
+            }
+            seen_controls.insert((item.patch.id.as_str(), channel_index));
+        }
+
+        if let Some(extra) = fixture_controls.iter().find(|control| control.channel_index >= item.mode.channels.len()) {
+            return Err(EngineError::ChannelOutOfRange {
+                patch_id: item.patch.id.clone(),
+                channel_index: extra.channel_index,
+            });
+        }
+    }
+
+    Ok(profile_frames)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use open_dmx_domain::{
+        ChannelResolution, FixtureChannel, FixtureLogicalChannel, FixtureMode,
+        PatchAddress,
+    };
+
+    fn profile() -> FixtureProfile {
+        FixtureProfile {
+            id: "profile-wash".into(),
+            manufacturer: "Example".into(),
+            model: "Wash".into(),
+            source: None,
+            modes: vec![FixtureMode {
+                name: "Basic".into(),
+                footprint: 3,
+                channels: vec![
+                    FixtureChannel {
+                        name: "Dimmer".into(),
+                        offsets: vec![0],
+                        resolution: ChannelResolution::EightBit,
+                        logical_channels: vec![FixtureLogicalChannel {
+                            attribute: "Dimmer".into(), default_value: 10, functions: vec![],
+                        }],
+                    },
+                    FixtureChannel {
+                        name: "Pan".into(),
+                        offsets: vec![1, 2],
+                        resolution: ChannelResolution::SixteenBit,
+                        logical_channels: vec![
+                            FixtureLogicalChannel { attribute: "Pan".into(), default_value: 0x1234, functions: vec![] },
+                            FixtureLogicalChannel { attribute: "PanFine".into(), default_value: 0x5678, functions: vec![] },
+                        ],
+                    },
+                ],
+            }],
+        }
+    }
+
+    fn patch(id: &str, universe: u32, address: u16) -> FixturePatch {
+        FixturePatch {
+            id: id.into(), profile_id: "profile-wash".into(), mode_name: "Basic".into(),
+            universe: UniverseId(universe), address: PatchAddress::new(address, 3).unwrap(),
+        }
+    }
+
+    #[test]
+    fn compiles_defaults_and_msb_first_sixteen_bit_values() {
+        let frames = compile_universe_frames(&[profile()], &[patch("f1", 1, 10)], &[]).unwrap();
+        let frame = &frames[&UniverseId(1)];
+        assert_eq!(frame.get(10), Some(10));
+        assert_eq!(frame.get(11), Some(0x12));
+        assert_eq!(frame.get(12), Some(0x34));
+    }
+
+    #[test]
+    fn applies_explicit_logical_channel_value_and_keeps_universe_isolation() {
+        let frames = compile_universe_frames(
+            &[profile()],
+            &[patch("f1", 1, 1), patch("f2", 2, 20)],
+            &[FixtureControl { patch_id: "f2".into(), channel_index: 1, logical_channel_index: 1, value: 0xABCD }],
+        ).unwrap();
+        assert_eq!(frames[&UniverseId(1)].get(2), Some(0x12));
+        assert_eq!(frames[&UniverseId(2)].get(21), Some(0xAB));
+        assert_eq!(frames[&UniverseId(2)].get(22), Some(0xCD));
+    }
+
+    #[test]
+    fn rejects_invalid_values_and_conflicting_controls() {
+        let invalid = FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 256 };
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[patch("f1", 1, 1)], &[invalid]),
+            Err(EngineError::ValueOutOfRange { .. })
+        ));
+
+        let controls = [
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 1 },
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 2 },
+        ];
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[patch("f1", 1, 1)], &controls),
+            Err(EngineError::ConflictingPhysicalChannelControl { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_unknown_fixture_channel_and_patch_references() {
+        let unknown_patch = FixtureControl { patch_id: "missing".into(), channel_index: 0, logical_channel_index: 0, value: 1 };
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[patch("f1", 1, 1)], &[unknown_patch]),
+            Err(EngineError::UnknownPatch(_))
+        ));
+
+        let bad_channel = FixtureControl { patch_id: "f1".into(), channel_index: 8, logical_channel_index: 0, value: 1 };
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[patch("f1", 1, 1)], &[bad_channel]),
+            Err(EngineError::ChannelOutOfRange { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_overlapping_patches_before_writing_frames() {
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[patch("f1", 1, 1), patch("f2", 1, 3)], &[]),
+            Err(EngineError::OverlappingPatches { .. })
+        ));
+    }
+}
