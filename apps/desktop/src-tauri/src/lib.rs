@@ -243,6 +243,21 @@ fn submit_dmx_frame(state: State<'_, AppState>, universe: u32, slots: Vec<u8>) -
 }
 
 
+
+#[tauri::command]
+fn render_fixture_controls(
+    profiles: Vec<FixtureProfile>,
+    patches: Vec<FixturePatch>,
+    controls: Vec<FixtureControl>,
+) -> Result<Vec<RenderedUniverseFrame>, String> {
+    let frames = compile_universe_frames(&profiles, &patches, &controls)
+        .map_err(|error| format!("Fixture rendering failed: {error:?}"))?;
+    Ok(frames.into_iter().map(|(universe, frame)| RenderedUniverseFrame {
+        universe: universe.0,
+        slots: frame.slots().to_vec(),
+    }).collect())
+}
+
 #[tauri::command]
 fn render_and_submit_fixture_controls(
     state: State<'_, AppState>,
@@ -340,7 +355,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, discover_artnet, submit_dmx_frame, render_and_submit_fixture_controls,
+            start_sacn_output, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
             get_output_status, stop_output
         ])
