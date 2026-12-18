@@ -35,6 +35,8 @@ pub struct ProjectDocument {
     pub scenes: Vec<FixtureScene>,
     #[serde(default)]
     pub show_cues: Vec<ShowCue>,
+    #[serde(default)]
+    pub touch_pages: Vec<TouchPage>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +70,21 @@ pub struct ShowCue {
     pub scene_id: String,
     pub duration_ms: u32,
     pub fade_ms: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TouchPage {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub buttons: Vec<TouchButton>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TouchButton {
+    pub id: String,
+    pub label: String,
+    pub scene_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -186,6 +203,19 @@ impl ProjectDocument {
             }
         }
 
+        let mut touch_page_ids = BTreeSet::new();
+        let mut touch_button_ids = BTreeSet::new();
+        for page in &self.touch_pages {
+            if page.id.trim().is_empty() || !touch_page_ids.insert(page.id.as_str()) || page.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("touch page {} has an empty name or duplicate/empty ID", page.id)));
+            }
+            for button in &page.buttons {
+                if button.id.trim().is_empty() || !touch_button_ids.insert(button.id.as_str()) || button.label.trim().is_empty() || !scene_ids.contains(button.scene_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("touch page {} contains an invalid button or missing scene reference", page.id)));
+                }
+            }
+        }
+
         for (index, left) in self.patches.iter().enumerate() {
             for right in self.patches.iter().skip(index + 1) {
                 if left.universe == right.universe
@@ -295,6 +325,7 @@ mod tests {
             fixture_groups: Vec::new(),
             scenes: Vec::new(),
             show_cues: Vec::new(),
+            touch_pages: Vec::new(),
         }
     }
 
@@ -334,6 +365,17 @@ mod tests {
         assert_eq!(decode_project(&encoded).unwrap(), document);
         document.show_cues[0].fade_ms = 6000;
         assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("duration/fade")));
+    }
+
+    #[test]
+    fn touch_pages_round_trip_and_require_valid_scene_buttons() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm look".into(), values: vec![] });
+        document.touch_pages.push(TouchPage { id: "page-1".into(), name: "Main".into(), buttons: vec![TouchButton { id: "button-1".into(), label: "Warm".into(), scene_id: "scene-1".into() }] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.touch_pages[0].buttons[0].scene_id = "missing-scene".into();
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing scene")));
     }
 
     #[test]
