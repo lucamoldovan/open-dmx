@@ -73,6 +73,7 @@ export default function App() {
   const [patchAddress, setPatchAddress] = useState("1");
   const [selectedPatch, setSelectedPatch] = useState("");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
+  const [selectedLogicalChannels, setSelectedLogicalChannels] = useState<Record<string, number>>({});
   const [preview, setPreview] = useState<RenderedFrame[]>([]);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [controlMode, setControlMode] = useState<"fixtures" | "manual">("fixtures");
@@ -188,11 +189,12 @@ export default function App() {
       const mode = profile?.modes.find((m) => m.name === patch.mode_name);
       if (!mode) return [];
       return mode.channels.map((channel, index) => {
-        const key = `${patch.id}:${index}`;
-        return { patch_id: patch.id, channel_index: index, logical_channel_index: 0, value: controlValues[key] ?? channel.logical_channels[0]?.default_value ?? 0 };
+        const logical_channel_index = selectedLogicalChannels[`${patch.id}:${index}`] ?? 0;
+        const key = `${patch.id}:${index}:${logical_channel_index}`;
+        return { patch_id: patch.id, channel_index: index, logical_channel_index, value: controlValues[key] ?? channel.logical_channels[logical_channel_index]?.default_value ?? 0 };
       });
     });
-  }, [project, controlValues]);
+  }, [project, controlValues, selectedLogicalChannels]);
   async function renderPreview(live: boolean) {
     if (!project || !project.patches.length) { setError("Patch at least one fixture before rendering controls."); return; }
     await runCommand(async () => {
