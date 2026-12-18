@@ -7,7 +7,7 @@
 
 Create a professional, dependable DMX lighting-control application inspired by the workflows and breadth of Daslight 5. It should let a lighting operator patch fixtures, program looks, build effects, run a live show and operate a simplified control surface.
 
-The project should reproduce functional capabilities and useful workflows, while using original code, branding, assets and a documented project format.
+The project prioritizes functional and workflow fidelity over pixel-for-pixel visual recreation, while using an original professional interface, code, branding, assets and documented project format.
 
 ## 2. Product outcomes
 
@@ -68,7 +68,15 @@ Network output targets include **Art-Net 4** and **sACN / ANSI E1.31**.
 
 This does not promise compatibility with every anonymous USB-DMX clone. Device transport, firmware, timing, operating-system permissions and capabilities differ. Every advertised device must be tested and listed by exact model and supported OS. DMX input and RDM are separate capabilities and are not implied by output support.
 
-## 8. Success criteria
+## 8. Confirmed first-release direction
+
+- Functional/workflow fidelity to the Daslight 5 reference takes priority over exact visual recreation.
+- The first release is single-computer / single-operator first. Multi-computer show control is deferred; the architecture should avoid blocking a future remote client.
+- Initial scope prioritizes DMX output. DMX input and RDM are deferred and must remain separate capabilities.
+- Open DMX uses an internal canonical fixture-profile model and plans to import GDTF profiles into that model. GDTF is an import format, not the runtime's required internal representation.
+- The output architecture must support more than four universes from the beginning. There is no confirmed fixed upper limit yet; the exact initial performance target and supported universe count must be established through benchmarks and protocol/hardware validation.
+
+## 9. Success criteria
 
 A first usable release should allow an operator to:
 - Create and save a project.
@@ -79,7 +87,7 @@ A first usable release should allow an operator to:
 - Create and trigger scenes with predictable merge/fade behavior.
 - Recover a saved project after closing and reopening the app.
 
-## 9. Research references
+## 10. Research references
 
 - ENTTEC product documentation for [Open DMX USB](https://www.enttec.com/product/dmx-usb-interfaces/open-dmx-usb/) and [DMX USB Pro](https://www.enttec.com/product/dmx-usb-interfaces/dmx-usb-pro-professional-1u-usb-to-dmx512-converter/).
 - [ENTTEC USB interface input/output distinctions](https://support.enttec.com/dmx/usbdmx/usbdmx-input-output).
