@@ -37,7 +37,11 @@ impl EnttecProConfig {
 
 /// Encode one full DMX512 frame as an ENTTEC USB Pro widget message.
 /// Payload = Null START Code (0) + 512 DMX slots.
-pub fn encode_dmx_packet(frame: &DmxFrame) -> Vec<u8> {
+fn frame_needs_transmission(last_frame: Option<&DmxFrame>, next_frame: &DmxFrame) -> bool {
+    last_frame != Some(next_frame)
+}
+
+/// Encode one full DMX512 frame as an ENTTEC USB Pro widget message.
     let mut packet = Vec::with_capacity(4 + usize::from(ENTTEC_PRO_PAYLOAD_LENGTH) + 1);
     packet.push(ENTTEC_PRO_START);
     packet.push(ENTTEC_PRO_LABEL_SEND_DMX);
@@ -53,6 +57,7 @@ pub struct EnttecProOutput {
     port: Option<Box<dyn serialport::SerialPort>>,
     state: DriverState,
     last_error: Option<String>,
+    last_frame: Option<DmxFrame>,
 }
 
 impl EnttecProOutput {
@@ -63,6 +68,7 @@ impl EnttecProOutput {
             port: None,
             state: DriverState::Stopped,
             last_error: None,
+            last_frame: None,
         })
     }
 }
@@ -93,6 +99,7 @@ impl OutputDriver for EnttecProOutput {
                 ))
             })?;
         self.port = Some(port);
+        self.last_frame = None;
         self.state = DriverState::Running;
         self.last_error = None;
         Ok(())
@@ -105,6 +112,9 @@ impl OutputDriver for EnttecProOutput {
                 self.config.universe.0
             )));
         }
+        if !frame_needs_transmission(self.last_frame.as_ref(), &frame) {
+            return Ok(());
+        }
         let port = self.port.as_mut().ok_or(OutputError::NotRunning)?;
         if let Err(error) = port.write_all(&encode_dmx_packet(&frame)) {
             self.last_error = Some(error.to_string());
@@ -113,6 +123,7 @@ impl OutputDriver for EnttecProOutput {
                 self.config.port_name
             )));
         }
+        self.last_frame = Some(frame);
         Ok(())
     }
 
@@ -124,6 +135,7 @@ impl OutputDriver for EnttecProOutput {
         // Do not silently inject a blackout: stop/hold/blackout policy remains
         // an explicit operator decision. Dropping the serial handle releases it.
         self.port = None;
+        self.last_frame = None;
         self.state = DriverState::Stopped;
         Ok(())
     }
@@ -148,6 +160,18 @@ mod tests {
         assert_eq!(packet[5], 0x12);
         assert_eq!(packet[516], 0xfe);
         assert_eq!(packet[517], ENTTEC_PRO_END);
+    }
+
+
+    #[test]
+    fn buffered_output_skips_identical_frames_but_retransmits_changes() {
+        let first = DmxFrame::new();
+        assert!(frame_needs_transmission(None, &first));
+        assert!(!frame_needs_transmission(Some(&first), &first));
+
+        let mut changed = first.clone();
+        changed.set(1, 1).unwrap();
+        assert!(frame_needs_transmission(Some(&first), &changed));
     }
 
     #[test]
