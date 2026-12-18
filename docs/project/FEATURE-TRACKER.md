@@ -98,3 +98,8 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 
 - FE-04 first pass: persistent fixture groups, native validation, membership editor and programmer filtering implemented; validation pending.
 - FE-05 first pass: persistent scene snapshots with validated fixture/channel references; capture, programmer recall without transmission, and deletion implemented. Timed playback, fade/priority and HTP/LTP mixing remain unimplemented pending native engine design; validation pending.
+
+- FE-05 follow-up: project now stores validated show cues referencing saved scenes, with sequence order, duration and fade fields. Editor supports add/edit/reorder/remove. No timed playback engine or fade execution is claimed.
+- FE-07 first pass: Show Builder is active with persistent cue ordering, scene references, duration/fade editing and validation. Playback remains unavailable pending native cue engine.
+- FE-08 first pass: local Touch pages/buttons persist in the project and trigger saved scenes. Touch tiles load into programmer by default; live transmission requires explicit arming and healthy active output. No remote control transport is included.
+- Native contract audit: fixed fixture-control command payload casing to match Rust's camelCase serde contract.
