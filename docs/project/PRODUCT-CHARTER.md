@@ -44,16 +44,15 @@ The reference covers Setup, Control, Touch, fixtures, patching, scenes, effects,
 
 The functional reference is not proof of proprietary implementation details. Where the manual is silent, behavior must be discussed, tested or explicitly marked as an Open DMX design decision.
 
-## 5. Initial target assumptions — NOT YET CONFIRMED
+## 5. Confirmed platform requirement
 
-These are questions, not commitments:
-- Desktop application as the primary operator experience.
-- Windows as an initial development/test target.
-- Support for USB DMX adapters and/or Art-Net/sACN network output.
-- Optional browser-based Touch client on a local network.
-- A dark, compact, professional console UI.
+The product is intended to support **Windows, macOS and Linux**. Cross-platform support is a product requirement, not merely a future possibility. The implementation and release process must include platform-specific packaging, testing and hardware compatibility validation.
 
-Do not lock architecture or choose dependencies until the owner confirms the target platforms and hardware priorities.
+## 6. Proposed application approach (not yet accepted)
+
+Recommended direction for discussion: a desktop application with a web-technology user interface (React + TypeScript), packaged with Tauri 2, and a native Rust backend for lighting, timing and hardware integration. This is a proposal until the owner approves it after the repository and hardware audit.
+
+The main operator application should not depend on a normal browser tab for reliable DMX output. A browser-based Touch client may be provided separately, connected securely to the desktop application's shared engine.
 
 ## 6. Success criteria
 
@@ -69,23 +68,3 @@ A first usable release should allow an operator to:
 Later releases can add advanced effects, timeline programming, synchronization, external mappings, Touch and visualizer functionality.
 
 
-## 5. Confirmed platform requirement
-
-The product is intended to support **Windows, macOS and Linux**. Cross-platform support is a product requirement, not merely a future possibility. The implementation and release process must include platform-specific packaging, testing and hardware compatibility validation.
-
-## 6. Proposed application approach (not yet accepted)
-
-Recommended direction for discussion: a desktop application with a web-technology user interface (React + TypeScript), packaged with Tauri 2, and a native Rust backend for lighting, timing and hardware integration. This is a proposal until the owner approves it after the repository and hardware audit.
-
-The main operator application should not depend on a normal browser tab for reliable DMX output. A browser-based Touch client may be provided separately, connected securely to the desktop application's shared engine.
-
-## 7. Success criteria
-
-A first usable release should allow an operator to:
-- Create and save a project.
-- Add fixture profiles and patch fixtures without address collisions.
-- Organize fixtures into groups.
-- Preview channel levels without physical hardware.
-- Output a programmed scene to a verified supported interface.
-- Create and trigger scenes with predictable merge/fade behavior.
-- Recover a saved project after closing and reopening the app.
