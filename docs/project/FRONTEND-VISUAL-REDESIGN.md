@@ -55,3 +55,10 @@ It uses a compact output configuration area and a narrow live monitor instead of
 
 - Daslight 5 official feature overview: https://www.daslight.com/en/daslight5
 - Daslight 5 manual, layout and workspace overview: https://dl.cqiled.com/docs/daslight5/daslight_5_manual_en.pdf
+
+
+## Follow-up polish
+- Added consistent hover, pressed, focus-visible and reduced-motion behavior.
+- Improved numeric telemetry readability and preserved wide diagnostic tables with horizontal overflow rather than compressing technical values.
+- At narrower windows, the output monitor moves below the configuration area and becomes a compact two-column readout.
+- This remains an Overview/output interface pass. It does not simulate the not-yet-implemented Setup or Control workflows.
