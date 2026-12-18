@@ -125,6 +125,7 @@ mod tests {
     fn rejects_empty_or_overlong_source_names_and_empty_universe_map() {
         let empty = SacnConfig {
             source_name: "Open DMX".into(),
+            interface_ip: None,
             universe_map: BTreeMap::new(),
             priority: 100,
             preview_data: false,
@@ -133,6 +134,7 @@ mod tests {
 
         let overlong = SacnConfig {
             source_name: "x".repeat(64),
+            interface_ip: None,
             universe_map: BTreeMap::from([(UniverseId(1), 1)]),
             priority: 100,
             preview_data: false,
