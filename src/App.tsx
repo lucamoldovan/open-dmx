@@ -63,7 +63,7 @@ export default function App() {
   const [networkArmed, setNetworkArmed] = useState(false);
   const [interfaces, setInterfaces] = useState<NetworkInterface[]>([]);
   const [selectedInterface, setSelectedInterface] = useState("");
-  const [nodes, setNodes] = useState<{ ip: string; short_name?: string; long_name?: string; mac_address?: string }[]>([]);
+  const [nodes, setNodes] = useState<{ ip: string; short_name?: string; long_name?: string; mac_address?: number[] }[]>([]);
   const [ports, setPorts] = useState<SerialPort[]>([]);
   const [profileSelection, setProfileSelection] = useState("");
   const [modeSelection, setModeSelection] = useState("");
@@ -92,12 +92,12 @@ export default function App() {
   function newProjectAction() {
     if (dirty && !window.confirm("Discard unsaved project changes and create a new project?")) return;
     const next = newProject(projectName.trim() || "Untitled show");
-    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setPreview([]); setNotice("New project created.");
+    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setPreview([]); setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setNotice("New project created.");
   }
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject(loaded); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject(loaded); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
