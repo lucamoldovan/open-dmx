@@ -112,10 +112,10 @@ impl OutputDriver for EnttecProOutput {
                 self.config.universe.0
             )));
         }
+        let port = self.port.as_mut().ok_or(OutputError::NotRunning)?;
         if !frame_needs_transmission(self.last_frame.as_ref(), &frame) {
             return Ok(());
         }
-        let port = self.port.as_mut().ok_or(OutputError::NotRunning)?;
         let write_result = port.write_all(&encode_dmx_packet(&frame));
         if let Err(error) = write_result {
             let message = format!(
