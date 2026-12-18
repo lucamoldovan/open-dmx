@@ -89,3 +89,7 @@
 - Added Overview configuration for Art-Net target/mapping and sACN source/priority/mapping.
 - Added a mandatory operator acknowledgement before starting a network backend; test-frame transmission remains a separate explicit action.
 - Art-Net discovery/subscription checks, sACN interface selection and real node/receiver interoperability are still pending. Do not treat successful startup as proof of fixture output.
+
+## 2026-12-18 — Art-Net target validation
+- Restricted the current Art-Net UDP adapter to IPv4 targets because its socket binds to an IPv4 local endpoint.
+- Added validation for IPv6 target rejection; Art-Net target remains unicast UDP/6454.

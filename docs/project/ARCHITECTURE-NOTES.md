@@ -43,7 +43,7 @@ The 23 ms lower bound and 25 ms default are engineering defaults for the current
 The in-memory backend stores the latest full frame per application universe. It is the default safe test backend and does not touch physical devices. It is selectable from the Overview workspace.
 
 ### Art-Net 4
-The adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected.
+The adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured IPv4 unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected.
 
 The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement. ArtPoll discovery, subscriptions and node management are not implemented. A configured target is not evidence that a node has subscribed or that a fixture received the data.
 

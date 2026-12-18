@@ -125,6 +125,8 @@ mod tests {
         assert!(duplicate.validate().unwrap_err().contains("duplicate"));
         let broadcast = ArtNetConfig { target: "255.255.255.255:6454".parse().unwrap(), universe_map: BTreeMap::new(), physical: 0, use_sequence: false };
         assert!(broadcast.validate().unwrap_err().contains("unicast"));
+        let ipv6 = ArtNetConfig { target: "[::1]:6454".parse().unwrap(), universe_map: BTreeMap::new(), physical: 0, use_sequence: false };
+        assert!(ipv6.validate().unwrap_err().contains("IPv4"));
         assert!(encode_artdmx(0x8000, 0, 0, &DmxFrame::new()).is_err());
     }
     #[test]
