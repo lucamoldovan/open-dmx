@@ -36,9 +36,9 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 
 ## USB hardware
 - [x] USB device families are separated into buffered serial, host-timed and device-specific USB/libusb.
-- [ ] Which exact USB interfaces, revisions and firmware can be tested first?
+- [x] Implement the first buffered serial protocol prototype against the ENTTEC DMX USB Pro 70304 API.\n- [ ] Which exact USB interfaces, revisions and firmware can be physically tested first?
 - [ ] Complete Windows/macOS/Linux model compatibility matrix.
-- [ ] Define and test hot-unplug, reconnect, sleep/resume and safe-stop behavior per device.
+- [ ] Define and test hot-unplug, reconnect, sleep/resume and safe-stop behavior per device. The ENTTEC Pro prototype currently releases the port without forcing blackout; confirm the intended operator policy before changing it.
 
 ## Fixture model and GDTF
 - [x] Canonical internal fixture model with 8/16-bit channel slot support.
