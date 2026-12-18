@@ -23,9 +23,9 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] Output-first; DMX input and RDM deferred.
 - [x] Art-Net 4 and sACN/E1.31 are product targets.
 - [x] Explicit protocol universe mapping; Art-Net ArtDmx configured unicast.
-- [ ] Implement interface-aware directed-broadcast ArtPoll polling, response collection and node lifecycle. The packet codec exists; live discovery is not yet implemented.
+- [x] Implement bounded ArtPoll polling and response collection on an explicitly selected interface/broadcast address; Tauri command added, CI pending.\n- [ ] Add OS network-interface enumeration/selection and validate live node lifecycle on real Art-Net hardware.
 - [ ] Implement Art-Net subscription-aware routing and diagnostics.
-- [ ] Select and validate Art-Net directed-broadcast address calculation and socket binding per network interface.
+- [ ] Validate directed-broadcast address selection and UDP/6454 socket binding across Windows, macOS and Linux; the API currently requires caller-supplied IPv4 addresses.
 - [ ] Validate sACN multicast, unicast, interface binding, CID persistence and keep-alive behavior.
 - [ ] What universe-count/frame-rate combination can be guaranteed after benchmarks?
 - [ ] Which output error conditions should fault the entire endpoint versus only one universe?
@@ -52,7 +52,7 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [ ] Validate replacement and crash recovery on Windows, macOS and Linux.
 - [ ] Define backup/recovery UX and forward/backward compatibility policy.
 
-## Workflow and engine
+## Workflow and engine\n- [x] Define a backend primitive for profile-driven fixture controls to complete DMX universe frames; this does not yet define scene merging or programmer priority semantics.
 - [ ] Define scene contribution, priority, HTP/LTP and fade interruption semantics from the functional reference.
 - [ ] Define first-release scene types and programmer controls.
 - [ ] Decide whether a 3D visualizer is required long-term or optional.
