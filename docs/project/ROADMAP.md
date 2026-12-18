@@ -13,7 +13,9 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Driver contract and virtual output backend.
 - [x] Cross-platform CI workflow.
 - [x] Validate latest expanded full workspace on Windows, macOS and Linux (CI run 50260506383; the newly added ArtPoll codec tests are a subsequent change and require the next run).
-- [ ] Validate native Tauri launch and frontend-to-Rust bridge.\n- [x] Add native commands to validate, load and atomically save project documents (CI pending).\n- [x] Add native GDTF archive import command returning canonical profiles and import warnings (CI pending).
+- [ ] Validate native Tauri launch and frontend-to-Rust bridge.
+- [x] Add native commands to validate, load and atomically save project documents (CI pending).
+- [x] Add native GDTF archive import command returning canonical profiles and import warnings (CI pending).
 - [x] Connect the Overview workspace to safe virtual-output start, frame submit, status and stop commands.
 - [x] Generate and commit `package-lock.json` and `Cargo.lock`; CI consumes them with `npm ci` and `cargo --locked`.
 - [ ] Decide repository license before public distribution.
