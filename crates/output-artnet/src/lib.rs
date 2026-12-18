@@ -32,8 +32,10 @@ impl ArtNetConfig {
         if !self.target.is_ipv4() {
             return Err("This Art-Net adapter currently supports IPv4 targets only".into());
         }
-        if matches!(self.target, SocketAddr::V4(address) if address.ip().is_broadcast()) {
-            return Err("Art-Net 4 ArtDmx output must use a unicast target".into());
+        if matches!(self.target, SocketAddr::V4(address) if
+            address.ip().is_unspecified() || address.ip().is_broadcast() || address.ip().is_multicast()
+        ) {
+            return Err("Art-Net 4 ArtDmx output must use a concrete unicast target".into());
         }
         if self.universe_map.is_empty() {
             return Err("at least one Art-Net universe mapping is required".into());
@@ -100,12 +102,20 @@ impl OutputDriver for ArtNetOutput {
         let sequence = self.next_sequence();
         let packet = encode_artdmx(address, sequence, self.config.physical, &frame).map_err(OutputError::DriverFault)?;
         let socket = self.socket.as_ref().ok_or(OutputError::NotRunning)?;
-        let sent = socket.send_to(&packet, self.config.target);
-        if let Err(error) = sent {
-            self.last_error = Some(error.to_string());
-            return Err(OutputError::DriverFault(error.to_string()));
+        match socket.send_to(&packet, self.config.target) {
+            Ok(bytes) if bytes == packet.len() => Ok(()),
+            Ok(bytes) => {
+                let message = format!("incomplete Art-Net datagram: sent {bytes} of {} bytes", packet.len());
+                self.last_error = Some(message.clone());
+                self.state = DriverState::Faulted;
+                Err(OutputError::DriverFault(message))
+            }
+            Err(error) => {
+                self.last_error = Some(error.to_string());
+                self.state = DriverState::Faulted;
+                Err(OutputError::DriverFault(error.to_string()))
+            }
         }
-        Ok(())
     }
     fn health(&self) -> DriverHealth { DriverHealth { state: self.state, last_error: self.last_error.clone() } }
     fn stop(&mut self) -> Result<(), OutputError> {
@@ -138,6 +148,10 @@ mod tests {
         assert!(duplicate.validate().unwrap_err().contains("duplicate"));
         let broadcast = ArtNetConfig { target: "255.255.255.255:6454".parse().unwrap(), universe_map: BTreeMap::new(), physical: 0, use_sequence: false };
         assert!(broadcast.validate().unwrap_err().contains("unicast"));
+        let unspecified = ArtNetConfig { target: "0.0.0.0:6454".parse().unwrap(), universe_map: BTreeMap::from([(UniverseId(1), 0)]), physical: 0, use_sequence: false };
+        assert!(unspecified.validate().unwrap_err().contains("unicast"));
+        let multicast = ArtNetConfig { target: "239.1.2.3:6454".parse().unwrap(), universe_map: BTreeMap::from([(UniverseId(1), 0)]), physical: 0, use_sequence: false };
+        assert!(multicast.validate().unwrap_err().contains("unicast"));
         let ipv6 = ArtNetConfig { target: "[::1]:6454".parse().unwrap(), universe_map: BTreeMap::new(), physical: 0, use_sequence: false };
         assert!(ipv6.validate().unwrap_err().contains("IPv4"));
         assert!(encode_artdmx(0x8000, 0, 0, &DmxFrame::new()).is_err());
