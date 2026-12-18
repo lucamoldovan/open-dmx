@@ -37,7 +37,10 @@ pub fn list_local_network_interfaces() -> Result<Vec<LocalNetworkInterface>, Str
             .entry(name)
             .or_insert_with(|| local_interface_metadata(&interface));
 
-        entry.ipv4_addresses.extend(interface.ipv4.iter().copied().map(local_ipv4_address));
+        let supports_broadcast = interface.is_broadcast();
+        entry.ipv4_addresses.extend(
+            interface.ipv4.iter().copied().map(|address| local_ipv4_address(address, supports_broadcast)),
+        );
     }
 
     Ok(grouped.into_values().collect())
@@ -55,14 +58,15 @@ fn local_interface_metadata(interface: &Interface) -> LocalNetworkInterface {
     }
 }
 
-fn local_ipv4_address(address: Ipv4Net) -> LocalIpv4Address {
+fn local_ipv4_address(address: Ipv4Net, supports_broadcast: bool) -> LocalIpv4Address {
     let ip = address.addr();
     let prefix = address.prefix_len();
     let mask = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
 
     // RFC 3021 /31 links and /32 host routes do not have a directed-broadcast
     // address suitable for ArtPoll.
-    let broadcast = (prefix <= 30).then(|| Ipv4Addr::from(u32::from(ip) | !mask));
+    let broadcast = (supports_broadcast && prefix <= 30)
+        .then(|| Ipv4Addr::from(u32::from(ip) | !mask));
 
     LocalIpv4Address {
         ip,
@@ -78,7 +82,7 @@ mod tests {
     #[test]
     fn derives_netmask_and_directed_broadcast_from_prefix() {
         let address: Ipv4Net = "192.168.10.42/24".parse().unwrap();
-        let metadata = local_ipv4_address(address);
+        let metadata = local_ipv4_address(address, true);
 
         assert_eq!(metadata.ip, Ipv4Addr::new(192, 168, 10, 42));
         assert_eq!(metadata.netmask, Ipv4Addr::new(255, 255, 255, 0));
@@ -90,11 +94,17 @@ mod tests {
         for cidr in ["192.0.2.10/31", "192.0.2.10/32"] {
             let address: Ipv4Net = cidr.parse().unwrap();
             assert_eq!(
-                local_ipv4_address(address).broadcast,
+                local_ipv4_address(address, true).broadcast,
                 None,
                 "{cidr} must not have a directed broadcast"
             );
         }
+    }
+
+    #[test]
+    fn does_not_invent_broadcast_for_interfaces_without_broadcast_capability() {
+        let address: Ipv4Net = "192.0.2.10/24".parse().unwrap();
+        assert_eq!(local_ipv4_address(address, false).broadcast, None);
     }
 
     #[test]
