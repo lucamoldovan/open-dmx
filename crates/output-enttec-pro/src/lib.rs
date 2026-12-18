@@ -116,12 +116,16 @@ impl OutputDriver for EnttecProOutput {
             return Ok(());
         }
         let port = self.port.as_mut().ok_or(OutputError::NotRunning)?;
-        if let Err(error) = port.write_all(&encode_dmx_packet(&frame)) {
-            self.last_error = Some(error.to_string());
-            return Err(OutputError::DriverFault(format!(
+        let write_result = port.write_all(&encode_dmx_packet(&frame));
+        if let Err(error) = write_result {
+            let message = format!(
                 "ENTTEC DMX USB Pro write failed on {}: {error}",
                 self.config.port_name
-            )));
+            );
+            self.last_error = Some(message.clone());
+            self.state = DriverState::Faulted;
+            self.port = None;
+            return Err(OutputError::DriverFault(message));
         }
         self.last_frame = Some(frame);
         Ok(())
