@@ -62,3 +62,9 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Reworked Overview into a compact output-console layout with neutral graphite surfaces, restrained steel-blue selection, a contextual monitor and table-based universe diagnostics.
 - The redesign improves visual/workflow direction but is not full Daslight 5 layout parity: fixture groups, scene banks, programmer, live mixer, faders, FX and timeline remain unimplemented.
 - Frontend CI run for redesign commit `bd08c72655da964349e9f995a291ad7f61b1e00b` was pending at the last check; do not mark the redesign tested until the workflow completes.
+
+
+## Frontend visual polish — 2026-12-18
+- Added a focused styling pass for operational states, focus visibility, table readability, warning/fault cues and narrow-window layout.
+- No new workspace or output capability is claimed; only the existing Overview vertical slice is interactive.
+- Validation for the latest styling commit is pending CI.
