@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Serialize branch CI so concurrent lockfile jobs cannot race while pushing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   lockfiles:
     name: Generate reproducible dependency lockfiles
