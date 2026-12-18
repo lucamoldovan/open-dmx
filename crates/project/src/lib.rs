@@ -269,6 +269,10 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 },
                 fixture_profiles: old.fixture_profiles,
                 patches: old.patches,
+                fixture_groups: Vec::new(),
+                scenes: Vec::new(),
+                show_cues: Vec::new(),
+                touch_pages: Vec::new(),
             }
         }
         other => return Err(ProjectError::UnsupportedSchemaVersion(other)),
