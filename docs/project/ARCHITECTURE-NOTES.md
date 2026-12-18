@@ -24,7 +24,7 @@
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
 - `crates/output-artnet`: ArtDmx packet encoder, unicast UDP output adapter, ArtPoll/ArtPollReply codec and bounded explicit-interface discovery service.
 - `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
-- `apps/desktop/src-tauri`: desktop bridge for output lifecycle, Art-Net discovery, fixture rendering, project validation/load/atomic-save and GDTF archive import. The UI/file-dialog integration is still pending.
+- `apps/desktop/src-tauri`: desktop bridge for output lifecycle, Art-Net discovery, fixture rendering, project validation/load/atomic-save and GDTF archive import. The UI/file-dialog integration is still pending. The native bridge exposes a side-effect-free fixture-frame preview command, returning complete 512-slot frames without requiring an active output backend.
 
 ## Output scheduler contract
 The scheduler owns its driver on a dedicated Rust thread. Producers submit complete 512-slot frames keyed by application `UniverseId`.
@@ -52,7 +52,7 @@ The Overview workspace and Tauri bridge expose explicit target/mapping configura
 ### sACN / E1.31
 The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable.
 
-The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement enforced again by the native command. The adapter uses IPv4 multicast by default and can bind to an explicitly supplied local IPv4 interface through `SacnSource::with_ip`. Per-universe unicast destinations, persistent source CID configuration and synchronization groups remain follow-up work. The scheduler refreshes active universes on its 25 ms cadence, so unchanged sACN data is currently transmitted continuously rather than using a lower-rate keep-alive policy; this is correct for a steady refresh baseline but can be optimized after packet-level tests.
+The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement enforced again by the native command. The adapter uses IPv4 multicast by default and can bind to an explicitly supplied local IPv4 interface through `SacnSource::with_ip`. Per-universe unicast destinations and synchronization groups remain follow-up work. The Tauri bridge creates a UUID CID once in the application config directory using an atomic file write and reuses it on later starts; an invalid stored CID is surfaced as an error rather than silently rotating the source identity. The scheduler refreshes active universes on its 25 ms cadence, so unchanged sACN data is currently transmitted continuously rather than using a lower-rate keep-alive policy; this is correct for a steady refresh baseline but can be optimized after packet-level tests.
 
 Network output startup and a successful UDP send do not prove receiver subscription, packet delivery or fixture response. Hardware/network interoperability testing remains mandatory.
 
@@ -115,3 +115,4 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - The Tauri native layer accepts GDTF archive bytes and an optional filename, delegates conversion to `open-dmx-fixture-import`, and returns canonical profiles with warnings. The importer remains a separate crate and does not depend on Tauri.
 - Project JSON remains the development codec and the final public project container/extension is still undecided. The UI/file-dialog integration is deliberately deferred to the frontend phase.
 - The new Tauri commands and serialization boundary are awaiting cross-platform CI; successful compilation does not establish native desktop runtime or real fixture-corpus compatibility.
+\n\n## Project persistence hardening\n- Project validation rejects application universe ID 0, even when a patch has been deserialized from JSON.\n- Schema-version parsing uses checked conversion rather than truncating oversized unsigned JSON integers into a valid legacy version.\n- Tauri commands expose project validation, load through the versioned decoder and same-directory atomic save.\n- The final public project container/extension and asset packaging remain undecided; the current JSON codec is still a development format.\n
