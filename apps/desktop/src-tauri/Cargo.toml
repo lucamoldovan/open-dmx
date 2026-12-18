@@ -20,3 +20,4 @@ open-dmx-output-artnet = { path = "../../../crates/output-artnet" }
 open-dmx-output-sacn = { path = "../../../crates/output-sacn" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+open-dmx-engine = { path = "../../../crates/engine" }
