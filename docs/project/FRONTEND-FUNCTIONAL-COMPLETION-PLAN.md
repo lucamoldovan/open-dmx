@@ -133,3 +133,28 @@ The following frontend surfaces are not yet implemented: project lifecycle, Setu
 ## Progress log
 
 - 2026-12-19: Created the dedicated implementation branch from the latest audited redesign head. Audited the current App.tsx, UX specification, feature tracker, Tauri command surface, domain fixture types and project document schema. Confirmed the Overview-only frontend gap and mapped the native commands available for the first Setup slice.
+
+
+## Implementation progress — 2026-12-19
+
+### FE-01 / FE-02 first implementation pass
+- Replaced the Overview-only shell with active Overview, Setup and Control workspaces.
+- Added native project open/save/validation commands using an operator-entered local path. Project edits track dirty state; new/open operations ask before discarding changes.
+- Added GDTF archive file selection and import through `import_gdtf_archive`; imported profiles are appended without overwriting existing profile IDs. Importer warnings are surfaced rather than hidden.
+- Added profile/mode selection, fixture patch creation, footprint/address checks, native project validation before accepting a patch, patch listing and confirmed patch removal.
+- Added local network-interface and serial-port inventory, explicit Art-Net discovery, and explicit ENTTEC DMX USB Pro output setup. The UI explicitly distinguishes USB Pro from unsupported Open DMX USB.
+- Added profile-driven 8-bit/16-bit programmer controls, offline frame preview, and an explicit live-submit action gated on an active output backend.
+- Added an Art-Net/sACN/virtual/ENTTEC USB Pro output selector. Network/physical output remains behind explicit operator acknowledgement.
+- Rust remains the sole owner of DMX scheduling; the frontend timer only refreshes display telemetry.
+
+### Honest validation state
+- Source contracts were inspected in `apps/desktop/src-tauri/src/lib.rs`, `crates/project`, `crates/domain`, `crates/engine` and `crates/fixture-import` before wiring the commands.
+- A local clone/build attempt in the assistant environment was blocked because the environment could not resolve github.com. No frontend build, Rust tests, native Tauri launch or hardware test is claimed as passed.
+- GitHub Actions has not yet reported a run for the current branch commits. The branch CI workflow is configured for push events on `feat/**`; CI status must be rechecked after GitHub starts the run.
+- FE-01 and FE-02 are **Implemented — validation pending**, not Tested. FE-03 through FE-09 remain planned/not implemented. Scenes/effects/timeline are intentionally not faked because the current native backend has no corresponding persisted playback/effect engine.
+
+### First-pass audit notes / known follow-ups
+- Project open/save currently uses an explicit path field because the native command contract exposes path-based operations and the repository does not yet include a native file-dialog plugin. A proper native file picker should be added as a separately reviewed dependency.
+- Project JSON structs use the existing Rust serde shape; native round-trip testing is still required on Windows/macOS/Linux.
+- The current programmer exposes the first logical channel per physical channel. Multi-logical-channel selector UI and more complete attribute editing are still required.
+- Fixture groups, programmer clear/capture semantics, scene model, playback priorities/fades, effect engine, timeline persistence and Touch page model are not yet present in the backend and remain explicit blockers for their respective stages.
