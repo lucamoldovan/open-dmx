@@ -194,9 +194,12 @@ export default function App() {
     }, "Output backend started.");
   }
   async function sendTestFrame() {
-    const universe = backend === "artnet" ? parseMappings(artnetMappings)[0].applicationUniverse : backend === "sacn" ? parseMappings(sacnMappings)[0].applicationUniverse : backend === "enttec" ? Number(usbUniverse) : 1;
-    const slots = Array.from({ length: 512 }, () => 0); slots[0] = 255; slots[1] = 128; slots[2] = 64;
-    await runCommand(() => invoke("submit_dmx_frame", { universe, slots }), `Test frame queued for U${universe}.`);
+    await runCommand(async () => {
+      const universe = backend === "artnet" ? parseMappings(artnetMappings)[0].applicationUniverse : backend === "sacn" ? parseMappings(sacnMappings)[0].applicationUniverse : backend === "enttec" ? Number(usbUniverse) : 1;
+      if (!Number.isInteger(universe) || universe < 1) throw new Error("Test-frame universe must be a positive integer.");
+      const slots = Array.from({ length: 512 }, () => 0); slots[0] = 255; slots[1] = 128; slots[2] = 64;
+      await invoke("submit_dmx_frame", { universe, slots });
+    }, "Test frame queued.");
   }
 
   const outputFaulted = output.driverState === "faulted";
