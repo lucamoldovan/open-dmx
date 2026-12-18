@@ -68,3 +68,31 @@ No presentation component should write directly to a hardware device.
 | Installer and update mechanism | Open |
 
 Do not convert an open choice into a dependency or implementation constraint without recording a decision.
+
+
+## Cross-platform requirement
+
+Windows, macOS and Linux are confirmed target platforms. Avoid making core project, fixture, scene or lighting-engine behavior depend on one operating system. Isolate OS-specific device access, MIDI/audio APIs, file dialogs, packaging and permissions behind adapters/services. Test actual USB driver support separately on every supported OS.
+
+## Proposed technology direction — pending approval
+
+- **UI:** React + TypeScript for a rich, component-based professional console interface.
+- **Desktop shell:** Tauri 2 to package the UI as a native desktop application on Windows, macOS and Linux.
+- **Native core:** Rust for the lighting engine, deterministic timing, project services and hardware/protocol drivers.
+- **Touch/remote:** potentially a responsive web client using an authenticated local connection to the same application engine.
+
+### Why this split is proposed
+
+The UI benefits from web layout/CSS, rapid iteration and a reusable component system. The native backend keeps DMX timing and device I/O out of the browser rendering loop. Tauri avoids shipping a full bundled Chromium runtime in the way Electron typically does, but relies on platform webviews, so UI behavior still needs cross-platform testing.
+
+### Important engineering constraints
+
+- Never schedule DMX output using JavaScript timers or UI animation frames.
+- Keep output timing and frame generation in the native backend.
+- Define a typed, versioned command/event boundary between UI and backend.
+- Keep USB adapter support in dedicated driver modules; do not assume one generic USB implementation works for all adapters.
+- Keep Art-Net and sACN as explicit network output drivers.
+- The desktop application must work locally without requiring an internet connection.
+- A remote Touch client must authenticate and must not expose unrestricted control on the LAN.
+
+This stack remains a proposal until the first hardware targets, OS constraints and repository audit are complete.
