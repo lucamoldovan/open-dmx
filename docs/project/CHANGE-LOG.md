@@ -155,3 +155,11 @@
 - Added a native GDTF import command accepting archive bytes and returning canonical fixture profiles plus warnings. Import result structures now derive serialization for the Tauri boundary.
 - Kept file-dialog/UI integration out of this backend slice; the JSON project codec remains a development format, not a finalized public container.
 - Cross-platform CI run [50266413599](https://github.com/lucamoldovan/open-dmx/actions/runs/50266413599) was triggered for the native integration changes; results are pending.
+
+
+## 2026-12-18 — sACN interface binding and output validation
+- Added optional explicit local IPv4 interface binding to the sACN sender using the supported `SacnSource::with_ip` API; the default remains OS-selected IPv4 multicast.
+- Added validation for nonempty universe maps, 63-byte UTF-8 source-name limit and concrete unicast interface addresses.
+- Art-Net output now rejects empty universe mappings.
+- Exposed the optional sACN interface IPv4 through the Tauri start command. Existing callers can omit it to retain the default interface selection.
+- Latest changes are awaiting cross-platform CI run [50266959237](https://github.com/lucamoldovan/open-dmx/actions/runs/50266959237). No real sACN receiver interoperability is claimed.
