@@ -139,3 +139,12 @@
 - Parser validates the Art-Net identifier, opcode, minimum 207-byte reply prefix and Art-Net UDP port; it extracts node names/status, MAC, optional BindIndex and output Port-Addresses.
 - Added unit tests for the request packet, node parsing, output-port filtering, unspecified-IP fallback and malformed replies.
 - This is not live discovery: network-interface selection, directed-broadcast calculation, UDP polling, response collection, node lifecycle and subscription-aware routing remain open. The new tests are awaiting cross-platform CI.
+
+
+## 2026-12-18 — Backend discovery and fixture-rendering foundation
+- Added a bounded Art-Net discovery service. It binds to an explicitly supplied interface IPv4 on UDP/6454, broadcasts ArtPoll to a caller-supplied broadcast IPv4, collects replies for a bounded timeout, ignores malformed/unrelated packets and de-duplicates nodes by MAC address plus BindIndex.
+- Exposed the discovery operation through a Tauri command. The caller must explicitly supply the interface and broadcast addresses; automatic OS interface enumeration and frontend selection are not included yet. Discovery never changes the configured ArtDmx unicast destination.
+- Added the `open-dmx-engine` crate to compile canonical fixture profiles, patches and explicit logical-channel controls into complete 512-slot frames. It validates profiles, references, universe IDs, patch addresses, overlap and 8/16-bit value ranges; 16-bit values are emitted coarse/MSB first.
+- Added an atomic multi-universe scheduler submission API. Capacity is preflighted for the complete batch before any pending frame is changed, preventing partial queue insertion on capacity rejection.
+- Added a Tauri command to render fixture controls and submit all resulting universe frames through the batch API.
+- Added unit tests for discovery configuration bounds, fixture rendering, address/value validation and atomic scheduler batch behavior. These latest changes have not yet passed CI; do not treat them as verified until the new cross-platform run completes.
