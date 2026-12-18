@@ -19,6 +19,12 @@ pub struct SacnConfig {
 impl SacnConfig {
     pub fn validate(&self) -> Result<(), String> {
         if self.source_name.trim().is_empty() { return Err("sACN source name must not be empty".into()); }
+        if self.source_name.as_bytes().len() > 63 {
+            return Err("sACN source name must not exceed 63 UTF-8 bytes".into());
+        }
+        if self.universe_map.is_empty() {
+            return Err("at least one sACN universe mapping is required".into());
+        }
         if self.priority > 200 { return Err("sACN priority must be between 0 and 200".into()); }
         let mut seen = BTreeSet::new();
         for universe in self.universe_map.values() {
@@ -101,6 +107,25 @@ mod tests {
         duplicate.insert(UniverseId(2), 1);
         let invalid = SacnConfig { universe_map: duplicate, ..invalid };
         assert!(invalid.validate().unwrap_err().contains("duplicate"));
+    }
+
+    #[test]
+    fn rejects_empty_or_overlong_source_names_and_empty_universe_map() {
+        let empty = SacnConfig {
+            source_name: "Open DMX".into(),
+            universe_map: BTreeMap::new(),
+            priority: 100,
+            preview_data: false,
+        };
+        assert!(empty.validate().unwrap_err().contains("at least one"));
+
+        let overlong = SacnConfig {
+            source_name: "x".repeat(64),
+            universe_map: BTreeMap::from([(UniverseId(1), 1)]),
+            priority: 100,
+            preview_data: false,
+        };
+        assert!(overlong.validate().unwrap_err().contains("63 UTF-8 bytes"));
     }
 
     #[test]
