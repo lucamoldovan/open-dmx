@@ -104,3 +104,6 @@
 - Exposed per-universe sent-frame counts and error details through the Tauri status response.
 - Added per-universe health rows to the Overview workspace.
 - The UI still requires operator verification of destination, mapping and network before a test frame is sent.
+
+## 2026-12-18 — Re-arm network output after stop
+- The Overview workspace now clears the network-output acknowledgement when an output backend is stopped, requiring a fresh confirmation before the next network start.

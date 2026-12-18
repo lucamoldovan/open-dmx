@@ -136,7 +136,10 @@ export default function App() {
     });
   }
 
-  const stopOutput = () => runCommand(() => invoke("stop_output"));
+  const stopOutput = () => runCommand(async () => {
+    await invoke("stop_output");
+    setNetworkArmed(false);
+  });
 
   function sendTestFrame() {
     const slots = Array.from({ length: 512 }, () => 0);
