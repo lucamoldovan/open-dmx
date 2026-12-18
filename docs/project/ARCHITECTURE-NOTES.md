@@ -33,7 +33,7 @@ The scheduler owns its driver on a dedicated Rust thread. Producers submit compl
 - A monotonic clock drives output ticks. The default tick is 25 ms (40 Hz); intervals below 23 ms are rejected in this initial implementation.
 - Every active universe is refreshed each tick, even if its data did not change.
 - A slow tick does not cause catch-up bursts; the next deadline is moved forward.
-- Errors are recorded globally and per universe. A failed universe does not prevent other universes being attempted.
+- Errors are recorded globally and per universe. A failed universe does not prevent other universes being attempted. Per-universe send/error counters are exposed through the Tauri status command and Overview telemetry.
 - Shutdown stops the worker and invokes the driver's stop method. The scheduler does not inject a universal blackout frame.
 
 The 23 ms lower bound and 25 ms default are engineering defaults for the current prototype, not a published performance guarantee. Protocol and hardware-specific timing limits still apply.
@@ -45,12 +45,12 @@ The in-memory backend stores the latest full frame per application universe. It 
 ### Art-Net 4
 The adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured IPv4 unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected.
 
-The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement. ArtPoll discovery, subscriptions and node management are not implemented. A configured target is not evidence that a node has subscribed or that a fixture received the data.
+The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement enforced again by the native command. ArtPoll discovery, subscriptions and node management are not implemented. A configured target is not evidence that a node has subscribed or that a fixture received the data.
 
 ### sACN / E1.31
 The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable.
 
-The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement. The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
+The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement enforced again by the native command. The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
 
 Network output startup and a successful UDP send do not prove receiver subscription, packet delivery or fixture response. Hardware/network interoperability testing remains mandatory.
 

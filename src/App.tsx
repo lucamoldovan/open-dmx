@@ -10,6 +10,7 @@ type OutputStatus = {
   running: boolean; backend: string; framesReceived: number; framesCoalesced: number;
   framesRejected: number; framesSent: number; sendErrors: number; ticks: number;
   activeUniverses: number; lastError: string | null;
+  perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[];
 };
 type UniverseMapping = { applicationUniverse: number; protocolUniverse: number };
 
@@ -20,7 +21,7 @@ const initialRuntime: RuntimeStatus = {
 const initialOutput: OutputStatus = {
   running: false, backend: "not-configured", framesReceived: 0, framesCoalesced: 0,
   framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0,
-  activeUniverses: 0, lastError: null,
+  activeUniverses: 0, lastError: null, perUniverse: [],
 };
 
 function parseMappings(value: string): UniverseMapping[] {
@@ -117,6 +118,7 @@ export default function App() {
           target: artnetTarget,
           mappings: parseMappings(artnetMappings),
           useSequence: true,
+          confirmedNetworkOutput: networkArmed,
         });
         return;
       }
@@ -129,6 +131,7 @@ export default function App() {
         mappings: parseMappings(sacnMappings),
         priority,
         previewData: false,
+        confirmedNetworkOutput: networkArmed,
       });
     });
   }
@@ -269,6 +272,19 @@ export default function App() {
             <div className="telemetry-item"><span>SCHEDULER TICKS</span><strong>{output.ticks.toLocaleString()}</strong></div>
             <div className="telemetry-item"><span>OUTPUT MODE</span><strong className="mode-value">{output.backend}</strong></div>
           </div>
+          {output.perUniverse.length > 0 && (
+            <div className="universe-health">
+              <div className="card-label">PER-UNIVERSE OUTPUT HEALTH</div>
+              {output.perUniverse.map((item) => (
+                <div className="universe-row" key={item.universe}>
+                  <strong>APP U{item.universe}</strong>
+                  <span>{item.framesSent.toLocaleString()} frames sent</span>
+                  <span className={item.sendErrors > 0 ? "universe-errors has-errors" : "universe-errors"}>{item.sendErrors} errors</span>
+                  {item.lastError && <span className="universe-error-detail">{item.lastError}</span>}
+                </div>
+              ))}
+            </div>
+          )}
           {output.lastError && <div className="inline-warning">Output warning: {output.lastError}</div>}
           {error && <div className="inline-warning">Application error: {error}</div>}
         </section>

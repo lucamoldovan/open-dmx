@@ -17,3 +17,5 @@
 .inline-warning{margin-top:12px;padding:10px 12px;border:1px solid #65464a;color:#d7aeb1;font-size:11px;overflow-wrap:anywhere}
 .footer-note{display:flex;justify-content:space-between;gap:16px;margin-top:20px;color:#667078;font-size:9px;letter-spacing:.8px}
 @media(max-width:850px){.content{padding:38px 24px 24px}.topbar,.workspace-nav{padding-left:22px;padding-right:22px}.nav-note{display:none}.telemetry-grid{grid-template-columns:repeat(2,1fr)}.config-grid{grid-template-columns:1fr}}
+
+.universe-health{margin-top:16px;padding:13px;border:1px solid #2b3236;background:#15191c}.universe-health>.card-label{margin-bottom:8px}.universe-row{display:grid;grid-template-columns:110px 1fr 90px;gap:12px;align-items:center;min-height:34px;border-top:1px solid #272e32;color:#9da8ae;font-size:10px}.universe-row strong{color:#d4dde2;font-size:10px}.universe-errors{text-align:right;color:#7eaa91}.universe-errors.has-errors{color:#d6a0a4}.universe-error-detail{grid-column:1/-1;color:#d6a0a4;overflow-wrap:anywhere;padding-bottom:7px}

@@ -10,7 +10,6 @@ use tauri::State;
 
 #[derive(Default)]
 struct AppState { output: Mutex<Option<ActiveOutput>> }
-
 struct ActiveOutput { scheduler: OutputScheduler, mode: &'static str }
 
 #[derive(Debug, Deserialize)]
@@ -20,12 +19,17 @@ struct UniverseMapping { application_universe: u32, protocol_universe: u16 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RuntimeStatus {
-    application: &'static str,
-    version: &'static str,
-    phase: &'static str,
-    output_ready: bool,
-    output_mode: &'static str,
-    universes: usize,
+    application: &'static str, version: &'static str, phase: &'static str,
+    output_ready: bool, output_mode: &'static str, universes: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UniverseOutputStatus {
+    universe: u32,
+    frames_sent: u64,
+    send_errors: u64,
+    last_error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -41,6 +45,7 @@ struct OutputStatus {
     ticks: u64,
     active_universes: usize,
     last_error: Option<String>,
+    per_universe: Vec<UniverseOutputStatus>,
 }
 
 impl Default for OutputStatus {
@@ -49,13 +54,19 @@ impl Default for OutputStatus {
             running: false, backend: "not-configured".into(),
             frames_received: 0, frames_coalesced: 0, frames_rejected: 0,
             frames_sent: 0, send_errors: 0, ticks: 0, active_universes: 0,
-            last_error: None,
+            last_error: None, per_universe: Vec::new(),
         }
     }
 }
 
 impl OutputStatus {
     fn from_stats(stats: SchedulerStats, backend: &str) -> Self {
+        let per_universe = stats.per_universe.iter().map(|(universe, item)| UniverseOutputStatus {
+            universe: universe.0,
+            frames_sent: item.frames_sent,
+            send_errors: item.send_errors,
+            last_error: item.last_error.clone(),
+        }).collect();
         Self {
             running: true, backend: backend.into(),
             frames_received: stats.frames_received,
@@ -66,6 +77,7 @@ impl OutputStatus {
             ticks: stats.ticks,
             active_universes: stats.active_universes,
             last_error: stats.last_error,
+            per_universe,
         }
     }
 }
@@ -107,12 +119,9 @@ fn get_runtime_status(state: State<'_, AppState>) -> RuntimeStatus {
         None => (false, "not-configured", 0),
     };
     RuntimeStatus {
-        application: "Open DMX",
-        version: env!("CARGO_PKG_VERSION"),
+        application: "Open DMX", version: env!("CARGO_PKG_VERSION"),
         phase: if output_ready { "Output backend active" } else { "Native application layer initialized" },
-        output_ready,
-        output_mode,
-        universes,
+        output_ready, output_mode, universes,
     }
 }
 
@@ -127,13 +136,15 @@ fn start_artnet_output(
     target: String,
     mappings: Vec<UniverseMapping>,
     use_sequence: bool,
+    confirmed_network_output: bool,
 ) -> Result<OutputStatus, String> {
+    if !confirmed_network_output {
+        return Err("Explicit confirmation is required before starting network output".into());
+    }
     let target: SocketAddr = target.parse().map_err(|error| format!("Invalid Art-Net target address: {error}"))?;
     let config = ArtNetConfig {
-        target,
-        universe_map: build_universe_map(mappings)?,
-        physical: 0,
-        use_sequence,
+        target, universe_map: build_universe_map(mappings)?,
+        physical: 0, use_sequence,
     };
     let driver = ArtNetOutput::new(config).map_err(|error| format!("Invalid Art-Net configuration: {error}"))?;
     install_output(&state, driver, "artnet-unicast")
@@ -146,12 +157,14 @@ fn start_sacn_output(
     mappings: Vec<UniverseMapping>,
     priority: u8,
     preview_data: bool,
+    confirmed_network_output: bool,
 ) -> Result<OutputStatus, String> {
+    if !confirmed_network_output {
+        return Err("Explicit confirmation is required before starting network output".into());
+    }
     let config = SacnConfig {
-        source_name,
-        universe_map: build_universe_map(mappings)?,
-        priority,
-        preview_data,
+        source_name, universe_map: build_universe_map(mappings)?,
+        priority, preview_data,
     };
     let driver = SacnOutput::new(config).map_err(|error| format!("Invalid sACN configuration: {error}"))?;
     install_output(&state, driver, "sacn-e1.31")

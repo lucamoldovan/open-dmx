@@ -22,7 +22,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
 | Output | Virtual backend | In progress | In-memory backend connected to Tauri Overview; native runtime test pending |
 | Output | Output scheduler | In progress | Dedicated thread, monotonic ticks, coalescing, universe cap and diagnostics |
-| Output | Scheduler failure isolation | In progress | Per-universe error recording; fault injection tests pending |
+| Output | Scheduler failure isolation and diagnostics | In progress | Fault-injection test added; per-universe counters now exposed in Overview telemetry; CI pending |
 | Output | Art-Net ArtDmx packet encoding and Tauri start command | In progress | 512-slot packet encoder, explicit Port-Address map, manual unicast target and UI arming; discovery/interoperability pending |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
 | Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map configuration and UI arming; interface binding/interoperability pending |

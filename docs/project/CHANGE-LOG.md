@@ -98,3 +98,9 @@
 - The first GDTF conversion build exposed a missing local dependency declaration from `fixture-import` to the canonical domain crate; added it explicitly.
 - Removed an unused legacy-schema struct field after schema-version dispatch had already validated the version.
 - Re-running the full cross-platform workspace checks; additional compiler feedback is still pending.
+
+## 2026-12-18 — Native network arming and per-universe telemetry
+- Added a second native-side confirmation check to Art-Net and sACN start commands; a frontend call without explicit confirmation is rejected.
+- Exposed per-universe sent-frame counts and error details through the Tauri status response.
+- Added per-universe health rows to the Overview workspace.
+- The UI still requires operator verification of destination, mapping and network before a test frame is sent.
