@@ -185,7 +185,8 @@
 
 ## 2026-12-18 — First buffered USB output driver prototype
 - Added `crates/output-enttec-pro`, a model-specific single-universe driver for the ENTTEC DMX USB Pro 70304 buffered serial-widget protocol.
-- Added full-frame packet encoding tests for 0x7E / Label 0x06 / 513-byte payload / Null START Code / 512 slots / 0xE7.\n- Added changed-frame suppression so identical scheduler refreshes do not produce redundant serial messages; the device's buffered output continues to refresh between updates.
+- Added full-frame packet encoding tests for 0x7E / Label 0x06 / 513-byte payload / Null START Code / 512 slots / 0xE7.
+- Added changed-frame suppression so identical scheduler refreshes do not produce redundant serial messages; the device's buffered output continues to refresh between updates.
 - Added serial-port enumeration and a native start command that requires explicit physical-output confirmation.
 - Configured `serialport` without default features to avoid a Linux libudev runtime dependency; hardware enumeration details may be reduced on Linux.
 - The driver does not claim compatibility with Open DMX USB, Pro Mk2 dual-port mode or generic FTDI adapters. It does not send an automatic blackout on stop.
