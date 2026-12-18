@@ -78,3 +78,7 @@
 
 ## 2026-12-18 — GDTF importer warning completeness
 - Added explicit warnings for mode geometry selection and DMX channel initial-function selection, which the current canonical model does not preserve.
+
+## 2026-12-18 — First release scope proposal
+- Added a clearly labeled first-release scope proposal covering Setup, Control, network/USB output, reliability and deferred advanced workflows.
+- No new product scope was treated as owner-approved; the proposal is tracked as an open question.

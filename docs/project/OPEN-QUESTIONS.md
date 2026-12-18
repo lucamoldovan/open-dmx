@@ -5,6 +5,7 @@
 Questions remain open until discussed, validated or tested. Do not silently assume an answer.
 
 ## Product and first usable release
+- [ ] Review [First Release Scope Proposal](FIRST-RELEASE-SCOPE-PROPOSAL.md); it is not an approved scope decision.
 - [x] Functional/workflow fidelity over pixel-identical visuals.
 - [x] Single-computer / single-operator first release.
 - [ ] Which Daslight workflows are mandatory for the first usable release?
