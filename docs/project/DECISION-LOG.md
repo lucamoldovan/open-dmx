@@ -71,3 +71,32 @@ For each decision record:
 - **Trade-offs:** Broad compatibility requires device identification, per-OS access/permissions, physical hardware tests and a published compatibility matrix. Some inexpensive adapters may remain unsupported or require community/device-specific drivers.
 - **Consequences:** Implement virtual output first, then Art-Net and sACN network drivers, then a reliable buffered serial driver family, then host-timed Open DMX and selected libusb devices. No model is marked supported until tested on each claimed OS.
 - **Scope clarification:** This decision means broad common-device support, not a guarantee to support every anonymous/clone USB adapter on the market. DMX input and RDM capabilities must be tracked separately from DMX output.
+
+
+## D-006 — First-release product and workflow direction
+
+- **Date:** 2026-12-18
+- **Status:** Accepted — approved by project owner
+- **Context:** The Daslight 5 reference describes a broad product. The first release needs a clear target so implementation can be prioritized without losing the longer-term direction.
+- **Decision:** Prioritize functional/workflow fidelity over pixel-identical visual recreation. Build the first release for one operator on one computer. Defer multi-computer show control. Prioritize DMX output; defer DMX input and RDM.
+- **Alternatives considered:** Exact visual recreation as the primary goal; multi-computer architecture and operation in the first release; bidirectional DMX/RDM scope from day one.
+- **Rationale:** Observable workflows and reliable output deliver user value sooner. Single-computer scope reduces coordination and security complexity while preserving a future path to remote operation. Input and RDM require separate hardware capabilities and validation.
+- **Consequences:** First-release acceptance criteria and roadmap must focus on single-computer operation and output. Do not expose unimplemented input/RDM controls as working features.
+
+## D-007 — Internal fixture model with GDTF import
+
+- **Date:** 2026-12-18
+- **Status:** Accepted — approved by project owner
+- **Decision:** Open DMX will own an internal canonical fixture-profile model. GDTF is an import format that maps into this model; runtime engine behavior must not depend directly on raw GDTF structures.
+- **Rationale:** A stable internal model allows validation, normalization, engine-friendly channel mapping and future importers without coupling runtime behavior to one external file format.
+- **Trade-offs:** Requires a deliberate importer, schema/version strategy, coverage reporting and tests against real fixture files. Not every GDTF feature should be silently discarded.
+- **Consequences:** Define the internal profile schema before implementing fixture patching. The importer must report unsupported or partially mapped data and preserve source provenance where useful. Exact GDTF version and supported feature subset remain open.
+
+## D-008 — Scalable multi-universe output from the first architecture
+
+- **Date:** 2026-12-18
+- **Status:** Accepted — approved by project owner
+- **Decision:** The initial architecture must support more than four DMX universes. Do not hard-code a four-universe product limit or design assumptions around a single/four-universe output path.
+- **Rationale:** Universe count affects patching, scheduling, network output, monitoring, project format and performance. Scalability needs to be structural from the start.
+- **Trade-offs:** Requires measured performance targets, explicit resource limits, per-universe diagnostics and careful network/USB capability modelling. A USB interface may expose fewer universes than the application/network engine.
+- **Consequences:** Separate application universe capacity from each physical device's port/universe capacity. Benchmark and document a guaranteed initial universe count and frame rate before public release; the exact numeric target remains open.
