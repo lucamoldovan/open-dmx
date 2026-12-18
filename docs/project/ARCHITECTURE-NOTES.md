@@ -24,7 +24,7 @@
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
 - `crates/output-artnet`: ArtDmx packet encoder, unicast UDP output adapter, ArtPoll/ArtPollReply codec and bounded explicit-interface discovery service.
 - `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
-- `apps/desktop/src-tauri`: desktop bridge and start/submit/status/stop commands for virtual, Art-Net and sACN output.
+- `apps/desktop/src-tauri`: desktop bridge for output lifecycle, Art-Net discovery, fixture rendering, project validation/load/atomic-save and GDTF archive import. The UI/file-dialog integration is still pending.
 
 ## Output scheduler contract
 The scheduler owns its driver on a dedicated Rust thread. Producers submit complete 512-slot frames keyed by application `UniverseId`.
@@ -52,7 +52,7 @@ The Overview workspace and Tauri bridge expose explicit target/mapping configura
 ### sACN / E1.31
 The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable.
 
-The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement enforced again by the native command. The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
+The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement enforced again by the native command. The adapter uses IPv4 multicast by default and can bind to an explicitly supplied local IPv4 interface through `SacnSource::with_ip`. Per-universe unicast destinations, persistent source CID configuration and synchronization groups remain follow-up work. The scheduler refreshes active universes on its 25 ms cadence, so unchanged sACN data is currently transmitted continuously rather than using a lower-rate keep-alive policy; this is correct for a steady refresh baseline but can be optimized after packet-level tests.
 
 Network output startup and a successful UDP send do not prove receiver subscription, packet delivery or fixture response. Hardware/network interoperability testing remains mandatory.
 
@@ -97,7 +97,7 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - The frontend build and full Rust workspace tests/checks passed on Ubuntu, Windows and macOS in CI run [50258420826](https://github.com/lucamoldovan/open-dmx/actions/runs/50258420826).
 - Reproducible `package-lock.json` and `Cargo.lock` are now committed; the expanded CI workflow uses `npm ci` and `cargo --locked`.
 - That run verified the domain, project schema/migration/atomic replacement, scheduler coalescing/failure isolation, virtual backend and virtual-output Tauri bridge.
-- Expanded CI run [50260506383](https://github.com/lucamoldovan/open-dmx/actions/runs/50260506383) passed lockfile generation, frontend build, Rust workspace tests and Rust workspace checks on Ubuntu, Windows and macOS. Follow-up run [50263698948](https://github.com/lucamoldovan/open-dmx/actions/runs/50263698948) also passed the ArtPoll/ArtPollReply packet codec tests. The later live discovery service, fixture-rendering engine and atomic batch queue changes are awaiting a fresh cross-platform run.
+- Expanded CI run [50260506383](https://github.com/lucamoldovan/open-dmx/actions/runs/50260506383) passed lockfile generation, frontend build, Rust workspace tests and Rust workspace checks on Ubuntu, Windows and macOS. Follow-up run [50263698948](https://github.com/lucamoldovan/open-dmx/actions/runs/50263698948) passed the ArtPoll/ArtPollReply packet codec tests. Run [50266024834](https://github.com/lucamoldovan/open-dmx/actions/runs/50266024834) passed the frontend and Linux/Windows Rust test/check jobs; macOS was still queued at the last check. The latest additions (live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands) are being validated in the current CI run [50266959237](https://github.com/lucamoldovan/open-dmx/actions/runs/50266959237).
 - Live Art-Net node and sACN receiver interoperability tests remain pending.
 - GDTF import corpus validation remains pending.
 - USB hardware/firmware/OS matrix and disconnect tests remain pending.
