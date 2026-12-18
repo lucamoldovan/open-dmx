@@ -35,13 +35,13 @@ impl EnttecProConfig {
     }
 }
 
-/// Encode one full DMX512 frame as an ENTTEC USB Pro widget message.
-/// Payload = Null START Code (0) + 512 DMX slots.
 fn frame_needs_transmission(last_frame: Option<&DmxFrame>, next_frame: &DmxFrame) -> bool {
     last_frame != Some(next_frame)
 }
 
 /// Encode one full DMX512 frame as an ENTTEC USB Pro widget message.
+/// Payload = Null START Code (0) + 512 DMX slots.
+pub fn encode_dmx_packet(frame: &DmxFrame) -> Vec<u8> {
     let mut packet = Vec::with_capacity(4 + usize::from(ENTTEC_PRO_PAYLOAD_LENGTH) + 1);
     packet.push(ENTTEC_PRO_START);
     packet.push(ENTTEC_PRO_LABEL_SEND_DMX);
