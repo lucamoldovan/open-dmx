@@ -13,7 +13,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Foundation | Repository license | Blocked | Owner decision required |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
 | Domain | Patch address validation | Tested | One-based addresses, 1..512 |
-| Domain | Canonical fixture profile model | In progress | 8/16-bit channels, modes and functions added; CI pending |
+| Domain | Canonical fixture profile model | In progress | 8/16-bit physical channels, multiple logical channels, modes and functions added; CI pending |
 | Domain | Fixture profile validation | In progress | Footprint, offsets, overlaps, default/function ranges |
 | Domain | Fixture patch overlap validation | In progress | Project-level same-universe overlap checks added |
 | Import | GDTF parser boundary | In progress | gdtf 0.3 parser inspection report; full canonical mapping not implemented |

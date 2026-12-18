@@ -53,7 +53,7 @@ The adapter uses the Rust `sacn` crate, registers configured data universes and 
 The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
 
 ## Canonical fixture model
-A profile has manufacturer/model identity and one or more modes. A mode has a footprint and channel definitions. A channel carries a semantic attribute, zero-based coarse offset, optional fine offset, 8/16-bit resolution, default value and DMX function ranges.
+A profile has manufacturer/model identity and one or more modes. A mode has a footprint and channel definitions. A physical channel carries one or two zero-based byte offsets (coarse/MSB to fine/LSB), 8/16-bit resolution and one or more mutually exclusive logical channels. Each logical channel carries a semantic attribute, default value and DMX function ranges.
 
 Validation rejects invalid footprints, duplicate mode names, overlapping physical channel slots, invalid resolution layouts, out-of-range defaults and invalid function ranges. More advanced GDTF concepts such as multiple DMX breaks, channel sets, virtual channels, geometry-linked emitters, relations and complex sub-fixtures are not yet represented.
 

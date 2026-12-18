@@ -164,7 +164,7 @@ pub fn load_project(path: &Path) -> Result<ProjectDocument, ProjectError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use open_dmx_domain::{ChannelResolution, FixtureChannel, FixtureMode, UniverseId};
+    use open_dmx_domain::{ChannelResolution, FixtureChannel, FixtureLogicalChannel, FixtureMode, UniverseId};
 
     fn sample() -> ProjectDocument {
         let profile = FixtureProfile {
@@ -173,8 +173,8 @@ mod tests {
             modes: vec![FixtureMode {
                 name: "Basic".into(), footprint: 2,
                 channels: vec![
-                    FixtureChannel { name: "Dimmer".into(), attribute: "Dimmer".into(), coarse_offset: 0, fine_offset: None, resolution: ChannelResolution::EightBit, default_value: 0, functions: vec![] },
-                    FixtureChannel { name: "Red".into(), attribute: "ColourAdd_R".into(), coarse_offset: 1, fine_offset: None, resolution: ChannelResolution::EightBit, default_value: 0, functions: vec![] },
+                    FixtureChannel { name: "Dimmer".into(), offsets: vec![0], resolution: ChannelResolution::EightBit, logical_channels: vec![FixtureLogicalChannel { attribute: "Dimmer".into(), default_value: 0, functions: vec![] }] },
+                    FixtureChannel { name: "Red".into(), offsets: vec![1], resolution: ChannelResolution::EightBit, logical_channels: vec![FixtureLogicalChannel { attribute: "ColourAdd_R".into(), default_value: 0, functions: vec![] }] },
                 ],
             }],
         };

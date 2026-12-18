@@ -58,6 +58,9 @@ impl ChannelResolution {
     pub fn maximum(self) -> u16 {
         match self { Self::EightBit => u8::MAX as u16, Self::SixteenBit => u16::MAX }
     }
+    pub fn byte_count(self) -> usize {
+        match self { Self::EightBit => 1, Self::SixteenBit => 2 }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,18 +70,22 @@ pub struct ChannelFunction {
     pub dmx_max: u16,
 }
 
+/// A semantic/logical attribute carried by a physical DMX channel.
+/// Multiple logical channels can share one physical DMX channel and are mutually exclusive.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureLogicalChannel {
+    pub attribute: String,
+    pub default_value: u16,
+    pub functions: Vec<ChannelFunction>,
+}
+
+/// One physical DMX channel. Offsets are zero-based and ordered from coarse/MSB to fine/LSB.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureChannel {
     pub name: String,
-    /// Canonical semantic attribute, e.g. Dimmer, Pan, ColourAdd_R.
-    pub attribute: String,
-    /// Zero-based offset from the fixture's one-based patch start.
-    pub coarse_offset: u16,
-    /// Optional zero-based fine byte offset for a 16-bit attribute.
-    pub fine_offset: Option<u16>,
+    pub offsets: Vec<u16>,
     pub resolution: ChannelResolution,
-    pub default_value: u16,
-    pub functions: Vec<ChannelFunction>,
+    pub logical_channels: Vec<FixtureLogicalChannel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,10 +134,10 @@ pub enum ProfileValidationError {
     DuplicateModeName(String),
     InvalidFootprint(String),
     MissingChannelName(String),
-    MissingChannelAttribute(String),
-    ChannelOffsetOutOfRange(String),
+    InvalidChannelOffsets(String),
     DuplicateChannelSlot(u16),
-    InvalidResolution(String),
+    MissingLogicalChannels(String),
+    MissingChannelAttribute(String),
     DefaultOutOfRange(String),
     InvalidFunctionRange(String),
 }
@@ -157,35 +164,33 @@ impl FixtureProfile {
                 if channel.name.trim().is_empty() {
                     return Err(ProfileValidationError::MissingChannelName(mode.name.clone()));
                 }
-                if channel.attribute.trim().is_empty() {
-                    return Err(ProfileValidationError::MissingChannelAttribute(channel.name.clone()));
+                if channel.offsets.len() != channel.resolution.byte_count() {
+                    return Err(ProfileValidationError::InvalidChannelOffsets(channel.name.clone()));
                 }
-                if channel.coarse_offset >= mode.footprint {
-                    return Err(ProfileValidationError::ChannelOffsetOutOfRange(channel.name.clone()));
-                }
-                if !used_slots.insert(channel.coarse_offset) {
-                    return Err(ProfileValidationError::DuplicateChannelSlot(channel.coarse_offset));
-                }
-                match (channel.resolution, channel.fine_offset) {
-                    (ChannelResolution::EightBit, None) => {}
-                    (ChannelResolution::SixteenBit, Some(fine)) => {
-                        if fine >= mode.footprint || fine == channel.coarse_offset {
-                            return Err(ProfileValidationError::ChannelOffsetOutOfRange(channel.name.clone()));
-                        }
-                        if !used_slots.insert(fine) {
-                            return Err(ProfileValidationError::DuplicateChannelSlot(fine));
-                        }
+                for offset in &channel.offsets {
+                    if *offset >= mode.footprint {
+                        return Err(ProfileValidationError::InvalidChannelOffsets(channel.name.clone()));
                     }
-                    _ => return Err(ProfileValidationError::InvalidResolution(channel.name.clone())),
+                    if !used_slots.insert(*offset) {
+                        return Err(ProfileValidationError::DuplicateChannelSlot(*offset));
+                    }
                 }
-                if channel.default_value > channel.resolution.maximum() {
-                    return Err(ProfileValidationError::DefaultOutOfRange(channel.name.clone()));
+                if channel.logical_channels.is_empty() {
+                    return Err(ProfileValidationError::MissingLogicalChannels(channel.name.clone()));
                 }
-                for function in &channel.functions {
-                    if function.dmx_min > function.dmx_max
-                        || function.dmx_max > channel.resolution.maximum()
-                    {
-                        return Err(ProfileValidationError::InvalidFunctionRange(channel.name.clone()));
+                for logical in &channel.logical_channels {
+                    if logical.attribute.trim().is_empty() {
+                        return Err(ProfileValidationError::MissingChannelAttribute(channel.name.clone()));
+                    }
+                    if logical.default_value > channel.resolution.maximum() {
+                        return Err(ProfileValidationError::DefaultOutOfRange(channel.name.clone()));
+                    }
+                    for function in &logical.functions {
+                        if function.dmx_min > function.dmx_max
+                            || function.dmx_max > channel.resolution.maximum()
+                        {
+                            return Err(ProfileValidationError::InvalidFunctionRange(channel.name.clone()));
+                        }
                     }
                 }
             }
@@ -209,14 +214,17 @@ mod tests {
                 footprint: 4,
                 channels: vec![
                     FixtureChannel {
-                        name: "Dimmer".into(), attribute: "Dimmer".into(),
-                        coarse_offset: 0, fine_offset: None, resolution: ChannelResolution::EightBit,
-                        default_value: 0, functions: vec![],
+                        name: "Dimmer".into(), offsets: vec![0], resolution: ChannelResolution::EightBit,
+                        logical_channels: vec![FixtureLogicalChannel {
+                            attribute: "Dimmer".into(), default_value: 0, functions: vec![],
+                        }],
                     },
                     FixtureChannel {
-                        name: "Pan".into(), attribute: "Pan".into(),
-                        coarse_offset: 1, fine_offset: Some(2), resolution: ChannelResolution::SixteenBit,
-                        default_value: 32768, functions: vec![],
+                        name: "Pan".into(), offsets: vec![1, 2], resolution: ChannelResolution::SixteenBit,
+                        logical_channels: vec![
+                            FixtureLogicalChannel { attribute: "Pan".into(), default_value: 32768, functions: vec![] },
+                            FixtureLogicalChannel { attribute: "PanFineControl".into(), default_value: 0, functions: vec![] },
+                        ],
                     },
                 ],
             }],
@@ -224,21 +232,22 @@ mod tests {
     }
 
     #[test]
-    fn validates_eight_and_sixteen_bit_channel_layouts() {
+    fn validates_eight_and_sixteen_bit_channel_layouts_and_multiple_logical_channels() {
         assert!(profile().validate().is_ok());
+        assert_eq!(profile().modes[0].channels[1].logical_channels.len(), 2);
     }
 
     #[test]
-    fn rejects_overlapping_channel_slots() {
+    fn rejects_overlapping_physical_channel_slots() {
         let mut item = profile();
-        item.modes[0].channels[1].coarse_offset = 0;
+        item.modes[0].channels[1].offsets[0] = 0;
         assert!(matches!(item.validate(), Err(ProfileValidationError::DuplicateChannelSlot(0))));
     }
 
     #[test]
-    fn rejects_16_bit_channel_without_fine_byte() {
+    fn rejects_16_bit_channel_with_only_one_offset() {
         let mut item = profile();
-        item.modes[0].channels[1].fine_offset = None;
-        assert!(matches!(item.validate(), Err(ProfileValidationError::InvalidResolution(_))));
+        item.modes[0].channels[1].offsets = vec![1];
+        assert!(matches!(item.validate(), Err(ProfileValidationError::InvalidChannelOffsets(_))));
     }
 }

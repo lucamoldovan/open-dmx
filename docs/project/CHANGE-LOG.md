@@ -49,3 +49,8 @@
 - Added a repeatable virtual-output scheduler throughput example for 8, 16, 32 and 64 universes.
 - The harness reports ticks, universe-frame submissions, calculated software throughput and scheduler errors.
 - It does not measure real network delivery or physical DMX timing; those remain hardware/network integration tests.
+
+## 2026-12-18 — Canonical fixture model refinement
+- Refined physical DMX channels to hold one or two byte offsets and multiple mutually exclusive logical channels, matching the distinction in GDTF between physical DMX channels and logical attributes.
+- Updated project validation test fixtures for the refined canonical model.
+- GDTF conversion remains incomplete; the model refinement does not imply full GDTF feature coverage.
