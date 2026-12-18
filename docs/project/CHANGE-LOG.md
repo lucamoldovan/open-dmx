@@ -82,3 +82,10 @@
 ## 2026-12-18 — First release scope proposal
 - Added a clearly labeled first-release scope proposal covering Setup, Control, network/USB output, reliability and deferred advanced workflows.
 - No new product scope was treated as owner-approved; the proposal is tracked as an open question.
+
+## 2026-12-18 — Network output connected to desktop controls
+- Added Tauri start commands for Art-Net unicast and sACN/E1.31, plus shared frame submission and output status/stop commands.
+- Added explicit application-to-protocol universe mapping at the native boundary.
+- Added Overview configuration for Art-Net target/mapping and sACN source/priority/mapping.
+- Added a mandatory operator acknowledgement before starting a network backend; test-frame transmission remains a separate explicit action.
+- Art-Net discovery/subscription checks, sACN interface selection and real node/receiver interoperability are still pending. Do not treat successful startup as proof of fixture output.

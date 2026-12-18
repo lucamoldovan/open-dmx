@@ -1,15 +1,21 @@
-use std::sync::Mutex;
+use std::{collections::BTreeMap, net::SocketAddr, sync::Mutex};
 
 use open_dmx_domain::{DmxFrame, UniverseId, DMX_SLOTS_PER_UNIVERSE};
+use open_dmx_output_artnet::{ArtNetConfig, ArtNetOutput};
+use open_dmx_output_sacn::{SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 #[derive(Default)]
-struct AppState {
-    output: Mutex<Option<OutputScheduler>>,
-}
+struct AppState { output: Mutex<Option<ActiveOutput>> }
+
+struct ActiveOutput { scheduler: OutputScheduler, mode: &'static str }
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UniverseMapping { application_universe: u32, protocol_universe: u16 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,10 +28,11 @@ struct RuntimeStatus {
     universes: usize,
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct OutputStatus {
     running: bool,
+    backend: String,
     frames_received: u64,
     frames_coalesced: u64,
     frames_rejected: u64,
@@ -36,10 +43,21 @@ struct OutputStatus {
     last_error: Option<String>,
 }
 
-impl OutputStatus {
-    fn from_stats(stats: SchedulerStats) -> Self {
+impl Default for OutputStatus {
+    fn default() -> Self {
         Self {
-            running: true,
+            running: false, backend: "not-configured".into(),
+            frames_received: 0, frames_coalesced: 0, frames_rejected: 0,
+            frames_sent: 0, send_errors: 0, ticks: 0, active_universes: 0,
+            last_error: None,
+        }
+    }
+}
+
+impl OutputStatus {
+    fn from_stats(stats: SchedulerStats, backend: &str) -> Self {
+        Self {
+            running: true, backend: backend.into(),
             frames_received: stats.frames_received,
             frames_coalesced: stats.frames_coalesced,
             frames_rejected: stats.frames_rejected,
@@ -52,65 +70,120 @@ impl OutputStatus {
     }
 }
 
+fn install_output(
+    state: &AppState,
+    driver: impl open_dmx_output_api::OutputDriver + Send + 'static,
+    mode: &'static str,
+) -> Result<OutputStatus, String> {
+    let mut output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
+    if output.is_some() {
+        return Err("An output backend is already running. Stop it before changing backend.".into());
+    }
+    let scheduler = OutputScheduler::start(driver, SchedulerConfig::default())
+        .map_err(|error| format!("{error:?}"))?;
+    let status = OutputStatus::from_stats(scheduler.stats(), mode);
+    *output = Some(ActiveOutput { scheduler, mode });
+    Ok(status)
+}
+
+fn build_universe_map(mappings: Vec<UniverseMapping>) -> Result<BTreeMap<UniverseId, u16>, String> {
+    if mappings.is_empty() { return Err("At least one application-to-protocol universe mapping is required".into()); }
+    let mut result = BTreeMap::new();
+    for mapping in mappings {
+        if mapping.application_universe == 0 { return Err("Application universe IDs start at 1".into()); }
+        if result.insert(UniverseId(mapping.application_universe), mapping.protocol_universe).is_some() {
+            return Err(format!("Application universe {} is mapped more than once", mapping.application_universe));
+        }
+    }
+    Ok(result)
+}
+
 #[tauri::command]
 fn get_runtime_status(state: State<'_, AppState>) -> RuntimeStatus {
-    let output = state.output.lock().ok();
-    let stats = output.as_ref().and_then(|guard| guard.as_ref()).map(OutputScheduler::stats);
+    let active = state.output.lock().ok()
+        .and_then(|output| output.as_ref().map(|active| (active.scheduler.stats(), active.mode)));
+    let (output_ready, output_mode, universes) = match active {
+        Some((stats, mode)) => (true, mode, stats.active_universes),
+        None => (false, "not-configured", 0),
+    };
     RuntimeStatus {
         application: "Open DMX",
         version: env!("CARGO_PKG_VERSION"),
-        phase: if stats.is_some() { "Virtual output scheduler active" } else { "Native application layer initialized" },
-        output_ready: stats.is_some(),
-        output_mode: if stats.is_some() { "virtual-test" } else { "not-configured" },
-        universes: stats.map(|value| value.active_universes).unwrap_or(0),
+        phase: if output_ready { "Output backend active" } else { "Native application layer initialized" },
+        output_ready,
+        output_mode,
+        universes,
     }
 }
 
 #[tauri::command]
 fn start_virtual_output(state: State<'_, AppState>) -> Result<OutputStatus, String> {
-    let mut output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
-    if output.is_some() {
-        return Err("An output backend is already running".into());
-    }
-    let scheduler = OutputScheduler::start(VirtualOutput::new(), SchedulerConfig::default())
-        .map_err(|error| format!("{error:?}"))?;
-    let status = OutputStatus::from_stats(scheduler.stats());
-    *output = Some(scheduler);
-    Ok(status)
+    install_output(&state, VirtualOutput::new(), "virtual-test")
 }
 
 #[tauri::command]
-fn submit_virtual_dmx(
+fn start_artnet_output(
     state: State<'_, AppState>,
-    universe: u32,
-    slots: Vec<u8>,
-) -> Result<(), String> {
+    target: String,
+    mappings: Vec<UniverseMapping>,
+    use_sequence: bool,
+) -> Result<OutputStatus, String> {
+    let target: SocketAddr = target.parse().map_err(|error| format!("Invalid Art-Net target address: {error}"))?;
+    let config = ArtNetConfig {
+        target,
+        universe_map: build_universe_map(mappings)?,
+        physical: 0,
+        use_sequence,
+    };
+    let driver = ArtNetOutput::new(config).map_err(|error| format!("Invalid Art-Net configuration: {error}"))?;
+    install_output(&state, driver, "artnet-unicast")
+}
+
+#[tauri::command]
+fn start_sacn_output(
+    state: State<'_, AppState>,
+    source_name: String,
+    mappings: Vec<UniverseMapping>,
+    priority: u8,
+    preview_data: bool,
+) -> Result<OutputStatus, String> {
+    let config = SacnConfig {
+        source_name,
+        universe_map: build_universe_map(mappings)?,
+        priority,
+        preview_data,
+    };
+    let driver = SacnOutput::new(config).map_err(|error| format!("Invalid sACN configuration: {error}"))?;
+    install_output(&state, driver, "sacn-e1.31")
+}
+
+#[tauri::command]
+fn submit_dmx_frame(state: State<'_, AppState>, universe: u32, slots: Vec<u8>) -> Result<(), String> {
     if slots.len() != DMX_SLOTS_PER_UNIVERSE {
         return Err(format!("A DMX frame must contain exactly {DMX_SLOTS_PER_UNIVERSE} slots"));
     }
+    if universe == 0 { return Err("Application universe IDs start at 1".into()); }
     let slots: [u8; DMX_SLOTS_PER_UNIVERSE] = slots.try_into()
         .map_err(|_| "invalid DMX frame length".to_string())?;
     let frame = DmxFrame::from_slots(slots);
     let output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
-    let scheduler = output.as_ref().ok_or_else(|| "Virtual output is not running".to_string())?;
-    scheduler.handle().submit_frame(UniverseId(universe), frame)
+    let active = output.as_ref().ok_or_else(|| "No output backend is running".to_string())?;
+    active.scheduler.handle().submit_frame(UniverseId(universe), frame)
         .map_err(|error| format!("{error:?}"))
 }
 
 #[tauri::command]
 fn get_output_status(state: State<'_, AppState>) -> OutputStatus {
     state.output.lock().ok()
-        .and_then(|output| output.as_ref().map(|scheduler| OutputStatus::from_stats(scheduler.stats())))
+        .and_then(|output| output.as_ref().map(|active| OutputStatus::from_stats(active.scheduler.stats(), active.mode)))
         .unwrap_or_default()
 }
 
 #[tauri::command]
 fn stop_output(state: State<'_, AppState>) -> Result<(), String> {
-    let scheduler = state.output.lock()
-        .map_err(|_| "output state lock is poisoned".to_string())?
-        .take();
-    if let Some(scheduler) = scheduler {
-        scheduler.shutdown().map_err(|error| format!("{error:?}"))?;
+    let active = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?.take();
+    if let Some(active) = active {
+        active.scheduler.shutdown().map_err(|error| format!("{error:?}"))?;
     }
     Ok(())
 }
@@ -120,11 +193,8 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
-            get_runtime_status,
-            start_virtual_output,
-            submit_virtual_dmx,
-            get_output_status,
-            stop_output
+            get_runtime_status, start_virtual_output, start_artnet_output,
+            start_sacn_output, submit_dmx_frame, get_output_status, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");

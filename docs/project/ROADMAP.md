@@ -45,6 +45,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Art-Net 4 ArtDmx encoder and configured unicast sender.
 - [x] Explicit application-to-Art-Net Port-Address mapping validation.
 - [x] sACN/E1.31 source adapter with explicit universe mapping.
+- [x] Tauri commands and Overview controls for explicit Art-Net/sACN output arming and universe mapping.
 - [ ] ArtPoll discovery, subscription handling and node diagnostics.
 - [ ] Configurable network interface/unicast destinations and persistent sACN CID.
 - [ ] Packet capture and interoperability tests with physical nodes/receivers.

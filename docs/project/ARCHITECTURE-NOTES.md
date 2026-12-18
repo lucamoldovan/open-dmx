@@ -17,13 +17,13 @@
 ## Current Rust workspace
 - `crates/domain`: 512-slot frame, patch address, canonical fixture profile/channel/mode and fixture patch types.
 - `crates/project`: versioned project document, validation, patch overlap detection, JSON codec and atomic-save prototype.
-- `crates/fixture-import`: GDTF archive parser boundary and import inspection report. Full canonical mapping is not complete.
+- `crates/fixture-import`: GDTF parser boundary and first-pass conversion into canonical single-break 8/16-bit profiles, with explicit warnings for unsupported structures.
 - `crates/output-api`: common driver lifecycle, capability and frame submission contract.
 - `crates/output-virtual`: in-memory output backend.
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
 - `crates/output-artnet`: ArtDmx packet encoder and unicast UDP output adapter.
 - `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
-- `apps/desktop/src-tauri`: desktop bridge, native app shell and safe virtual-output commands for start/submit/status/stop.
+- `apps/desktop/src-tauri`: desktop bridge and start/submit/status/stop commands for virtual, Art-Net and sACN output.
 
 ## Output scheduler contract
 The scheduler owns its driver on a dedicated Rust thread. Producers submit complete 512-slot frames keyed by application `UniverseId`.
@@ -40,30 +40,34 @@ The 23 ms lower bound and 25 ms default are engineering defaults for the current
 
 ## Output adapters
 ### Virtual
-The in-memory backend stores the latest full frame per application universe. It is the default safe test backend and does not touch physical devices.
+The in-memory backend stores the latest full frame per application universe. It is the default safe test backend and does not touch physical devices. It is selectable from the Overview workspace.
 
 ### Art-Net 4
-The first adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected. Art-Net discovery, subscriptions and node management are not implemented yet.
+The adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected.
 
-Art-Net 4's current specification requires ArtDmx unicast to subscribed nodes; this implementation intentionally does not enable broadcast. A configured target is not evidence that a node has subscribed or that a fixture received the data.
+The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement. ArtPoll discovery, subscriptions and node management are not implemented. A configured target is not evidence that a node has subscribed or that a fixture received the data.
 
 ### sACN / E1.31
-The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable. The scheduler's continuous refresh cadence provides repeated data; packet timing and keep-alive behavior require network integration testing.
+The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable.
 
-The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
+The Overview workspace and Tauri bridge expose source name, priority and universe mapping with a mandatory network-output acknowledgement. The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
+
+Network output startup and a successful UDP send do not prove receiver subscription, packet delivery or fixture response. Hardware/network interoperability testing remains mandatory.
 
 ## Canonical fixture model
-A profile has manufacturer/model identity and one or more modes. A mode has a footprint and channel definitions. A physical channel carries one or two zero-based byte offsets (coarse/MSB to fine/LSB), 8/16-bit resolution and one or more mutually exclusive logical channels. Each logical channel carries a semantic attribute, default value and DMX function ranges.
+A profile has manufacturer/model identity and one or more modes. A mode has a footprint and physical channel definitions. A physical channel carries one or two zero-based byte offsets (coarse/MSB to fine/LSB), 8/16-bit resolution and one or more mutually exclusive logical channels. Each logical channel carries a semantic attribute, default value and DMX function ranges.
 
 Validation rejects invalid footprints, duplicate mode names, overlapping physical channel slots, invalid resolution layouts, out-of-range defaults and invalid function ranges. More advanced GDTF concepts such as multiple DMX breaks, channel sets, virtual channels, geometry-linked emitters, relations and complex sub-fixtures are not yet represented.
 
 ## GDTF importer boundary
-The importer parses GDTF archives with the `gdtf` crate and performs a first-pass conversion into canonical profiles for single-break 8/16-bit DMX channels. It maps physical offsets, multiple logical channels, default values and DMX function ranges. It rejects unsupported channel widths/breaks and reports warnings for geometry/resource metadata, channel sets, relations, macros, snap/fade timing and other features not represented yet. No unsupported feature may be silently treated as imported. The parser dependency still requires license, version, security and curated-corpus review before release.
+The importer parses GDTF archives with the `gdtf` crate and performs a first-pass conversion into canonical profiles for single-break 8/16-bit DMX channels. It maps physical offsets, multiple logical channels, defaults and DMX function ranges. It rejects unsupported channel widths/breaks and reports warnings for geometry/resource metadata, channel sets, relations, macros, snap/fade timing, explicit initial-function selection and other features not represented yet.
+
+No unsupported feature may be silently treated as imported. The parser dependency still requires license, version, security and curated-corpus review before release. See [GDTF Import Mapping](GDTF-IMPORT-MAPPING.md).
 
 ## Project persistence
-The project crate currently has schema version 1, profile/patch validation, overlap detection, schema 0-to-1 migration, JSON encoding/decoding and a same-directory temporary-file atomic-save prototype.
+The project crate currently has schema version 1, profile/patch validation, overlap detection, schema 0-to-1 migration, JSON encoding/decoding and a same-directory temporary-file atomic-save prototype. Tests cover round-trip, migration, overlap rejection and replacement of an existing file.
 
-JSON is a development codec only. The final public project container, extension, asset packaging, recovery UX and migration policy are not yet approved. The schema must not be treated as stable for external integrations yet.
+JSON is a development codec only. The final public project container, extension, asset packaging, recovery UX and migration policy are not yet approved. The schema must not be treated as stable for external integrations yet. Project persistence is not yet exposed in the desktop UI.
 
 ## USB hardware policy
 No physical USB driver is implemented. Device families remain separate:
@@ -76,26 +80,24 @@ Exact model, firmware and OS combinations require a compatibility matrix and har
 See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and Failure Test Plan](PERFORMANCE-AND-FAILURE-TEST-PLAN.md).
 
 ## Safety and failure policy — current engineering baseline
+- Network output requires an explicit acknowledgement in the Overview workspace.
 - Never silently switch a configured output endpoint to another device.
 - Surface disconnects and send failures; preserve per-universe diagnostics.
-- Keep output disabled until an operator explicitly arms a configured backend.
 - Do not assume that sending all-zero DMX is a universally safe stop action.
 - sACN stream termination is handled by the sender's drop behavior; Art-Net currently stops transmitting when the app stops.
 - USB safe-stop behavior must be defined per adapter model and rig before physical support is enabled.
+- The Overview test-frame action sends live data when a network backend is active; operators must verify destination and universe mapping first.
 
-## Validation still required
-- CI test/check/format results for all workspace crates on Windows, macOS and Linux.
-- Live Art-Net node and sACN receiver interoperability tests.
-- GDTF mapping from a curated real-world profile corpus.
-- Atomic-save replacement behavior on Windows, macOS and Linux.
-- Benchmarks at 8, 16 and 32 universes at 25 ms, with 64 as a stress point.
-- USB hardware/firmware/OS matrix and disconnect tests.
-- Tauri bridge, packaging and UI integration.
+## Validation status
+- The frontend build has passed on CI.
+- The full Rust workspace, scheduler failure-isolation test, project atomic-replacement test and Tauri bridge are being validated across Windows, macOS and Linux.
+- Live Art-Net node and sACN receiver interoperability tests remain pending.
+- GDTF import corpus validation remains pending.
+- USB hardware/firmware/OS matrix and disconnect tests remain pending.
+- Tauri installer/package builds and local operator workflow testing remain pending.
 
 ## Protocol and parser references
 - [Art-Net 4 Protocol Specification](https://art-net.org.uk/downloads/art-net.pdf) — ArtDmx packet structure, Port-Address and unicast/subscription behavior.
 - [sacn 0.12.0 Rust documentation](https://docs.rs/sacn/0.12.0/sacn/) — ANSI E1.31-2018 sender/receiver implementation and universe limits.
-- [GDTF 0.3.0 Rust documentation](https://docs.rs/gdtf/0.3.0/gdtf/) — parser/object model; its own documentation describes the parser as fairly lax and focused on close-to-spec object representation.
-- [GDTF 1.2 standard overview](https://gdtf-share.com/) — external fixture-description format reference.
-
-These are implementation references, not evidence that the Open DMX adapters have passed interoperability testing.
+- [GDTF 0.3.0 Rust documentation](https://docs.rs/gdtf/0.3.0/gdtf/) — parser/object model; parser coverage must be validated independently.
+- [GDTF Share](https://gdtf-share.com/) — fixture-description ecosystem reference.
