@@ -34,15 +34,14 @@ For each decision record:
 - **Rationale:** It gives the project a concrete feature baseline and terminology.
 - **Consequences:** Undocumented behavior remains an open question. Do not claim proprietary code, exact internal algorithms or file-format compatibility.
 
-## D-002 — Keep technical stack and hardware choices open until discovery
+## D-002 — Keep unvalidated technical details open until discovery
 
 - **Date:** 2026-12-18
 - **Status:** Accepted
-- **Context:** The current project documentation does not establish a confirmed application stack, target OS matrix or exact supported DMX hardware.
-- **Decision:** Do not lock framework, language, driver or hardware support before discussing target requirements and inspecting the repository.
-- **Rationale:** These choices materially affect architecture and compatibility.
-- **Consequences:** Complete M0 discovery before committing to a production architecture.
-
+- **Context:** The repository and exact target hardware still need an audit.
+- **Decision:** Framework selection can be approved at the product level, but implementation-specific details, drivers, protocols, process boundaries and hardware compatibility must remain subject to discovery and proof-of-concept validation.
+- **Rationale:** A technology direction does not prove that every integration or device is feasible on every OS.
+- **Consequences:** Continue M0 discovery and validate the chosen stack with a small cross-platform prototype before committing to broad hardware support.
 
 ## D-003 — Cross-platform support is a product requirement
 
@@ -54,13 +53,17 @@ For each decision record:
 - **Rationale:** The product should be designed and tested for all three rather than retrofitting portability after implementation.
 - **Consequences:** Core logic must be OS-independent where possible; packaging, device access and hardware compatibility require per-OS validation. This does not imply every DMX adapter works on every OS.
 
-## D-004 — Proposed web-technology UI with native desktop core
+## D-004 — Use React + TypeScript, Tauri 2 and Rust
 
 - **Date:** 2026-12-18
-- **Status:** Proposed — awaiting owner approval
-- **Context:** The product needs a highly interactive, dense console UI and reliable native access to DMX hardware, MIDI, audio and network protocols.
-- **Decision:** Recommend React + TypeScript for the UI, Tauri 2 for desktop packaging, and Rust for the native lighting engine and device integration.
+- **Status:** Accepted — approved by project owner
+- **Context:** The product needs a highly interactive, information-dense console UI and reliable native access to DMX hardware, MIDI, audio and network protocols. The owner confirmed the proposed stack.
+- **Decision:**
+  - **React + TypeScript** for the user interface.
+  - **Tauri 2** for the cross-platform desktop application shell.
+  - **Rust** for the native lighting engine, timing, project services and hardware/protocol integration.
+  - A browser-based Touch client is a planned option, connected securely to the same application engine; its deployment model remains open.
 - **Alternatives considered:** A browser-only website; Electron with a Node.js backend; a fully native Qt/C++ application.
-- **Rationale:** The proposed split combines web UI flexibility with a native, timing-independent engine and a cross-platform desktop shell.
-- **Trade-offs:** Rust has a learning curve; Tauri uses different platform webviews that require testing; hardware drivers still need OS-specific work. Electron may offer a more uniform Chromium rendering environment but has a larger runtime footprint. Qt/C++ is a strong fully-native alternative but uses a different UI development model.
-- **Consequences:** Do not begin irreversible framework-specific implementation until the owner approves and a small cross-platform/hardware proof of concept validates the approach.
+- **Rationale:** This split combines web UI flexibility with a native engine that is independent of browser rendering and can isolate hardware access.
+- **Trade-offs:** Rust has a learning curve; Tauri relies on platform webviews that require cross-platform testing; hardware drivers still need OS-specific work. Electron may offer a more uniform Chromium rendering environment but has a larger runtime footprint. Qt/C++ is a strong fully-native alternative but uses a different UI development model.
+- **Consequences:** Proceed with repository discovery and a small cross-platform proof of concept. Keep DMX scheduling/output in Rust, never JavaScript timers. Validate webview behavior, packaging and target hardware before claiming support.
