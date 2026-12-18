@@ -7,3 +7,4 @@ rust-version.workspace = true
 [dependencies]
 open-dmx-domain = { path = "../domain" }
 open-dmx-output-api = { path = "../output-api" }
+serde = { version = "1", features = ["derive"] }
