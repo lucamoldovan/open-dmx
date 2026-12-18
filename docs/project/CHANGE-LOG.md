@@ -44,3 +44,8 @@
 - Cross-platform CI confirmed the Windows Tauri build also requires an ICO resource; the PNG-only icon was insufficient.
 - Added a multi-resolution Windows ICO and declared both PNG and ICO bundle resources.
 - The latest full workspace CI run is being used to validate the scheduler, protocol and project crates; final results are pending.
+
+## 2026-12-18 — Multi-universe benchmark harness
+- Added a repeatable virtual-output scheduler throughput example for 8, 16, 32 and 64 universes.
+- The harness reports ticks, universe-frame submissions, calculated software throughput and scheduler errors.
+- It does not measure real network delivery or physical DMX timing; those remain hardware/network integration tests.

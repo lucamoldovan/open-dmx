@@ -31,7 +31,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | Device-specific USB/libusb | Not started | Model-specific drivers only |
 | Output | DMX input | Deferred | Not in first-release scope |
 | Output | RDM | Deferred | Not in first-release scope |
-| Performance | Multi-universe benchmark | Not started | 8/16/32 test points; 64 stress point |
+| Performance | Multi-universe benchmark harness | In progress | Virtual scheduler benchmark for 8/16/32/64 added; measurements and physical/network benchmarks pending |
 | Control | Programmer, scenes and effects | Not started | No controls implemented yet |
 | Timeline | Super Scenes | Not started | Future milestone |
 | Integration | MIDI / OSC / keyboard mappings | Not started | Future milestone |

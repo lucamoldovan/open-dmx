@@ -45,3 +45,12 @@ The 64-universe default scheduler cap is a configurable resource guard only. No 
 - A single universe error does not corrupt other universe frames.
 - Errors are visible in diagnostics with endpoint/universe context.
 - Safe stop behavior is documented and tested for each driver.
+
+## Virtual benchmark harness
+A repeatable software-only harness is available:
+
+```bash
+cargo run -p open-dmx-output-scheduler --example multi_universe_benchmark -- 8 16 32 64
+```
+
+It measures scheduler ticks and virtual universe-frame submissions over a three-second interval per test point. It does not measure network packet delivery, hardware latency, OS scheduling jitter under load, or physical DMX refresh quality. Record actual output, machine/OS details and CI or local commit SHA before using any result to set a product guarantee.
