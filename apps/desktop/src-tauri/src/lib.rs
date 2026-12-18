@@ -5,7 +5,7 @@ use open_dmx_engine::{compile_universe_frames, FixtureControl};
 use open_dmx_project::{load_project, save_project_atomic, ProjectDocument};
 use open_dmx_fixture_import::{import_gdtf, GdtfImportResult};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
-use open_dmx_output_sacn::{list_local_network_interfaces, SacnConfig, SacnOutput};
+use open_dmx_output_sacn::{list_local_network_interfaces, LocalIpv4Address, LocalNetworkInterface, SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
 use open_dmx_output_enttec_pro::{EnttecProConfig, EnttecProOutput};
@@ -254,18 +254,49 @@ fn list_network_interfaces() -> Result<Vec<NetworkInterfaceResponse>, String> {
         }).collect())
 }
 
+
+fn resolve_artnet_broadcast(
+    interface_ip: Ipv4Addr,
+    requested_broadcast: Option<&str>,
+    interfaces: &[LocalNetworkInterface],
+) -> Result<Ipv4Addr, String> {
+    let interface = interfaces.iter()
+        .find(|interface| {
+            interface.is_up
+                && !interface.is_loopback
+                && interface.ipv4_addresses.iter().any(|address| address.ip == interface_ip)
+        })
+        .ok_or_else(|| format!("IPv4 address {interface_ip} is not assigned to an active non-loopback interface"))?;
+    let address = interface.ipv4_addresses.iter()
+        .find(|address| address.ip == interface_ip)
+        .ok_or_else(|| format!("IPv4 address {interface_ip} was not found on the selected interface"))?;
+    let detected = address.broadcast.ok_or_else(|| format!(
+        "Interface {} has no directed-broadcast address for {interface_ip}; point-to-point or /31-/32 interfaces cannot be used for ArtPoll broadcast",
+        interface.name
+    ))?;
+    if let Some(requested) = requested_broadcast {
+        let requested = requested.parse::<Ipv4Addr>()
+            .map_err(|error| format!("Invalid broadcast IPv4 address: {error}"))?;
+        if requested != detected {
+            return Err(format!(
+                "Broadcast address {requested} does not match the selected interface's detected broadcast {detected}"
+            ));
+        }
+    }
+    Ok(detected)
+}
+
 #[tauri::command]
 fn discover_artnet(
     interface_ip: String,
-    broadcast_ip: String,
+    broadcast_ip: Option<String>,
     timeout_ms: u64,
 ) -> Result<Vec<ArtNetNode>, String> {
     let interface_ip: Ipv4Addr = interface_ip
         .parse()
         .map_err(|error| format!("Invalid interface IPv4 address: {error}"))?;
-    let broadcast_ip: Ipv4Addr = broadcast_ip
-        .parse()
-        .map_err(|error| format!("Invalid broadcast IPv4 address: {error}"))?;
+    let interfaces = list_local_network_interfaces()?;
+    let broadcast_ip = resolve_artnet_broadcast(interface_ip, broadcast_ip.as_deref(), &interfaces)?;
     let config = ArtNetDiscoveryConfig {
         interface_ip,
         broadcast_ip,
@@ -414,6 +445,41 @@ fn stop_output(state: State<'_, AppState>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    fn test_interface(is_up: bool, is_loopback: bool, broadcast: Option<Ipv4Addr>) -> LocalNetworkInterface {
+        LocalNetworkInterface {
+            name: "test0".into(),
+            index: Some(1),
+            ipv4_addresses: vec![LocalIpv4Address {
+                ip: Ipv4Addr::new(192, 168, 1, 10),
+                netmask: Ipv4Addr::new(255, 255, 255, 0),
+                broadcast,
+            }],
+            is_loopback,
+            is_up,
+            is_point_to_point: false,
+            mac_address: None,
+        }
+    }
+
+    #[test]
+    fn resolves_artnet_broadcast_from_selected_interface() {
+        let interfaces = vec![test_interface(true, false, Some(Ipv4Addr::new(192, 168, 1, 255)))];
+        assert_eq!(
+            resolve_artnet_broadcast(Ipv4Addr::new(192, 168, 1, 10), None, &interfaces).unwrap(),
+            Ipv4Addr::new(192, 168, 1, 255)
+        );
+    }
+
+    #[test]
+    fn rejects_inactive_loopback_missing_and_mismatched_broadcast_interfaces() {
+        let ip = Ipv4Addr::new(192, 168, 1, 10);
+        assert!(resolve_artnet_broadcast(ip, None, &[test_interface(false, false, Some(Ipv4Addr::new(192, 168, 1, 255)))]).is_err());
+        assert!(resolve_artnet_broadcast(ip, None, &[test_interface(true, true, Some(Ipv4Addr::new(192, 168, 1, 255)))]).is_err());
+        assert!(resolve_artnet_broadcast(ip, None, &[test_interface(true, false, None)]).is_err());
+        assert!(resolve_artnet_broadcast(ip, Some("192.168.2.255"), &[test_interface(true, false, Some(Ipv4Addr::new(192, 168, 1, 255)))]).is_err());
+    }
 
     #[test]
     fn sacn_cid_is_created_once_and_reused_across_starts() {
