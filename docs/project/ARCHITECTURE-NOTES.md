@@ -1,45 +1,46 @@
 # Open DMX — Architecture Notes
 
-**Status:** Approved product architecture with initial desktop scaffold; runtime details remain prototype-validated  
+**Status:** Approved product architecture with initial desktop and virtual-output foundation; runtime details remain prototype-validated  
 **Last updated:** 2026-12-18
 
 ## Confirmed product-level constraints
-- One authoritative project model shared by all workspaces.
-- One authoritative lighting state and output-resolution pipeline.
+- One authoritative project model and lighting state.
 - UI rendering must not block DMX frame scheduling.
-- Hardware and protocol drivers must be isolated behind a stable interface.
+- Hardware/protocol drivers are isolated behind a stable interface.
 - Fixture profiles define semantic attributes and physical channel mappings.
-- A 512-slot DMX universe model, with scalable multi-universe output beyond four universes from the initial architecture.
-- Channel inactivity must remain distinct from explicit DMX value zero.
+- A DMX universe has 512 slots; multi-universe output must scale beyond four.
+- Inactive channel contribution differs from explicit DMX value zero.
 - Output merge/priority rules must be deterministic and testable.
 - Project files must be versioned, validated and recoverable.
-- Hardware-dependent features must be capability-gated.
-- A simulator must support development without physical hardware.
+- Hardware features are capability-gated; simulator mode is required.
 - Windows, macOS and Linux are target platforms.
-- First release is single-computer / single-operator; multi-computer show control is deferred.
-- Functional/workflow fidelity is prioritized over pixel-identical Daslight visuals.
-- Internal canonical fixture-profile model with GDTF import boundary.
-- Initial release prioritizes output; DMX input and RDM are deferred.
-- More than four universes must be supported by design; exact tested target remains benchmark-dependent.
-- Common USB-DMX interface families, Art-Net 4 and sACN/E1.31 are product-level output targets.
+- First release is single-computer / single-operator.
+- Functional/workflow fidelity takes priority over pixel-identical visuals.
+- Internal canonical fixture model with GDTF import.
+- Output first; DMX input and RDM deferred.
+- Art-Net 4, sACN/E1.31 and broad model-verified USB-DMX support are product targets.
 
 ## Approved technology direction
-- **UI:** React + TypeScript, using Vite as the initial development/build tool.
+- **UI:** React + TypeScript with Vite.
 - **Desktop shell:** Tauri 2.
-- **Native core:** Rust workspace. The first crate is `open-dmx-domain`.
-- **Package tooling:** npm is the initial frontend package manager; commit a lockfile before calling builds reproducible.
-- **Desktop boundary:** typed Tauri commands/events. Initial command returns native runtime status only.
-- **Touch/remote:** optional responsive browser client using an authenticated connection to the same application engine; not part of this scaffold.
+- **Native core:** Rust workspace.
+- **Package tooling:** npm; a lockfile is required for reproducible builds.
+- **Desktop boundary:** typed Tauri commands/events. Initial command is diagnostic only.
+- **Touch/remote:** optional authenticated browser client; not part of current scaffold.
 
 ## Initial repository layout
 - `apps/desktop/`: React application and Tauri shell.
 - `crates/domain/`: hardware-independent domain primitives.
+- `crates/output-api/`: driver lifecycle, capability and frame-submission contract.
+- `crates/output-virtual/`: in-memory output backend for tests and development.
 - `docs/project/`: product decisions and implementation record.
 
-Grow into the crate layout in [Final Pre-Coding Architecture](FINAL-PRE-CODING-ARCHITECTURE.md) as vertical slices justify each boundary. Do not create empty crates solely to mirror a diagram.
+Add further crates as vertical slices require them; do not create empty crates solely to mirror a diagram.
 
-## Output-driver architecture
-All output backends consume the same resolved universe-frame stream. The lighting engine must not know vendor-specific packet formats or USB details.
+## Output-driver contract
+All output backends consume the same resolved frame representation. The current trait defines capabilities, start, frame submission, health and stop. It is intentionally synchronous and minimal at this stage; scheduler ownership, bounded delivery, endpoint identity and asynchronous driver execution are not yet implemented.
+
+The virtual backend stores the latest full frame per application universe ID in a dynamically sized ordered map. It has no four-universe ceiling and reports no physical DMX input or RDM capability. This is a software test backend, not a physical output driver.
 
 Planned driver families:
 1. Virtual output and deterministic recording/replay.
@@ -49,19 +50,17 @@ Planned driver families:
 5. Host-timed USB (ENTTEC Open DMX USB family and verified compatible models).
 6. Device-specific USB/libusb adapters.
 
-Each driver reports capabilities separately. Unknown capabilities remain unknown. No device is marked supported until its exact model, firmware and operating-system combination has passed testing.
-
 ## Initial implementation constraints
 - Frontend is presentation only; no JavaScript DMX timing.
 - Rust owns future frame scheduling and hardware I/O.
-- The first native command is diagnostic only and does not start output.
-- The initial domain frame has exactly 512 slots; user-facing addresses are one-based.
-- No output protocol, USB driver or hardware support is implemented by this scaffold.
+- Native status command does not start output.
+- Domain frame has exactly 512 slots; user-facing addresses are one-based.
+- No protocol sender, USB driver or hardware support is implemented.
 
 ## Validation still required
-- Tauri webview behavior on Windows, macOS and Linux.
-- Native build and frontend-to-Rust bridge on each target OS.
-- Performance benchmarks above four universes.
+- Tauri webview, native bridge and packaging on all target OSes.
+- Deterministic output scheduler, bounded queues and fault isolation.
+- Universe/frame-rate benchmarks above four universes.
 - GDTF parser/license/version audit.
 - Project persistence format and migrations.
 - USB model/firmware/OS compatibility matrix.
