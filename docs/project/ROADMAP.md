@@ -37,6 +37,8 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Monotonic fixed-cadence refresh.
 - [x] Bounded universe capacity and latest-frame coalescing.
 - [x] Per-universe send/error counters.
+- [x] Atomic multi-universe frame-batch submission with capacity preflight and all-or-nothing queue insertion (new tests awaiting CI).
+- [x] Profile-driven fixture value compiler for 8-bit and MSB-first 16-bit DMX channel output (new tests awaiting CI).
 - [x] Verify scheduler coalescing and per-universe fault isolation in cross-platform CI.
 - [ ] Add frame recording/replay and operator-facing output monitor.
 - [x] Add virtual benchmark harness for 8/16/32/64 test points.
@@ -48,9 +50,11 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Explicit application-to-Art-Net Port-Address mapping validation.
 - [x] sACN/E1.31 source adapter with explicit universe mapping.
 - [x] Tauri commands and Overview controls for explicit Art-Net/sACN output arming and universe mapping.
-- [ ] Integrate interface-aware ArtPoll polling and node discovery lifecycle.
+- [x] Add bounded ArtPoll polling service and Tauri command using an explicitly selected interface IPv4 and broadcast IPv4 (new tests awaiting CI).
+- [ ] Add OS interface enumeration/selection UI and live ArtPoll discovery lifecycle validation.
 - [ ] Add subscription-aware routing and operator-facing node diagnostics.
-- [ ] Verify the new ArtPoll/ArtPollReply codec tests in cross-platform CI.
+- [x] Verify ArtPoll/ArtPollReply packet codec tests in cross-platform CI (run 50263698948).
+- [ ] Verify live discovery service, Tauri discovery command and new fixture-rendering engine in cross-platform CI.
 - [ ] Configurable network interface/unicast destinations and persistent sACN CID.
 - [ ] Packet capture and interoperability tests with physical nodes/receivers.
 - [ ] Verify multi-universe refresh and timing under load.
