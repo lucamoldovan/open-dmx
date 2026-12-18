@@ -5,7 +5,7 @@ use open_dmx_engine::{compile_universe_frames, FixtureControl};
 use open_dmx_project::{load_project, save_project_atomic, ProjectDocument};
 use open_dmx_fixture_import::{import_gdtf, GdtfImportResult};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
-use open_dmx_output_sacn::{SacnConfig, SacnOutput};
+use open_dmx_output_sacn::{list_local_network_interfaces, SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
 use serde::{Deserialize, Serialize};
@@ -214,6 +214,27 @@ fn start_sacn_output(
 }
 
 
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NetworkInterfaceResponse {
+    name: String,
+    index: Option<u32>,
+    ipv4_addresses: Vec<String>,
+    is_loopback: bool,
+}
+
+#[tauri::command]
+fn list_network_interfaces() -> Result<Vec<NetworkInterfaceResponse>, String> {
+    list_local_network_interfaces()
+        .map(|interfaces| interfaces.into_iter().map(|interface| NetworkInterfaceResponse {
+            name: interface.name,
+            index: interface.index,
+            ipv4_addresses: interface.ipv4_addresses.into_iter().map(|ip| ip.to_string()).collect(),
+            is_loopback: interface.is_loopback,
+        }).collect())
+}
+
 #[tauri::command]
 fn discover_artnet(
     interface_ip: String,
@@ -362,7 +383,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls,
+            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
             get_output_status, stop_output
         ])
