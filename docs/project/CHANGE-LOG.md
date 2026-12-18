@@ -264,3 +264,6 @@
 - Validation remains pending; no build/test pass is claimed until CI or local execution confirms it.
 
 - Added a paged 512-slot manual DMX surface with staged values, bank navigation, numeric/slider controls and an explicit full-frame submission acknowledgement. This is direct universe output and intentionally has no HTP/LTP merge semantics.
+
+- Added persisted fixture groups with native project validation, membership editing and Control workspace filtering.
+- Added logical-attribute selection for fixture channels with multiple GDTF logical channels.
