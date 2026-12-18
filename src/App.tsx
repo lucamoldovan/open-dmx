@@ -68,11 +68,10 @@ export default function App() {
   const [networkArmed, setNetworkArmed] = useState(false);
   const [interfaces, setInterfaces] = useState<NetworkInterface[]>([]);
   const [selectedInterface, setSelectedInterface] = useState("");
-  const [nodes, setNodes] = useState<{ ip: string; short_name?: string; long_name?: string; mac_address?: number[] }[]>([]);
+  const [nodes, setNodes] = useState<{ ip: string; short_name?: string; long_name?: string; mac_address?: string }[]>([]);
   const [ports, setPorts] = useState<SerialPort[]>([]);
   const [profileSelection, setProfileSelection] = useState("");
   const [modeSelection, setModeSelection] = useState("");
-  const [fixtureName, setFixtureName] = useState("Fixture 1");
   const [patchUniverse, setPatchUniverse] = useState("1");
   const [patchAddress, setPatchAddress] = useState("1");
   const [selectedPatch, setSelectedPatch] = useState("");
@@ -165,7 +164,7 @@ export default function App() {
     if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address + mode.footprint - 1 > 512) { setError("Universe must be positive and the complete fixture footprint must fit in slots 1–512."); return; }
     const nextPatch: Patch = { id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } };
     const next = { ...project, patches: [...project.patches, nextPatch] };
-    invoke("validate_project_document", { document: next }).then(() => { updateProject(next); setSelectedPatch(nextPatch.id); setFixtureName(`${profile.model} ${next.patches.length}`); }).catch((e: unknown) => setError(errorText(e)));
+    invoke("validate_project_document", { document: next }).then(() => { updateProject(next); setSelectedPatch(nextPatch.id); }).catch((e: unknown) => setError(errorText(e)));
   }
   function removePatch(id: string) {
     if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
