@@ -39,3 +39,8 @@
 - Added isolated GDTF package inspection using the `gdtf` crate. Full canonical profile conversion is not yet implemented.
 - Added USB compatibility and performance/failure test plans. No USB hardware support is implemented.
 - All new code awaits CI verification; network and physical hardware interoperability are not yet established.
+
+## 2026-12-18 — Windows Tauri resource correction
+- Cross-platform CI confirmed the Windows Tauri build also requires an ICO resource; the PNG-only icon was insufficient.
+- Added a multi-resolution Windows ICO and declared both PNG and ICO bundle resources.
+- The latest full workspace CI run is being used to validate the scheduler, protocol and project crates; final results are pending.
