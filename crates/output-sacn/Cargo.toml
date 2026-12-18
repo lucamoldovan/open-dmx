@@ -9,5 +9,4 @@ open-dmx-domain = { path = "../domain" }
 open-dmx-output-api = { path = "../output-api" }
 sacn = "0.12"
 uuid = { version = "1", features = ["v4"] }
-uuid = { version = "1", features = ["v4"] }
 if-addrs = "0.15"
