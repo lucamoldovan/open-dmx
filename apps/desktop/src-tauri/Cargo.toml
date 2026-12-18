@@ -21,3 +21,5 @@ open-dmx-output-sacn = { path = "../../../crates/output-sacn" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 open-dmx-engine = { path = "../../../crates/engine" }
+open-dmx-project = { path = "../../../crates/project" }
+open-dmx-fixture-import = { path = "../../../crates/fixture-import" }
