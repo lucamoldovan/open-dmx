@@ -1,6 +1,9 @@
 //! Art-Net 4 ArtDmx output. Application and protocol universe IDs are separate.
 //! ArtDmx is sent to a configured unicast destination; broadcast output is not used.
 
+pub mod discovery;
+pub use discovery::{encode_artpoll, parse_artpoll_reply, ArtNetDiscoveryError, ArtNetNode};
+
 use std::{collections::{BTreeMap, BTreeSet}, net::{SocketAddr, UdpSocket}};
 use open_dmx_domain::{DmxFrame, UniverseId};
 use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit};
