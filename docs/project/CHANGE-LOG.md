@@ -176,7 +176,7 @@
 
 
 ## 2026-12-18 — Network inventory and stable sACN identity
-- Added a native local-network inventory API exposing interface name, OS index, IPv4 addresses and loopback status, using the network-interface support already present in the sACN dependency.
+- Added a native local-network inventory API exposing interface name, OS index, IPv4 addresses and loopback status, using a protocol-neutral shared network-interface crate.
 - Added a Tauri command for the future interface selector. The UI is intentionally unchanged.
 - Added stable sACN CID persistence in the desktop app config directory. The identity is created once, written through a synced temporary file with no-clobber semantics, validated on later starts and passed into the sACN source constructor. Invalid stored IDs produce an explicit error instead of silently creating a new identity.
 - sACN output now uses the same persisted CID whether it binds to the OS-selected interface or a specifically selected local IPv4 address.
@@ -205,3 +205,10 @@
 - Optional manual broadcast overrides are accepted only when they match the selected interface's reported broadcast. Down, loopback and no-broadcast interfaces are rejected before polling.
 - Added regression tests for automatic resolution, inactive/loopback interfaces, missing broadcast metadata and mismatched overrides.
 - This improves configuration safety but does not replace live Art-Net node/network interoperability testing; the latest code's CI run was cancelled before validation.
+
+
+## 2026-12-18 — Shared network-interface architecture
+- Extracted OS network interface enumeration into `crates/network-interfaces`, independent of the Art-Net and sACN protocol adapters.
+- The shared crate exposes interface name/index, operational state, loopback and point-to-point flags, MAC address, and each IPv4 address with netmask and OS-reported broadcast metadata.
+- Tauri Art-Net discovery uses the same inventory snapshot to resolve and validate the selected interface's directed broadcast; sACN can continue to bind by a selected local IPv4 address.
+- The shared crate and the latest network-discovery refactor await cross-platform CI; no network hardware interoperability is claimed.
