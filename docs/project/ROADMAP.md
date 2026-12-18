@@ -56,10 +56,10 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Tauri commands and Overview controls for explicit Art-Net/sACN output arming and universe mapping.
 - [x] Add bounded ArtPoll polling service and Tauri command using an explicitly selected interface IPv4 and broadcast IPv4 (new tests awaiting CI).
 - [x] Add native local IPv4 interface inventory for future interface selection (CI pending).
-- [ ] Add frontend interface selection, Art-Net directed-broadcast calculation and live ArtPoll discovery lifecycle validation.
+- [ ] Wire OS-reported IPv4 broadcast metadata into the frontend interface selector and validate live ArtPoll discovery on real nodes.
 - [ ] Add subscription-aware routing and operator-facing node diagnostics.
 - [x] Verify ArtPoll/ArtPollReply packet codec tests in cross-platform CI (run 50263698948).
-- [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands in cross-platform CI run 50268762298.
+- [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, network inventory, stable sACN CID, native project/GDTF commands and ENTTEC USB Pro driver in cross-platform CI run 50269629049.
 - [x] Optional explicit local IPv4 interface binding for sACN multicast output (CI pending).
 - [x] Persist a stable sACN source CID in the desktop app config directory and reuse it across starts (CI pending).
 - [ ] Per-universe sACN unicast destinations and synchronization groups.
