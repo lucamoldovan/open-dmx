@@ -280,11 +280,14 @@ fn resolve_artnet_broadcast(
     if let Some(requested) = requested_broadcast {
         let requested = requested.parse::<Ipv4Addr>()
             .map_err(|error| format!("Invalid broadcast IPv4 address: {error}"))?;
-        if requested != detected {
+        // The global limited broadcast is a valid explicit ArtPoll target.
+        // Any other override must match the selected interface's subnet.
+        if requested != detected && requested != Ipv4Addr::BROADCAST {
             return Err(format!(
                 "Broadcast address {requested} does not match the selected interface's detected broadcast {detected}"
             ));
         }
+        return Ok(requested);
     }
     Ok(detected)
 }
@@ -307,7 +310,11 @@ fn validate_artnet_discovery_interface(
     let address = selected.ipv4_addresses.iter()
         .find(|address| address.ip == interface_ip)
         .ok_or_else(|| format!("IPv4 address {interface_ip} disappeared from the selected interface"))?;
-    if address.broadcast != Some(broadcast_ip) {
+    let detected_broadcast = address.broadcast.ok_or_else(|| format!(
+        "Interface {} does not support IPv4 broadcast for {interface_ip}",
+        selected.name
+    ))?;
+    if broadcast_ip != detected_broadcast && broadcast_ip != Ipv4Addr::BROADCAST {
         return Err(format!(
             "Broadcast address {broadcast_ip} does not match the OS-reported broadcast for {interface_ip}"
         ));
