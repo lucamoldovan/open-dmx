@@ -51,13 +51,13 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] Versioned schema and project validation prototype.
 - [x] Schema 0-to-1 migration test.
 - [x] Atomic-save prototype.
-- [x] Expose project validation/load/atomic-save operations through the native Tauri command boundary.
+- [x] Expose project validation/load/atomic-save operations through the native Tauri command boundary.\n- [x] Reject universe 0 in persisted patches and guard schema-version integer conversion against overflow.
 - [ ] Decide final public project file container, extension and asset packaging.
 - [ ] Validate replacement and crash recovery on Windows, macOS and Linux.
 - [ ] Define backup/recovery UX and forward/backward compatibility policy.
 
 ## Workflow and engine
-- [x] Define a backend primitive for profile-driven fixture controls to complete DMX universe frames; this does not yet define scene merging or programmer priority semantics.
+- [x] Define a backend primitive for profile-driven fixture controls to complete DMX universe frames; this does not yet define scene merging or programmer priority semantics.\n- [x] Expose side-effect-free offline fixture-frame preview to the native command boundary.
 - [ ] Define scene contribution, priority, HTP/LTP and fade interruption semantics from the functional reference.
 - [ ] Define first-release scene types and programmer controls.
 - [ ] Decide whether a 3D visualizer is required long-term or optional.
