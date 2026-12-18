@@ -23,7 +23,8 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] Output-first; DMX input and RDM deferred.
 - [x] Art-Net 4 and sACN/E1.31 are product targets.
 - [x] Explicit protocol universe mapping; Art-Net ArtDmx configured unicast.
-- [x] Implement bounded ArtPoll polling and response collection on an explicitly selected interface/broadcast address; Tauri command added, CI pending.\n- [ ] Add OS network-interface enumeration/selection and validate live node lifecycle on real Art-Net hardware.
+- [x] Implement bounded ArtPoll polling and response collection on an explicitly selected interface/broadcast address; Tauri command added, CI pending.
+- [ ] Add OS network-interface enumeration/selection and validate live node lifecycle on real Art-Net hardware.
 - [ ] Implement Art-Net subscription-aware routing and diagnostics.
 - [ ] Validate directed-broadcast address selection and UDP/6454 socket binding across Windows, macOS and Linux; the API currently requires caller-supplied IPv4 addresses.
 - [ ] Validate sACN multicast, unicast, interface binding, CID persistence and keep-alive behavior.
@@ -41,18 +42,21 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] Canonical internal fixture model with 8/16-bit channel slot support.
 - [x] First-pass GDTF mapping for single-break 8/16-bit channels, multiple logical channels, defaults and function ranges.
 - [ ] Complete GDTF mapping for channel sets, multiple DMX breaks, geometry, multi-beam fixtures, wheels, physical descriptions, relations and macros.
-- [x] Expose GDTF archive conversion through a native command returning profiles and warnings.\n- [ ] Audit `gdtf` 0.3 parser license, security, supported versions and fixture corpus coverage.
+- [x] Expose GDTF archive conversion through a native command returning profiles and warnings.
+- [ ] Audit `gdtf` 0.3 parser license, security, supported versions and fixture corpus coverage.
 - [ ] Which GDTF version/features are mandatory for the first usable import?
 
 ## Project persistence
 - [x] Versioned schema and project validation prototype.
 - [x] Schema 0-to-1 migration test.
 - [x] Atomic-save prototype.
-- [x] Expose project validation/load/atomic-save operations through the native Tauri command boundary.\n- [ ] Decide final public project file container, extension and asset packaging.
+- [x] Expose project validation/load/atomic-save operations through the native Tauri command boundary.
+- [ ] Decide final public project file container, extension and asset packaging.
 - [ ] Validate replacement and crash recovery on Windows, macOS and Linux.
 - [ ] Define backup/recovery UX and forward/backward compatibility policy.
 
-## Workflow and engine\n- [x] Define a backend primitive for profile-driven fixture controls to complete DMX universe frames; this does not yet define scene merging or programmer priority semantics.
+## Workflow and engine
+- [x] Define a backend primitive for profile-driven fixture controls to complete DMX universe frames; this does not yet define scene merging or programmer priority semantics.
 - [ ] Define scene contribution, priority, HTP/LTP and fade interruption semantics from the functional reference.
 - [ ] Define first-release scene types and programmer controls.
 - [ ] Decide whether a 3D visualizer is required long-term or optional.
