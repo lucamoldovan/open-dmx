@@ -157,6 +157,7 @@ fn start_artnet_output(
 fn start_sacn_output(
     state: State<'_, AppState>,
     source_name: String,
+    interface_ip: Option<String>,
     mappings: Vec<UniverseMapping>,
     priority: u8,
     preview_data: bool,
@@ -165,8 +166,11 @@ fn start_sacn_output(
     if !confirmed_network_output {
         return Err("Explicit confirmation is required before starting network output".into());
     }
+    let interface_ip = interface_ip.map(|value| value.parse::<Ipv4Addr>()
+        .map_err(|error| format!("Invalid sACN interface IPv4 address: {error}")))
+        .transpose()?;
     let config = SacnConfig {
-        source_name, universe_map: build_universe_map(mappings)?,
+        source_name, interface_ip, universe_map: build_universe_map(mappings)?,
         priority, preview_data,
     };
     let driver = SacnOutput::new(config).map_err(|error| format!("Invalid sACN configuration: {error}"))?;
