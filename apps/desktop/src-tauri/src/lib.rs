@@ -286,6 +286,32 @@ fn resolve_artnet_broadcast(
     Ok(detected)
 }
 
+
+fn validate_artnet_discovery_interface(
+    interface_ip: Ipv4Addr,
+    broadcast_ip: Ipv4Addr,
+    interfaces: &[LocalNetworkInterface],
+) -> Result<(), String> {
+    let selected = interfaces.iter().find(|interface| {
+        interface.is_up
+            && !interface.is_loopback
+            && !interface.is_point_to_point
+            && interface.ipv4_addresses.iter().any(|address| address.ip == interface_ip)
+    }).ok_or_else(|| format!(
+        "IPv4 address {interface_ip} is not on an active broadcast-capable interface"
+    ))?;
+
+    let address = selected.ipv4_addresses.iter()
+        .find(|address| address.ip == interface_ip)
+        .expect("interface match guarantees the address exists");
+    if broadcast_ip != Ipv4Addr::BROADCAST && address.broadcast != Some(broadcast_ip) {
+        return Err(format!(
+            "Broadcast address {broadcast_ip} does not match the OS-reported broadcast for {interface_ip}"
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn discover_artnet(
     interface_ip: String,
@@ -297,6 +323,8 @@ fn discover_artnet(
         .map_err(|error| format!("Invalid interface IPv4 address: {error}"))?;
     let interfaces = list_local_network_interfaces()?;
     let broadcast_ip = resolve_artnet_broadcast(interface_ip, broadcast_ip.as_deref(), &interfaces)?;
+    let interfaces = list_local_network_interfaces()?;
+    validate_artnet_discovery_interface(interface_ip, broadcast_ip, &interfaces)?;
     let config = ArtNetDiscoveryConfig {
         interface_ip,
         broadcast_ip,
@@ -479,6 +507,39 @@ mod tests {
         assert!(resolve_artnet_broadcast(ip, None, &[test_interface(true, true, Some(Ipv4Addr::new(192, 168, 1, 255)))]).is_err());
         assert!(resolve_artnet_broadcast(ip, None, &[test_interface(true, false, None)]).is_err());
         assert!(resolve_artnet_broadcast(ip, Some("192.168.2.255"), &[test_interface(true, false, Some(Ipv4Addr::new(192, 168, 1, 255)))]).is_err());
+    }
+
+
+    #[test]
+    fn artnet_discovery_requires_a_matching_active_interface_and_broadcast() {
+        let interface = LocalNetworkInterface {
+            name: "eth0".into(),
+            index: Some(2),
+            ipv4_addresses: vec![open_dmx_output_sacn::LocalIpv4Address {
+                ip: Ipv4Addr::new(192, 168, 1, 10),
+                netmask: Ipv4Addr::new(255, 255, 255, 0),
+                broadcast: Some(Ipv4Addr::new(192, 168, 1, 255)),
+            }],
+            is_loopback: false,
+            is_up: true,
+            is_point_to_point: false,
+            mac_address: None,
+        };
+        assert!(validate_artnet_discovery_interface(
+            Ipv4Addr::new(192, 168, 1, 10),
+            Ipv4Addr::new(192, 168, 1, 255),
+            &[interface.clone()],
+        ).is_ok());
+        assert!(validate_artnet_discovery_interface(
+            Ipv4Addr::new(192, 168, 1, 10),
+            Ipv4Addr::new(192, 168, 2, 255),
+            &[interface.clone()],
+        ).is_err());
+        assert!(validate_artnet_discovery_interface(
+            Ipv4Addr::new(192, 168, 1, 10),
+            Ipv4Addr::BROADCAST,
+            &[interface],
+        ).is_ok());
     }
 
     #[test]
