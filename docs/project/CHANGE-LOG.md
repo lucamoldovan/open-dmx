@@ -228,3 +228,10 @@
 - Kept all current output actions wired to the existing native commands; no fixture/programmer/scene features are represented as implemented.
 - Added `docs/project/FRONTEND-VISUAL-REDESIGN.md` documenting reference analysis, visual rules and scope limits.
 - CI verification pending.
+
+
+## 2026-12-18 — Open DMX Overview console polish
+- Continued work in the Open DMX repository on `feat/daslight-inspired-ui-redesign`; no KAVORA files or branches are part of this work.
+- Refined operational hover/focus/active states, numeric telemetry alignment, warning/fault cues and the narrow-window layout.
+- Kept the existing native output commands and honest capability boundaries unchanged. Setup, Control, Show Builder and Touch remain unavailable until their workflows are implemented.
+- Frontend build and cross-platform desktop validation are pending CI for this commit.
