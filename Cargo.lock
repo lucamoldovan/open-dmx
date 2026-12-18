@@ -2003,6 +2003,7 @@ version = "0.1.0"
 dependencies = [
  "open-dmx-domain",
  "open-dmx-output-api",
+ "serde",
 ]
 
 [[package]]
