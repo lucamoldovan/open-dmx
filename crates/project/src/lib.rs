@@ -33,6 +33,8 @@ pub struct ProjectDocument {
     pub fixture_groups: Vec<FixtureGroup>,
     #[serde(default)]
     pub scenes: Vec<FixtureScene>,
+    #[serde(default)]
+    pub show_cues: Vec<ShowCue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +59,15 @@ pub struct SceneChannelValue {
     pub channel_index: usize,
     pub logical_channel_index: usize,
     pub value: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShowCue {
+    pub id: String,
+    pub name: String,
+    pub scene_id: String,
+    pub duration_ms: u32,
+    pub fade_ms: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -158,6 +169,20 @@ impl ProjectDocument {
                     return Err(ProjectError::InvalidProject(format!("scene {} value exceeds channel resolution", scene.id)));
                 }
                 let _ = logical;
+            }
+        }
+
+        let mut cue_ids = BTreeSet::new();
+        let scene_ids: BTreeSet<&str> = self.scenes.iter().map(|scene| scene.id.as_str()).collect();
+        for cue in &self.show_cues {
+            if cue.id.trim().is_empty() || !cue_ids.insert(cue.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate show cue ID: {}", cue.id)));
+            }
+            if cue.name.trim().is_empty() || !scene_ids.contains(cue.scene_id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("show cue {} has an empty name or references a missing scene", cue.id)));
+            }
+            if cue.duration_ms == 0 || cue.fade_ms > cue.duration_ms {
+                return Err(ProjectError::InvalidProject(format!("show cue {} has invalid duration/fade timing", cue.id)));
             }
         }
 
@@ -269,6 +294,7 @@ mod tests {
             patches: vec![FixturePatch { id: "fixture-1".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(), universe: UniverseId(1), address: PatchAddress::new(1, 2).unwrap() }],
             fixture_groups: Vec::new(),
             scenes: Vec::new(),
+            show_cues: Vec::new(),
         }
     }
 
@@ -297,6 +323,17 @@ mod tests {
         assert_eq!(decode_project(&encoded).unwrap(), document);
         document.scenes[0].values[0].channel_index = 99;
         assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing channel")));
+    }
+
+    #[test]
+    fn show_cues_round_trip_and_validate_scene_and_timing() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm look".into(), values: vec![] });
+        document.show_cues.push(ShowCue { id: "cue-1".into(), name: "Open".into(), scene_id: "scene-1".into(), duration_ms: 5000, fade_ms: 1000 });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.show_cues[0].fade_ms = 6000;
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("duration/fade")));
     }
 
     #[test]
