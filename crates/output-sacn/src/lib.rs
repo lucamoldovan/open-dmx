@@ -6,8 +6,8 @@ use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputD
 use sacn::source::SacnSource;
 use uuid::Uuid;
 
-
-#[derive(Debug, Clone, PartialEq, Eq)]pub const SACN_MAX_UNIVERSE: u16 = 63_999;
+pub const SACN_MIN_UNIVERSE: u16 = 1;
+pub const SACN_MAX_UNIVERSE: u16 = 63_999;
 
 #[derive(Debug, Clone)]
 pub struct SacnConfig {
