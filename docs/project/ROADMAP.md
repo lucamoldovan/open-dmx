@@ -13,7 +13,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Driver contract and virtual output backend.
 - [x] Cross-platform CI workflow.
 - [x] Validate latest expanded full workspace on Windows, macOS and Linux (CI run 50260506383; the newly added ArtPoll codec tests are a subsequent change and require the next run).
-- [ ] Validate native Tauri launch and frontend-to-Rust bridge.
+- [ ] Validate native Tauri launch and frontend-to-Rust bridge.\n- [x] Add native commands to validate, load and atomically save project documents (CI pending).\n- [x] Add native GDTF archive import command returning canonical profiles and import warnings (CI pending).
 - [x] Connect the Overview workspace to safe virtual-output start, frame submit, status and stop commands.
 - [x] Generate and commit `package-lock.json` and `Cargo.lock`; CI consumes them with `npm ci` and `cargo --locked`.
 - [ ] Decide repository license before public distribution.
@@ -54,7 +54,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Add OS interface enumeration/selection UI and live ArtPoll discovery lifecycle validation.
 - [ ] Add subscription-aware routing and operator-facing node diagnostics.
 - [x] Verify ArtPoll/ArtPollReply packet codec tests in cross-platform CI (run 50263698948).
-- [ ] Verify live discovery service, Tauri discovery command and new fixture-rendering engine in cross-platform CI.
+- [ ] Verify live discovery service, Tauri discovery command and fixture-rendering engine in cross-platform CI (run 50263698948 passed; subsequent service/engine work is covered by the current run).
 - [ ] Configurable network interface/unicast destinations and persistent sACN CID.
 - [ ] Packet capture and interoperability tests with physical nodes/receivers.
 - [ ] Verify multi-universe refresh and timing under load.
