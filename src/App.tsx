@@ -19,7 +19,7 @@ type Project = { schema_version: number; metadata: { id: string; name: string; c
 type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
 type SerialPort = { portName: string; portType: string };
 type RenderedFrame = { universe: number; slots: number[] };
-type ControlValue = { patch_id: string; channel_index: number; logical_channel_index: number; value: number };
+type ControlValue = { patchId: string; channelIndex: number; logicalChannelIndex: number; value: number };
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
@@ -196,7 +196,7 @@ export default function App() {
     if (!project.patches.length) { setError("Patch fixtures before capturing a scene."); return; }
     const name = sceneName.trim();
     if (!name) { setError("Enter a scene name."); return; }
-    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.map((item) => ({ patch_id: item.patch_id, channel_index: item.channel_index, logical_channel_index: item.logical_channel_index, value: item.value })) };
+    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
     updateProject({ ...project, scenes: [...project.scenes, scene] });
     setSelectedScene(scene.id);
     setSceneName(`Scene ${project.scenes.length + 2}`);
@@ -266,7 +266,7 @@ export default function App() {
       return mode.channels.map((channel, index) => {
         const logical_channel_index = selectedLogicalChannels[`${patch.id}:${index}`] ?? 0;
         const key = `${patch.id}:${index}:${logical_channel_index}`;
-        return { patch_id: patch.id, channel_index: index, logical_channel_index, value: controlValues[key] ?? channel.logical_channels[logical_channel_index]?.default_value ?? 0 };
+        return { patchId: patch.id, channelIndex: index, logicalChannelIndex: logical_channel_index, value: controlValues[key] ?? channel.logical_channels[logical_channel_index]?.default_value ?? 0 };
       });
     });
   }, [project, controlValues, selectedLogicalChannels]);
@@ -338,7 +338,7 @@ export default function App() {
     if (touchLiveArmed) {
       if (!output.running) { setError("Start an output backend before enabling live Touch triggers."); return; }
       await runCommand(async () => {
-        await invoke("render_and_submit_fixture_controls", { profiles: project.fixture_profiles, patches: project.patches, controls: scene.values });
+        await invoke("render_and_submit_fixture_controls", { profiles: project.fixture_profiles, patches: project.patches, controls: scene.values.map((item) => ({ patchId: item.patch_id, channelIndex: item.channel_index, logicalChannelIndex: item.logical_channel_index, value: item.value })) });
       }, `Touch scene "${scene.name}" submitted to the active output.`);
       return;
     }
