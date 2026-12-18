@@ -8,7 +8,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 |---|---|---|---|
 | Foundation | React + TypeScript frontend | In progress | Frontend CI build passed in earlier run |
 | Foundation | Tauri 2 shell / Rust bridge | In progress | Virtual-output bridge compiled/tested on all CI platforms; network commands in current CI; local desktop launch/runtime pending |
-| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; run 50266024834 passed frontend plus Linux/Windows; macOS queued. Latest sACN interface binding and native project/GDTF commands await run 50266959237 |
+| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; run 50266024834 passed frontend plus Linux/Windows; macOS queued. Latest sACN interface binding and native project/GDTF commands await run 50267549744 |
 | Foundation | Reproducible lockfiles | Implemented | `package-lock.json` and `Cargo.lock` generated/committed; CI uses npm ci and cargo --locked |
 | Foundation | Repository license | Blocked | Owner decision required |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
@@ -19,19 +19,19 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |
 | Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; frontend file selection and latest cross-platform CI pending |
 | Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |
-| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; UI file-dialog integration and latest cross-platform CI pending |
+| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; UI file-dialog integration and latest cross-platform CI pending |\n| Persistence | Project input hardening | In progress | Rejects universe 0 and schema-version integer overflow; new tests await CI |
 | Persistence | Atomic project save | Tested | Same-directory tempfile save and replacement test passed on Linux, Windows and macOS CI |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
 | Output | Virtual backend | Tested | In-memory backend and Tauri Overview bridge compile/tests pass; local desktop runtime still pending |
 | Output | Output scheduler | Tested | Dedicated thread, monotonic ticks, coalescing, universe cap, per-universe counters and failure-isolation tests pass on all CI platforms |
 | Output | Atomic multi-universe batch submission | In progress | Whole-batch capacity preflight and all-or-nothing pending-frame updates added; tests await CI |
-| Engine | Fixture-to-DMX frame compiler | In progress | Profile validation, patch overlap checks, explicit logical-channel controls, 8/16-bit MSB-first encoding and universe isolation; tests await CI |
+| Engine | Fixture-to-DMX frame compiler | In progress | Profile validation, patch overlap checks, explicit logical-channel controls, 8/16-bit MSB-first encoding and universe isolation; tests await CI |\n| Engine | Offline fixture-frame preview command | In progress | Returns complete rendered 512-slot frames without requiring an active output backend; CI pending |
 | Output | Scheduler failure isolation and diagnostics | Tested | Fault-injection tests pass; per-universe counters exposed through native status and Overview UI (latest UI CI pending) |
 | Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation passed in run 50260506383; network interoperability remains pending |
 | Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |
 | Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller supplies interface/broadcast IPv4; service/Tauri tests await CI |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
-| Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, optional explicit IPv4 interface binding and network-output arming; CI/interoperability pending |
+| Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, optional explicit IPv4 interface binding, persistent CID and network-output arming; CI/interoperability pending |
 | Output | USB buffered serial | Not started | Exact models and OS matrix required |
 | Output | USB host-timed OpenDMX | Not started | Dedicated timing/driver validation required |
 | Output | Device-specific USB/libusb | Not started | Model-specific drivers only |
