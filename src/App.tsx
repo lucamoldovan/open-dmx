@@ -1,246 +1,283 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-type Backend = "virtual" | "artnet" | "sacn";
-type RuntimeStatus = {
-  application: string; version: string; phase: string;
-  coreReady: boolean; outputReady: boolean; outputMode: string; universes: number;
-};
-type OutputStatus = {
-  running: boolean; driverState: string; backend: string; framesReceived: number; framesCoalesced: number;
-  framesRejected: number; framesSent: number; sendErrors: number; ticks: number;
-  activeUniverses: number; lastError: string | null;
-  perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[];
-};
+type Backend = "virtual" | "artnet" | "sacn" | "enttec";
+type Page = "overview" | "setup" | "control";
+type RuntimeStatus = { application: string; version: string; phase: string; coreReady: boolean; outputReady: boolean; outputMode: string; universes: number };
+type OutputStatus = { running: boolean; driverState: string; backend: string; framesReceived: number; framesCoalesced: number; framesRejected: number; framesSent: number; sendErrors: number; ticks: number; activeUniverses: number; lastError: string | null; perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[] };
 type UniverseMapping = { applicationUniverse: number; protocolUniverse: number };
+type Profile = { id: string; manufacturer: string; model: string; source?: { format: string; file_name?: string | null; data_version?: string | null } | null; modes: Mode[] };
+type Mode = { name: string; footprint: number; channels: Channel[] };
+type Channel = { name: string; offsets: number[]; resolution: "eight_bit" | "sixteen_bit"; logical_channels: { attribute: string; default_value: number; functions: { name: string; dmx_min: number; dmx_max: number }[] }[] };
+type Patch = { id: string; profile_id: string; mode_name: string; universe: { 0: number } | number; address: { start: number; footprint: number } };
+type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[] };
+type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
+type SerialPort = { portName: string; portType: string };
+type RenderedFrame = { universe: number; slots: number[] };
+type ControlValue = { patch_id: string; channel_index: number; logical_channel_index: number; value: number };
 
-const initialRuntime: RuntimeStatus = {
-  application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…",
-  coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0,
-};
-const initialOutput: OutputStatus = {
-  running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0,
-  framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0,
-  activeUniverses: 0, lastError: null, perUniverse: [],
-};
+const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
+const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [] }; };
+const getUniverse = (patch: Patch) => typeof patch.universe === "number" ? patch.universe : patch.universe[0];
 
 function parseMappings(value: string): UniverseMapping[] {
   const entries = value.split(",").map((entry) => entry.trim()).filter(Boolean);
   if (!entries.length) throw new Error("Enter at least one universe mapping.");
+  const seen = new Set<number>();
   return entries.map((entry) => {
     const parts = entry.split("=");
     if (parts.length !== 2) throw new Error(`Invalid mapping "${entry}". Use appUniverse=protocolUniverse.`);
-    const applicationUniverse = Number(parts[0].trim());
-    const protocolUniverse = Number(parts[1].trim());
-    if (!Number.isInteger(applicationUniverse) || applicationUniverse < 1) throw new Error(`Invalid application universe in "${entry}". IDs start at 1.`);
-    if (!Number.isInteger(protocolUniverse) || protocolUniverse < 0 || protocolUniverse > 65535) throw new Error(`Invalid protocol universe in "${entry}".`);
+    const applicationUniverse = Number(parts[0].trim()), protocolUniverse = Number(parts[1].trim());
+    if (!Number.isInteger(applicationUniverse) || applicationUniverse < 1 || seen.has(applicationUniverse)) throw new Error("Application universes must be unique positive integers.");
+    if (!Number.isInteger(protocolUniverse) || protocolUniverse < 0 || protocolUniverse > 65535) throw new Error("Protocol universe must be between 0 and 65535.");
+    seen.add(applicationUniverse);
     return { applicationUniverse, protocolUniverse };
   });
 }
-
+function errorText(reason: unknown) { return reason instanceof Error ? reason.message : String(reason); }
 function Icon({ name }: { name: string }) {
-  const paths: Record<string, string> = {
-    overview: "M3 4h18v16H3z M3 9h18 M9 9v11",
-    setup: "M4 5h16M4 12h16M4 19h16 M8 2v6 M16 9v6 M8 16v6",
-    control: "M4 19V5m0 14h16M8 15l3-4 3 2 5-7",
-    show: "M5 4v16l14-8z",
-    touch: "M8 11V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5c0 4-2 6-6 6h-2c-2 0-3-1-4-2l-4-4a2 2 0 0 1 3-3l1 1",
-  };
+  const paths: Record<string, string> = { overview: "M3 4h18v16H3z M3 9h18 M9 9v11", setup: "M4 5h16M4 12h16M4 19h16 M8 2v6 M16 9v6 M8 16v6", control: "M4 19V5m0 14h16M8 15l3-4 3 2 5-7", show: "M5 4v16l14-8z", touch: "M8 11V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5c0 4-2 6-6 6h-2c-2 0-3-1-4-2l-4-4a2 2 0 0 1 3-3l1 1" };
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name] ?? paths.overview} /></svg>;
 }
 
 export default function App() {
-  const [runtime, setRuntime] = useState(initialRuntime);
-  const [output, setOutput] = useState(initialOutput);
+  const [runtime, setRuntime] = useState(emptyRuntime);
+  const [output, setOutput] = useState(emptyOutput);
+  const [page, setPage] = useState<Page>("overview");
+  const [project, setProject] = useState<Project | null>(null);
+  const [projectPath, setProjectPath] = useState("");
+  const [projectName, setProjectName] = useState("Untitled show");
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [backend, setBackend] = useState<Backend>("virtual");
   const [artnetTarget, setArtnetTarget] = useState("192.168.1.50:6454");
   const [artnetMappings, setArtnetMappings] = useState("1=0");
   const [sacnSource, setSacnSource] = useState("Open DMX");
   const [sacnMappings, setSacnMappings] = useState("1=1");
   const [sacnPriority, setSacnPriority] = useState("100");
+  const [usbPort, setUsbPort] = useState("");
+  const [usbUniverse, setUsbUniverse] = useState("1");
   const [networkArmed, setNetworkArmed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [interfaces, setInterfaces] = useState<NetworkInterface[]>([]);
+  const [selectedInterface, setSelectedInterface] = useState("");
+  const [nodes, setNodes] = useState<{ ip: string; short_name?: string; long_name?: string; mac_address?: string }[]>([]);
+  const [ports, setPorts] = useState<SerialPort[]>([]);
+  const [profileSelection, setProfileSelection] = useState("");
+  const [modeSelection, setModeSelection] = useState("");
+  const [fixtureName, setFixtureName] = useState("Fixture 1");
+  const [patchUniverse, setPatchUniverse] = useState("1");
+  const [patchAddress, setPatchAddress] = useState("1");
+  const [selectedPatch, setSelectedPatch] = useState("");
+  const [controlValues, setControlValues] = useState<Record<string, number>>({});
+  const [preview, setPreview] = useState<RenderedFrame[]>([]);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const refreshStatus = useCallback(async () => {
-    const [runtimeStatus, outputStatus] = await Promise.all([
-      invoke<RuntimeStatus>("get_runtime_status"),
-      invoke<OutputStatus>("get_output_status"),
-    ]);
-    setRuntime(runtimeStatus);
-    setOutput(outputStatus);
-    setError(null);
+    const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
+    setRuntime(r); setOutput(o);
   }, []);
+  useEffect(() => { let active = true; Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]).then(([r,o]) => { if (active) { setRuntime(r); setOutput(o); } }).catch((e: unknown) => { if (active) { setError(errorText(e)); setRuntime((v) => ({ ...v, phase: "Native core unavailable" })); } }); return () => { active = false; }; }, []);
+  useEffect(() => { if (!output.running) return; const timer = window.setInterval(() => { refreshStatus().catch((e: unknown) => setError(errorText(e))); }, 750); return () => window.clearInterval(timer); }, [output.running, refreshStatus]);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")])
-      .then(([runtimeStatus, outputStatus]) => {
-        if (!active) return;
-        setRuntime(runtimeStatus);
-        setOutput(outputStatus);
-      })
-      .catch((reason: unknown) => {
-        if (!active) return;
-        setError(reason instanceof Error ? reason.message : String(reason));
-        setRuntime((current) => ({ ...current, phase: "Native core unavailable" }));
-      });
-    return () => { active = false; };
-  }, []);
-
-  // This timer refreshes display-only telemetry. Rust owns every DMX output deadline.
-  useEffect(() => {
-    if (!output.running) return;
-    const timer = window.setInterval(() => {
-      refreshStatus().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [output.running, refreshStatus]);
-
-  async function runCommand(action: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    try { await action(); await refreshStatus(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  async function runCommand(action: () => Promise<unknown>, success?: string) {
+    setBusy(true); setError(null); setNotice(null);
+    try { await action(); await refreshStatus(); if (success) setNotice(success); }
+    catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-
-  function startSelectedOutput() {
-    return runCommand(async () => {
-      if (backend === "virtual") { await invoke("start_virtual_output"); return; }
-      if (!networkArmed) throw new Error("Confirm the network-output warning before starting.");
-      if (backend === "artnet") {
-        await invoke("start_artnet_output", { target: artnetTarget, mappings: parseMappings(artnetMappings), useSequence: true, confirmedNetworkOutput: networkArmed });
-        return;
+  function updateProject(next: Project) { setProject(next); setDirty(true); setPreview([]); }
+  function newProjectAction() {
+    if (dirty && !window.confirm("Discard unsaved project changes and create a new project?")) return;
+    const next = newProject(projectName.trim() || "Untitled show");
+    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setPreview([]); setNotice("New project created.");
+  }
+  async function loadProject() {
+    if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
+    if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject(loaded); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); }, "Project loaded and validated.");
+  }
+  async function saveProject() {
+    if (!project) { setError("Create or open a project first."); return; }
+    if (!projectPath.trim()) { setError("Enter a full destination path before saving."); return; }
+    const document = { ...project, metadata: { ...project.metadata, name: projectName.trim() || project.metadata.name, modified_utc: new Date().toISOString() } };
+    await runCommand(async () => { await invoke("validate_project_document", { document }); await invoke("save_project_document", { path: projectPath.trim(), document }); setProject(document); setDirty(false); }, "Project saved.");
+  }
+  async function importGdtf(file?: File) {
+    if (!file) return;
+    await runCommand(async () => {
+      const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+      const result = await invoke<{ data_version: string; profiles: Profile[]; warnings: string[] }>("import_gdtf_archive", { bytes, fileName: file.name });
+      if (!result.profiles.length) throw new Error("The archive contained no fixture profiles supported by the current importer.");
+      const base = project ?? newProject(projectName);
+      const ids = new Set(base.fixture_profiles.map((p) => p.id));
+      const imported = result.profiles.filter((p) => !ids.has(p.id));
+      const next = { ...base, fixture_profiles: [...base.fixture_profiles, ...imported] };
+      setProject(next); setDirty(true); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
+      setNotice(`Imported ${imported.length} new profile(s) from ${file.name}. ${result.warnings.length} importer warning(s).`);
+      if (result.warnings.length) setError(result.warnings.slice(0, 5).join("\n"));
+    });
+  }
+  async function refreshHardware() {
+    await runCommand(async () => {
+      const [net, serial] = await Promise.all([invoke<NetworkInterface[]>("list_network_interfaces"), invoke<SerialPort[]>("list_serial_ports")]);
+      setInterfaces(net); setPorts(serial);
+      if (!selectedInterface) setSelectedInterface(net.find((n) => n.isUp && !n.isLoopback && n.ipv4Addresses.length)?.ipv4Addresses[0]?.ip ?? "");
+      if (!usbPort && serial.length) setUsbPort(serial[0].portName);
+    }, "Network interfaces and serial ports refreshed.");
+  }
+  async function discoverArtNet() {
+    if (!selectedInterface) { setError("Select an active IPv4 interface first."); return; }
+    const iface = interfaces.find((n) => n.ipv4Addresses.some((a) => a.ip === selectedInterface));
+    const broadcast = iface?.ipv4Addresses.find((a) => a.ip === selectedInterface)?.broadcast ?? undefined;
+    await runCommand(async () => { const found = await invoke<{ ip: string; short_name?: string; long_name?: string; mac_address?: string }[]>("discover_artnet", { interfaceIp: selectedInterface, broadcastIp: broadcast, timeoutMs: 1800 }); setNodes(found); }, "Art-Net discovery finished.");
+  }
+  function addPatch() {
+    if (!project) { setError("Create or open a project before patching fixtures."); return; }
+    const profile = project.fixture_profiles.find((p) => p.id === profileSelection);
+    const mode = profile?.modes.find((m) => m.name === modeSelection);
+    const universe = Number(patchUniverse), address = Number(patchAddress);
+    if (!profile || !mode) { setError("Select a fixture profile and mode."); return; }
+    if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address + mode.footprint - 1 > 512) { setError("Universe must be positive and the complete fixture footprint must fit in slots 1–512."); return; }
+    const nextPatch: Patch = { id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } };
+    const next = { ...project, patches: [...project.patches, nextPatch] };
+    invoke("validate_project_document", { document: next }).then(() => { updateProject(next); setSelectedPatch(nextPatch.id); setFixtureName(`${profile.model} ${next.patches.length}`); }).catch((e: unknown) => setError(errorText(e)));
+  }
+  function removePatch(id: string) {
+    if (!project || !window.confirm("Remove this fixture patch?")) return;
+    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id) });
+    if (selectedPatch === id) setSelectedPatch("");
+  }
+  const selectedPatchData = project?.patches.find((p) => p.id === selectedPatch);
+  const selectedProfile = project?.fixture_profiles.find((p) => p.id === selectedPatchData?.profile_id);
+  const selectedMode = selectedProfile?.modes.find((m) => m.name === selectedPatchData?.mode_name);
+  const controls: ControlValue[] = useMemo(() => {
+    if (!project) return [];
+    return project.patches.flatMap((patch) => {
+      const profile = project.fixture_profiles.find((p) => p.id === patch.profile_id);
+      const mode = profile?.modes.find((m) => m.name === patch.mode_name);
+      if (!mode) return [];
+      return mode.channels.map((channel, index) => {
+        const key = `${patch.id}:${index}`;
+        return { patch_id: patch.id, channel_index: index, logical_channel_index: 0, value: controlValues[key] ?? channel.logical_channels[0]?.default_value ?? 0 };
+      });
+    });
+  }, [project, controlValues]);
+  async function renderPreview(live: boolean) {
+    if (!project || !project.patches.length) { setError("Patch at least one fixture before rendering controls."); return; }
+    await runCommand(async () => {
+      const args = { profiles: project.fixture_profiles, patches: project.patches, controls };
+      const frames = live ? null : await invoke<RenderedFrame[]>("render_fixture_controls", args);
+      if (live) { const universes = await invoke<number[]>("render_and_submit_fixture_controls", args); setNotice(`Queued fixture frames for universe(s): ${universes.join(", ")}.`); }
+      else { setPreview(frames ?? []); setNotice("Offline fixture preview rendered. No DMX data was transmitted."); }
+    });
+  }
+  async function startOutput() {
+    await runCommand(async () => {
+      if (backend === "virtual") await invoke("start_virtual_output");
+      else if (backend === "artnet") {
+        if (!networkArmed) throw new Error("Confirm network output before starting.");
+        await invoke("start_artnet_output", { target: artnetTarget, mappings: parseMappings(artnetMappings), useSequence: true, confirmedNetworkOutput: true });
+      } else if (backend === "sacn") {
+        if (!networkArmed) throw new Error("Confirm network output before starting.");
+        const priority = Number(sacnPriority);
+        if (!Number.isInteger(priority) || priority < 0 || priority > 200) throw new Error("sACN priority must be from 0 to 200.");
+        await invoke("start_sacn_output", { sourceName: sacnSource, interfaceIp: selectedInterface || null, mappings: parseMappings(sacnMappings), priority, previewData: false, confirmedNetworkOutput: true });
+      } else {
+        if (!usbPort || !networkArmed) throw new Error("Select a serial port and confirm physical output.");
+        const universe = Number(usbUniverse);
+        if (!Number.isInteger(universe) || universe < 1) throw new Error("USB output universe must be a positive integer.");
+        await invoke("start_enttec_pro_output", { portName: usbPort, universe, confirmedPhysicalOutput: true });
       }
-      const priority = Number(sacnPriority);
-      if (!Number.isInteger(priority) || priority < 0 || priority > 200) throw new Error("sACN priority must be an integer from 0 to 200.");
-      await invoke("start_sacn_output", { sourceName: sacnSource, mappings: parseMappings(sacnMappings), priority, previewData: false, confirmedNetworkOutput: networkArmed });
-    });
+    }, "Output backend started.");
+  }
+  async function sendTestFrame() {
+    const universe = backend === "artnet" ? parseMappings(artnetMappings)[0].applicationUniverse : backend === "sacn" ? parseMappings(sacnMappings)[0].applicationUniverse : backend === "enttec" ? Number(usbUniverse) : 1;
+    const slots = Array.from({ length: 512 }, () => 0); slots[0] = 255; slots[1] = 128; slots[2] = 64;
+    await runCommand(() => invoke("submit_dmx_frame", { universe, slots }), `Test frame queued for U${universe}.`);
   }
 
-  const stopOutput = () => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); });
-  function sendTestFrame() {
-    return runCommand(async () => {
-      const universe = backend === "artnet"
-        ? parseMappings(artnetMappings)[0].applicationUniverse
-        : backend === "sacn"
-          ? parseMappings(sacnMappings)[0].applicationUniverse
-          : 1;
-      const slots = Array.from({ length: 512 }, () => 0);
-      slots[0] = 255; slots[1] = 128; slots[2] = 64;
-      await invoke("submit_dmx_frame", { universe, slots });
-    });
-  }
-
-  const outputIsVirtual = output.backend === "virtual" || output.backend === "virtual-test";
   const outputFaulted = output.driverState === "faulted";
-  const coreLabel = runtime.coreReady ? "CORE READY" : "CORE STARTING";
+  const pageTitle = page === "overview" ? "OVERVIEW" : page === "setup" ? "SETUP" : "CONTROL";
+  const projectLabel = project ? project.metadata.name : "No project open";
 
-  return (
-    <div className="app-shell">
-      <header className="app-toolbar">
-        <div className="brand">
-          <div className="brand-symbol">OD</div>
-          <div className="brand-name">OPEN DMX <span>LIGHTING CONTROL</span></div>
-        </div>
-        <div className="toolbar-divider" />
-        <div className="project-name"><span>PROJECT</span><strong>No project open</strong></div>
-        <div className="toolbar-spacer" />
-        <div className="toolbar-status"><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{coreLabel}</div>
-        <div className="toolbar-status"><i className={outputFaulted ? "lamp fault" : output.running ? "lamp ready" : "lamp"} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
-        <div className="toolbar-version">v{runtime.version}</div>
-      </header>
+  return <div className="app-shell">
+    <header className="app-toolbar">
+      <div className="brand"><div className="brand-symbol">OD</div><div className="brand-name">OPEN DMX <span>LIGHTING CONTROL</span></div></div>
+      <div className="toolbar-divider" />
+      <div className="project-name"><span>PROJECT</span><strong>{projectLabel}{dirty ? " •" : ""}</strong></div>
+      <div className="toolbar-spacer" />
+      <div className="toolbar-status"><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{runtime.coreReady ? "CORE READY" : "CORE STARTING"}</div>
+      <div className="toolbar-status"><i className={outputFaulted ? "lamp fault" : output.running ? "lamp ready" : "lamp"} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
+      <div className="toolbar-version">v{runtime.version}</div>
+    </header>
+    <div className="app-body">
+      <nav className="workspace-nav" aria-label="Workspaces">
+        <div className="nav-caption">WORKSPACES</div>
+        {(["overview","setup","control"] as Page[]).map((item) => <button key={item} className={page === item ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}><Icon name={item} /><span>{item === "overview" ? "Overview" : item === "setup" ? "Setup" : "Control"}</span></button>)}
+        <button className="nav-entry" type="button" disabled title="Show Builder is planned for a later implementation stage"><Icon name="show" /><span>Show Builder</span></button>
+        <button className="nav-entry" type="button" disabled title="Touch workflow is planned for a later implementation stage"><Icon name="touch" /><span>Touch</span></button>
+        <div className="nav-bottom"><div className="nav-caption">SESSION</div><div className="session-state"><i className={error ? "lamp fault" : "lamp ready"} />{error ? "Needs attention" : "Local computer"}</div><span className="build-label">DEVELOPMENT BUILD</span></div>
+      </nav>
+      <main className="work-area">
+        <div className="page-toolbar"><div className="page-title"><span>OPEN DMX</span><b>/</b><strong>{pageTitle}</strong></div><div className="page-actions"><span className="connection-copy">{runtime.phase}</span><button className="small-button" type="button" onClick={() => runCommand(refreshStatus)} disabled={busy}>Refresh status</button></div></div>
+        {error && <div className="global-message is-error" role="alert"><strong>Needs attention</strong><span>{error}</span><button type="button" onClick={() => setError(null)} aria-label="Dismiss error">×</button></div>}
+        {notice && <div className="global-message is-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label="Dismiss message">×</button></div>}
 
-      <div className="app-body">
-        <nav className="workspace-nav" aria-label="Workspaces">
-          <div className="nav-caption">WORKSPACES</div>
-          <button className="nav-entry active" type="button" aria-current="page"><Icon name="overview" /><span>Overview</span></button>
-          <button className="nav-entry" type="button" disabled title="Setup is not implemented yet"><Icon name="setup" /><span>Setup</span></button>
-          <button className="nav-entry" type="button" disabled title="Control is not implemented yet"><Icon name="control" /><span>Control</span></button>
-          <button className="nav-entry" type="button" disabled title="Show Builder is not implemented yet"><Icon name="show" /><span>Show Builder</span></button>
-          <button className="nav-entry" type="button" disabled title="Touch is not implemented yet"><Icon name="touch" /><span>Touch</span></button>
-          <div className="nav-bottom">
-            <div className="nav-caption">SESSION</div>
-            <div className="session-state"><i className={error ? "lamp fault" : "lamp ready"} />{error ? "Needs attention" : "Local computer"}</div>
-            <span className="build-label">DEVELOPMENT BUILD</span>
-          </div>
-        </nav>
-
-        <main className="work-area">
-          <div className="page-toolbar">
-            <div className="page-title"><span>OPEN DMX</span><b>/</b><strong>OVERVIEW</strong></div>
-            <div className="page-actions"><span className="connection-copy">{runtime.phase}</span><button className="small-button" type="button" onClick={() => runCommand(refreshStatus)} disabled={busy}>Refresh status</button></div>
-          </div>
-
+        {page === "overview" && <>
           <div className="console-layout">
             <section className="main-console">
-              <div className="section-heading">
-                <div><span className="section-label">OUTPUT SYSTEM</span><h1>DMX output</h1></div>
-                <div className={outputFaulted ? "running-label is-faulted" : output.running ? "running-label is-running" : "running-label"}><i />{outputFaulted ? "FAULTED" : output.running ? "RUNNING" : "STOPPED"}</div>
-              </div>
-
-              <div className="output-selector">
-                <span className="form-caption">OUTPUT DRIVER</span>
-                <div className="driver-options" role="group" aria-label="Output driver">
-                  <button type="button" className={backend === "virtual" ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend("virtual"); setNetworkArmed(false); }}>Virtual</button>
-                  <button type="button" className={backend === "artnet" ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend("artnet"); setNetworkArmed(false); }}>Art-Net</button>
-                  <button type="button" className={backend === "sacn" ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend("sacn"); setNetworkArmed(false); }}>sACN</button>
-                </div>
-              </div>
-
+              <div className="section-heading"><div><span className="section-label">OUTPUT SYSTEM</span><h1>DMX output</h1></div><div className={outputFaulted ? "running-label is-faulted" : output.running ? "running-label is-running" : "running-label"}><i />{outputFaulted ? "FAULTED" : output.running ? "RUNNING" : "STOPPED"}</div></div>
+              <div className="output-selector"><span className="form-caption">OUTPUT DRIVER</span><div className="driver-options" role="group" aria-label="Output driver">{(["virtual","artnet","sacn","enttec"] as Backend[]).map((v) => <button key={v} type="button" className={backend === v ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend(v); setNetworkArmed(false); }}>{v === "enttec" ? "USB Pro" : v === "sacn" ? "sACN" : v === "artnet" ? "Art-Net" : "Virtual"}</button>)}</div></div>
               <div className="configuration">
-                <div className="configuration-heading"><span>CONFIGURATION</span><span>{backend === "virtual" ? "NO NETWORK TRANSMISSION" : backend === "artnet" ? "ART-NET · UDP 6454" : "E1.31 · sACN"}</span></div>
-                {backend === "virtual" && <div className="info-row"><span className="info-mark">i</span><p>Virtual output keeps submitted DMX frames in memory. It does not transmit to physical fixtures.</p></div>}
-                {backend === "artnet" && <>
-                  <label className="form-row"><span>Target address</span><input value={artnetTarget} disabled={busy || output.running} onChange={(event) => setArtnetTarget(event.target.value)} placeholder="192.168.1.50:6454" /></label>
-                  <label className="form-row"><span>Universe mapping</span><input value={artnetMappings} disabled={busy || output.running} onChange={(event) => setArtnetMappings(event.target.value)} placeholder="1=0, 2=1, 3=2" /></label>
-                  <div className="mapping-hint">Application universe = Art-Net Port-Address. Example: 1=0 maps application universe 1 to Port-Address 0.</div>
-                  <div className="warning-row"><strong>NETWORK OUTPUT</strong><span>ArtDmx data will be sent by unicast to the configured target. Discovery and subscription checks are not implemented.</span></div>
-                  <label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(event) => setNetworkArmed(event.target.checked)} /><span>I have checked the target and universe mapping.</span></label>
-                </>}
-                {backend === "sacn" && <>
-                  <label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(event) => setSacnSource(event.target.value)} /></label>
-                  <label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(event) => setSacnMappings(event.target.value)} placeholder="1=1, 2=2, 3=3" /></label>
-                  <label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(event) => setSacnPriority(event.target.value)} /></label>
-                  <div className="mapping-hint">Application universe = E1.31 universe (1–63999).</div>
-                  <div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div>
-                  <label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(event) => setNetworkArmed(event.target.checked)} /><span>I have checked the source and universe mapping.</span></label>
-                </>}
+                <div className="configuration-heading"><span>CONFIGURATION</span><span>{backend === "virtual" ? "NO NETWORK TRANSMISSION" : backend === "artnet" ? "ART-NET · UDP 6454" : backend === "sacn" ? "E1.31 · sACN" : "ENTTEC DMX USB PRO"}</span></div>
+                {backend === "virtual" && <div className="info-row"><span className="info-mark">i</span><p>Virtual output keeps submitted frames in memory. It does not transmit to physical fixtures.</p></div>}
+                {backend === "artnet" && <><label className="form-row"><span>Target address</span><input value={artnetTarget} disabled={busy || output.running} onChange={(e) => setArtnetTarget(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={artnetMappings} disabled={busy || output.running} onChange={(e) => setArtnetMappings(e.target.value)} /></label><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>ArtDmx unicast will be sent to this target. Discovery is a separate operator action.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the target and universe mapping.</span></label></>}
+                {backend === "sacn" && <><label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(e) => setSacnSource(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(e) => setSacnMappings(e.target.value)} /></label><label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(e) => setSacnPriority(e.target.value)} /></label><div className="mapping-hint">Optional interface binding uses the selected IPv4 interface from Setup.</div><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the source and universe mapping.</span></label></>}
+                {backend === "enttec" && <><label className="form-row"><span>Serial device</span><select value={usbPort} disabled={busy || output.running} onChange={(e) => setUsbPort(e.target.value)}><option value="">Select a serial port</option>{ports.map((p) => <option key={p.portName} value={p.portName}>{p.portName} · {p.portType}</option>)}</select></label><label className="form-row"><span>Application universe</span><input type="number" min="1" value={usbUniverse} disabled={busy || output.running} onChange={(e) => setUsbUniverse(e.target.value)} /></label><div className="warning-row"><strong>PHYSICAL OUTPUT</strong><span>This driver supports the buffered ENTTEC DMX USB Pro protocol (70304), not ENTTEC Open DMX USB.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I have verified the device and physical fixture line.</span></label></>}
               </div>
-
-              <div className="output-controls">
-                <button className="action-button start" type="button" onClick={startSelectedOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button>
-                <button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running}>SEND TEST FRAME · U1</button>
-                <button className="action-button stop" type="button" onClick={stopOutput} disabled={busy || !output.running}>STOP OUTPUT</button>
-              </div>
-              {error && <div className="error-message"><strong>Application error</strong><span>{error}</span></div>}
+              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running}>SEND TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
               {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
             </section>
-
-            <aside className="monitor-panel">
-              <div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
-              <div className="monitor-state"><span>Output state</span><strong className={outputFaulted ? "state-error" : output.running ? "state-on" : ""}>{outputFaulted ? "Faulted" : output.running ? "Active" : "Stopped"}</strong></div>
-              <div className="monitor-state"><span>Driver</span><strong>{output.running ? output.backend : "—"}</strong></div>
-              <div className="monitor-state"><span>Active universes</span><strong>{output.activeUniverses}</strong></div>
-              <div className="monitor-state"><span>Scheduler ticks</span><strong>{output.ticks.toLocaleString()}</strong></div>
-              <div className="monitor-state"><span>Frames submitted</span><strong>{output.framesSent.toLocaleString()}</strong></div>
-              <div className="monitor-state"><span>Frames received</span><strong>{output.framesReceived.toLocaleString()}</strong></div>
-              <div className="monitor-state"><span>Coalesced</span><strong>{output.framesCoalesced.toLocaleString()}</strong></div>
-              <div className="monitor-state"><span>Rejected</span><strong>{output.framesRejected.toLocaleString()}</strong></div>
-              <div className="monitor-state"><span>Send errors</span><strong className={output.sendErrors ? "state-error" : ""}>{output.sendErrors.toLocaleString()}</strong></div>
+            <aside className="monitor-panel"><div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
+              {([["Output state",outputFaulted ? "Faulted" : output.running ? "Active" : "Stopped"],["Driver",output.running ? output.backend : "—"],["Active universes",output.activeUniverses],["Scheduler ticks",output.ticks.toLocaleString()],["Frames submitted",output.framesSent.toLocaleString()],["Frames received",output.framesReceived.toLocaleString()],["Coalesced",output.framesCoalesced.toLocaleString()],["Rejected",output.framesRejected.toLocaleString()],["Send errors",output.sendErrors.toLocaleString()]] as [string,string|number][]).map(([label,value]) => <div className="monitor-state" key={label}><span>{label}</span><strong className={label === "Send errors" && output.sendErrors ? "state-error" : ""}>{value}</strong></div>)}
               <div className="monitor-footnote">Counters describe scheduler/driver submissions, not independently verified light output.</div>
             </aside>
           </div>
+          <section className="universe-section"><div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>{output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}</section>
+        </>}
 
-          <section className="universe-section">
-            <div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>
-            {output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}
+        {page === "setup" && <div className="setup-workspace">
+          <section className="console-panel"><div className="panel-title"><div><span className="section-label">PROJECT</span><h1>Project workspace</h1></div><span className={dirty ? "dirty-indicator" : "clean-indicator"}>{dirty ? "UNSAVED CHANGES" : "SAVED"}</span></div>
+            <div className="inline-form"><label>Project name<input value={projectName} onChange={(e) => { setProjectName(e.target.value); if (project) updateProject({ ...project, metadata: { ...project.metadata, name: e.target.value } }); }} /></label><label>Project file path<input value={projectPath} onChange={(e) => setProjectPath(e.target.value)} placeholder="C:\\Shows\\Sunday.open-dmx.json" /></label></div>
+            <div className="button-row"><button className="action-button" type="button" onClick={newProjectAction} disabled={busy}>NEW PROJECT</button><button className="action-button" type="button" onClick={loadProject} disabled={busy}>OPEN FROM PATH</button><button className="action-button start" type="button" onClick={saveProject} disabled={busy || !project}>SAVE PROJECT</button></div>
+            <p className="subtle-copy">Project files are versioned JSON documents. Enter a full local path; the native Rust layer validates and writes atomically. Unsaved changes are protected when creating or opening another project.</p>
           </section>
+          <section className="console-panel"><div className="panel-title"><div><span className="section-label">FIXTURE LIBRARY</span><h2>Profiles and modes</h2></div><span>{project?.fixture_profiles.length ?? 0} PROFILES</span></div>
+            <div className="button-row"><label className="file-button">IMPORT GDTF<input type="file" accept=".gdtf,application/zip" disabled={busy} onChange={(e) => { void importGdtf(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label><button className="small-button" type="button" onClick={() => setShowAdvanced((v) => !v)}>{showAdvanced ? "Hide details" : "Profile details"}</button></div>
+            {project?.fixture_profiles.length ? <div className="profile-table"><table><thead><tr><th>MANUFACTURER</th><th>MODEL</th><th>MODES</th><th>SOURCE</th></tr></thead><tbody>{project.fixture_profiles.map((p) => <tr key={p.id} onClick={() => setProfileSelection(p.id)} className={profileSelection === p.id ? "selected-row" : ""}><td>{p.manufacturer}</td><td>{p.model}</td><td>{p.modes.length}</td><td>{p.source?.format ?? "Native"}</td></tr>)}</tbody></table></div> : <div className="empty-table">No fixture profiles yet. Import a GDTF file to add its supported fixture modes.</div>}
+            {showAdvanced && project?.fixture_profiles.find((p) => p.id === profileSelection) && <pre className="json-inspector">{JSON.stringify(project.fixture_profiles.find((p) => p.id === profileSelection), null, 2)}</pre>}
+          </section>
+          <section className="console-panel"><div className="panel-title"><div><span className="section-label">PATCH</span><h2>Fixture patch</h2></div><span>{project?.patches.length ?? 0} FIXTURES</span></div>
+            <div className="patch-form"><label>Profile<select value={profileSelection} onChange={(e) => { setProfileSelection(e.target.value); setModeSelection(""); }}><option value="">Select profile</option>{project?.fixture_profiles.map((p) => <option key={p.id} value={p.id}>{p.manufacturer} · {p.model}</option>)}</select></label><label>Mode<select value={modeSelection} onChange={(e) => setModeSelection(e.target.value)}><option value="">Select mode</option>{project?.fixture_profiles.find((p) => p.id === profileSelection)?.modes.map((m) => <option key={m.name} value={m.name}>{m.name} · {m.footprint} ch</option>)}</select></label><label>Universe<input type="number" min="1" value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)} /></label><label>Start address<input type="number" min="1" max="512" value={patchAddress} onChange={(e) => setPatchAddress(e.target.value)} /></label><button className="action-button start" type="button" onClick={addPatch} disabled={!project || busy}>ADD FIXTURE</button></div>
+            {project?.patches.length ? <table><thead><tr><th>FIXTURE ID</th><th>PROFILE</th><th>MODE</th><th>UNIVERSE</th><th>ADDRESS</th><th>FOOTPRINT</th><th /></tr></thead><tbody>{project.patches.map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <tr key={p.id} className={selectedPatch === p.id ? "selected-row" : ""} onClick={() => setSelectedPatch(p.id)}><td>{p.id.slice(0,8)}</td><td>{profile?.model ?? p.profile_id}</td><td>{p.mode_name}</td><td>U{getUniverse(p)}</td><td>{p.address.start}</td><td>{p.address.footprint}</td><td><button className="text-button danger" type="button" onClick={(e) => { e.stopPropagation(); removePatch(p.id); }}>Remove</button></td></tr>; })}</tbody></table> : <div className="empty-table">No fixtures patched. Choose a profile and mode, then assign a universe and starting address.</div>}
+            <div className="subtle-copy">The project validator rejects overlapping footprints, missing profile references, invalid addresses and mode/footprint mismatches before saving.</div>
+          </section>
+          <section className="console-panel"><div className="panel-title"><div><span className="section-label">HARDWARE INVENTORY</span><h2>Network and USB devices</h2></div><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>SCAN LOCAL DEVICES</button></div>
+            <div className="hardware-grid"><div><h3>Network interfaces</h3><select value={selectedInterface} onChange={(e) => setSelectedInterface(e.target.value)}><option value="">Select IPv4 interface</option>{interfaces.flatMap((n) => n.ipv4Addresses.map((a) => <option key={n.name+a.ip} value={a.ip}>{n.name} · {a.ip}{n.isUp ? "" : " (down)"}</option>))}</select><button className="small-button" type="button" onClick={discoverArtNet} disabled={busy || !selectedInterface}>DISCOVER ART-NET NODES</button>{nodes.map((n) => <div className="device-row" key={n.ip}><strong>{n.ip}</strong><span>{n.long_name ?? n.short_name ?? "Art-Net node"}</span></div>)}</div><div><h3>Serial ports</h3>{ports.length ? ports.map((p) => <div className="device-row" key={p.portName}><strong>{p.portName}</strong><span>{p.portType}</span></div>) : <p className="subtle-copy">Scan to enumerate available serial devices.</p>}</div></div>
+          </section>
+        </div>}
 
-          <footer className="status-bar"><span><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{runtime.coreReady ? "NATIVE CORE CONNECTED" : "NATIVE CORE NOT READY"}</span><span>{output.running ? `OUTPUT ACTIVE · ${output.backend.toUpperCase()}` : "OUTPUT INACTIVE"}</span><span>{outputIsVirtual && output.running ? "VIRTUAL SESSION" : output.running ? "NETWORK / DEVICE SESSION" : "READY"}</span></footer>
-        </main>
-      </div>
+        {page === "control" && <div className="control-workspace">
+          <section className="console-panel"><div className="panel-title"><div><span className="section-label">PROGRAMMER</span><h1>Fixture control</h1></div><span>{project?.patches.length ?? 0} PATCHED FIXTURES</span></div>
+            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3>{project.patches.map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="channel-grid">{selectedMode.channels.map((channel, index) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const key = `${selectedPatchData.id}:${index}`; const value = controlValues[key] ?? channel.logical_channels[0]?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div><input aria-label={channel.name} type="range" min="0" max={max} value={value} onChange={(e) => setControlValues((v) => ({ ...v, [key]: Number(e.target.value) }))} /><div className="channel-bottom"><span>{channel.logical_channels[0]?.attribute ?? "Channel"}</span><input type="number" min="0" max={max} value={value} onChange={(e) => setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) }))} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button><button className="small-button" type="button" onClick={() => { setControlValues({}); setPreview([]); }}>RESET CONTROLS</button></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
+          </section>
+        </div>}
+
+        <footer className="status-bar"><span><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{runtime.coreReady ? "NATIVE CORE CONNECTED" : "NATIVE CORE NOT READY"}</span><span>{project ? `${project.fixture_profiles.length} PROFILES · ${project.patches.length} PATCHES` : "NO PROJECT"}</span><span>{output.running ? `OUTPUT ACTIVE · ${output.backend.toUpperCase()}` : "OUTPUT INACTIVE"}</span></footer>
+      </main>
     </div>
-  );
+  </div>;
 }
