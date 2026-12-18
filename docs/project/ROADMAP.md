@@ -1,6 +1,6 @@
 # Open DMX — Project Roadmap
 
-**Status:** Active planning; discovery in progress  
+**Status:** Product direction approved; final pre-coding architecture prepared; repository audit and prototype validation next  
 **Last updated:** 2026-12-18
 
 ## Roadmap rules
@@ -18,8 +18,9 @@
 - Identify physical USB-DMX interfaces available for testing.
 - Confirm network test setup and target operating systems.
 - Prioritize first-release workflows and explicit non-goals.
+- Confirm functional fidelity, single-computer first release, output-first scope, internal fixture model with GDTF import, and scalable output beyond four universes.
 
-**Exit:** prioritized scope, repository audit, initial test hardware and recorded architecture.
+**Exit:** prioritized scope, repository audit, initial test hardware and recorded architecture. Product-level first-release direction is now recorded; exact universe benchmark target and physical test devices remain open.
 
 ## M1 — Technical architecture and prototype
 **Status: Ready to begin after discovery**
@@ -27,7 +28,8 @@
 - Establish React + TypeScript inside Tauri 2 and the Rust native core.
 - Define the typed UI/backend command boundary.
 - Define project storage and migration strategy.
-- Design fixture profile, patch and output-driver models.
+- Design fixture profile, patch and output-driver models, including internal canonical profiles and GDTF import boundary.
+- Design scalable multi-universe scheduling and monitoring beyond four universes.
 - Specify deterministic engine contribution/priority semantics.
 - Build a cross-platform proof of concept.
 
@@ -105,6 +107,14 @@ Recommended implementation order:
 
 **Exit:** release candidate passes the agreed test matrix and supported hardware matrix.
 
+## Confirmed first-release decisions
+
+- Functional/workflow fidelity over pixel-identical visual recreation.
+- Single-computer / single-operator first; multi-computer show control deferred.
+- DMX output first; DMX input and RDM deferred.
+- Internal canonical fixture-profile model with GDTF import.
+- More than four universes supported by design from the beginning; exact benchmarked count remains open.
+
 ## Approved technology and output scope
 
 The owner approved React + TypeScript + Tauri 2 + Rust and confirmed Windows, macOS and Linux as target platforms.
@@ -115,8 +125,9 @@ This is a product target, not a claim that every adapter is already supported. U
 
 ## Next work sequence
 
-1. Inspect the repository and development environment.
-2. Identify physical DMX interfaces available for hardware testing.
-3. Build the Tauri/React/Rust shell and virtual output.
-4. Implement and test Art-Net and sACN senders.
-5. Implement the buffered serial USB family, then host-timed and device-specific USB drivers.
+1. Audit the current repository tree, manifests, branches and CI state; verify local development environment.
+2. Identify physical DMX interfaces available for hardware testing and confirm target OS test coverage.
+3. Validate the architecture with a minimal Tauri/React/Rust vertical slice.
+4. Implement the domain model, project persistence boundary and virtual multi-universe output/monitor.
+5. Implement and test Art-Net and sACN senders.
+6. Implement the buffered serial USB family, then host-timed and device-specific USB drivers.
