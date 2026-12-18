@@ -175,3 +175,12 @@ The following frontend surfaces are not yet implemented: project lifecycle, Setu
 - Added Control workspace filtering by fixture group.
 - Added programmer selection for multiple logical attributes that share one physical DMX channel; values are now tracked per patch, physical channel and logical-channel index.
 - Validation remains pending: Rust tests, frontend build and native runtime have not been executed in this environment.
+
+
+### FE-04 / FE-05 first implementation pass — 2026-12-19
+- Fixture groups are persisted in the project document with backwards-compatible serde defaults. Native validation rejects duplicate/empty groups, duplicate membership and references to missing patches.
+- Setup supports creating groups from patched fixtures, editing group membership and deleting groups without deleting fixtures. Control can filter the programmer fixture list by group.
+- Added persistent scene snapshots to the project document, also with backwards-compatible defaults. Native validation checks scene IDs/names, duplicate channel entries, fixture/channel/logical-channel references and value resolution.
+- Control supports capturing current programmer state, recalling snapshots into the programmer (no transmission), deleting snapshots, and then using the existing explicit preview/live-submit actions.
+- This is scene storage and programmer recall only. Timed playback, fade, priority and HTP/LTP merge semantics are **not implemented** because no native playback engine exists yet.
+- Added Rust round-trip and invalid-reference tests for groups and scenes. These tests are written but not executed in this environment.
