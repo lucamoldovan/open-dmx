@@ -24,3 +24,8 @@
 - Added an in-memory virtual backend that stores the latest complete frame per universe.
 - Added a 16-universe test and latest-frame replacement test.
 - CI verification for this increment is pending. No network or physical output backend is implemented.
+
+## 2026-12-18 — CI follow-up and documentation cleanup
+- Initial full Rust workspace checks exposed a missing Tauri icon asset; added the application icon and corrected the Tauri library target name.
+- Clarified that the original top-level implementation roadmap is a historical planning reference; the active milestone tracker is `docs/project/ROADMAP.md`.
+- Re-ran cross-platform CI against the corrected foundation. Final results are pending.
