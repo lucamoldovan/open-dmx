@@ -20,3 +20,13 @@
 - Prioritized virtual output, Art-Net, sACN, buffered serial USB, host-timed USB and then device-specific USB drivers.
 - Added hardware-in-the-loop and per-model/per-OS compatibility requirements.
 - No hardware driver or protocol sender is claimed as implemented or tested.
+
+
+## 2026-12-18 — First-release direction and pre-coding architecture
+- Owner confirmed functional/workflow fidelity over pixel-identical recreation.
+- Confirmed a single-computer / single-operator first release; multi-computer show control is deferred.
+- Confirmed DMX output first; DMX input and RDM are deferred.
+- Confirmed an internal canonical fixture-profile model with GDTF import.
+- Confirmed scalable output beyond four universes from the initial architecture; exact benchmark target remains open.
+- Added the final pre-coding architecture baseline and updated roadmap, architecture notes, feature tracker and open questions.
+- No implementation or hardware compatibility is claimed by these planning updates.
