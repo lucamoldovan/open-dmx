@@ -46,3 +46,11 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Timeline | Super Scenes | Not started | Future milestone |
 | Integration | MIDI / OSC / keyboard mappings | Not started | Future milestone |
 | Touch | Touch editor / remote operation | Not started | Future milestone |
+
+
+## Frontend UX increment — 2026-12-18
+- Hybrid shell direction accepted (D-015): global top bar, persistent left workspace rail and flexible central work area.
+- Initial Overview/output UI now uses the accepted shell and visual language.
+- Frontend CI run [50276099856](https://github.com/lucamoldovan/open-dmx/actions/runs/50276099856): lockfile generation and `npm ci` / `npm run build` passed. Rust workspace tests/checks in that run were still in progress at the time of this tracker update.
+- Setup, Control, Show Builder and Touch remain unimplemented and disabled. No fixture programming or project file-dialog workflow is claimed.
+- Local native Tauri launch and hardware/network interoperability remain unverified.
