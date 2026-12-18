@@ -35,6 +35,9 @@ impl ArtNetConfig {
         if matches!(self.target, SocketAddr::V4(address) if address.ip().is_broadcast()) {
             return Err("Art-Net 4 ArtDmx output must use a unicast target".into());
         }
+        if self.universe_map.is_empty() {
+            return Err("at least one Art-Net universe mapping is required".into());
+        }
         let mut seen = BTreeSet::new();
         for address in self.universe_map.values() {
             if *address > 0x7fff { return Err(format!("Art-Net Port-Address {address} exceeds 15 bits")); }
@@ -139,6 +142,17 @@ mod tests {
         assert!(ipv6.validate().unwrap_err().contains("IPv4"));
         assert!(encode_artdmx(0x8000, 0, 0, &DmxFrame::new()).is_err());
     }
+    #[test]
+    fn rejects_empty_universe_mapping() {
+        let config = ArtNetConfig {
+            target: "127.0.0.1:6454".parse().unwrap(),
+            universe_map: BTreeMap::new(),
+            physical: 0,
+            use_sequence: false,
+        };
+        assert!(config.validate().unwrap_err().contains("at least one"));
+    }
+
     #[test]
     fn maps_application_ids_independently_of_artnet_port_addresses() {
         let mut map = BTreeMap::new(); map.insert(UniverseId(100), 0x1234);
