@@ -223,7 +223,7 @@ export default function App() {
   }
   function deleteScene(sceneId: string) {
     if (!project) return;
-    if (project.show_cues.some((cue) => cue.scene_id === sceneId)) { setError("Remove show cues referencing this scene before deleting it."); return; }
+    if (project.show_cues.some((cue) => cue.scene_id === sceneId) || project.touch_pages.some((page) => page.buttons.some((button) => button.scene_id === sceneId))) { setError("Remove show cues and Touch buttons referencing this scene before deleting it."); return; }
     if (!window.confirm("Delete this saved scene snapshot?")) return;
     updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId) });
     if (selectedScene === sceneId) setSelectedScene("");
