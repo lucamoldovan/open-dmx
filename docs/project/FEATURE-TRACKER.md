@@ -18,6 +18,8 @@ All implementation items begin as **Not started** until repository code and test
 ## B. Fixture library and Setup
 - [ ] Fixture profile schema and validation
 - [ ] Manufacturer/model/personality search
+- [ ] Internal canonical fixture-profile model
+- [ ] GDTF profile import and feature-coverage validation
 - [ ] Fixture profile import/export
 - [ ] Channel definitions, ranges and 16-bit channel pairs
 - [ ] Semantic attributes and presets
@@ -25,7 +27,8 @@ All implementation items begin as **Not started** until repository code and test
 - [ ] Universe model (512 slots)
 - [ ] Patch grid and patch list
 - [ ] Address validation and overlap detection
-- [ ] Multiple universes
+- [ ] Multiple universes beyond four, with scalable scheduling and monitoring
+- [ ] Configurable universe-count limits and measured performance targets
 - [ ] Add, move, duplicate, delete and repatch fixtures
 - [ ] Fixture groups and named selections
 - [ ] Fixture stage view, selection and spatial positioning
@@ -51,8 +54,8 @@ All implementation items begin as **Not started** until repository code and test
 - [ ] sACN / ANSI E1.31 output
 - [ ] sACN multicast, unicast and source priority
 - [ ] sACN universe discovery and synchronization
-- [ ] DMX input (separate hardware/protocol capability)
-- [ ] RDM (separate hardware/protocol capability)
+- [ ] DMX input (deferred; separate hardware/protocol capability)
+- [ ] RDM (deferred; separate hardware/protocol capability)
 - [ ] Device connection, disconnect and fault handling
 - [ ] Output arm/disable and safe shutdown behavior
 - [ ] Hardware capability detection
