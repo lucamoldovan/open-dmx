@@ -24,6 +24,7 @@ pub struct FixtureControl {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineError {
+    InvalidProfile(String),
     DuplicateProfileId(String),
     DuplicatePatchId(String),
     MissingProfile { patch_id: String, profile_id: String },
@@ -49,6 +50,7 @@ fn resolve_patches<'a>(
 ) -> Result<Vec<ResolvedPatch<'a>>, EngineError> {
     let mut profile_map = BTreeMap::new();
     for profile in profiles {
+        profile.validate().map_err(|error| EngineError::InvalidProfile(format!("{}: {error:?}", profile.id)))?;
         if profile_map.insert(profile.id.as_str(), profile).is_some() {
             return Err(EngineError::DuplicateProfileId(profile.id.clone()));
         }
@@ -108,7 +110,6 @@ pub fn compile_universe_frames(
 ) -> Result<BTreeMap<UniverseId, DmxFrame>, EngineError> {
     let resolved = resolve_patches(profiles, patches)?;
     let mut profile_frames: BTreeMap<UniverseId, DmxFrame> = BTreeMap::new();
-    let mut seen_controls = BTreeSet::new();
 
     let mut controls_by_patch: BTreeMap<&str, Vec<&FixtureControl>> = BTreeMap::new();
     let known_patch_ids: BTreeSet<&str> = resolved.iter().map(|item| item.patch.id.as_str()).collect();
@@ -135,13 +136,12 @@ pub fn compile_universe_frames(
             }
 
             let value = if let Some(control) = matching.first() {
-                let logical = channel.logical_channels.get(control.logical_channel_index)
+                channel.logical_channels.get(control.logical_channel_index)
                     .ok_or_else(|| EngineError::LogicalChannelOutOfRange {
                         patch_id: item.patch.id.clone(),
                         channel_index,
                         logical_channel_index: control.logical_channel_index,
                     })?;
-                let _ = logical;
                 let maximum = channel.resolution.maximum();
                 if control.value > maximum {
                     return Err(EngineError::ValueOutOfRange {
@@ -164,7 +164,6 @@ pub fn compile_universe_frames(
                 frame.set(fine_address, (value & 0xff) as u8)
                     .map_err(|_| EngineError::InvalidPatchFootprint(item.patch.id.clone()))?;
             }
-            seen_controls.insert((item.patch.id.as_str(), channel_index));
         }
 
         if let Some(extra) = fixture_controls.iter().find(|control| control.channel_index >= item.mode.channels.len()) {
