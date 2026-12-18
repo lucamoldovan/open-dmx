@@ -122,3 +122,19 @@ We should settle these in order, because they affect architecture and effort:
 6. **Scope:** should all manual features be planned eventually, including Touch, Super Scenes, visualizer and standalone, even if they arrive much later?
 
 Record each answer as a decision in [Decision Log](DECISION-LOG.md). Until agreed, keep the related choices marked Proposed or Open.
+
+
+## Platform direction update
+
+**Confirmed requirement:** Windows, macOS and Linux are all target platforms. Cross-platform design and CI/build validation must be considered from the beginning. Actual release support for a particular DMX adapter still depends on driver availability and testing on each OS.
+
+**Proposed stack for discussion:** React + TypeScript UI, Tauri 2 desktop shell and Rust native backend. Keep this proposal unaccepted until the repository and target hardware are audited and the owner approves the trade-offs.
+
+## Updated first discussion agenda
+
+1. Confirm the proposed React + TypeScript / Tauri 2 / Rust architecture.
+2. Identify the exact USB-DMX adapters and network protocols to support first.
+3. Decide whether Art-Net/sACN should be available in the first usable release.
+4. Prioritize Setup + output versus Control + scene programming for the first vertical slice.
+5. Agree functional versus visual fidelity priorities.
+6. Confirm which advanced features are long-term requirements.
