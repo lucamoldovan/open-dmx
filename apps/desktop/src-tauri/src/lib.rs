@@ -26,7 +26,7 @@ struct UniverseMapping { application_universe: u32, protocol_universe: u16 }
 #[serde(rename_all = "camelCase")]
 struct RuntimeStatus {
     application: &'static str, version: &'static str, phase: &'static str,
-    output_ready: bool, output_mode: &'static str, universes: usize,
+    core_ready: bool, output_ready: bool, output_mode: &'static str, universes: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -49,6 +49,7 @@ struct RenderedUniverseFrame {
 #[serde(rename_all = "camelCase")]
 struct OutputStatus {
     running: bool,
+    driver_state: String,
     backend: String,
     frames_received: u64,
     frames_coalesced: u64,
@@ -64,7 +65,7 @@ struct OutputStatus {
 impl Default for OutputStatus {
     fn default() -> Self {
         Self {
-            running: false, backend: "not-configured".into(),
+            running: false, driver_state: "stopped".into(), backend: "not-configured".into(),
             frames_received: 0, frames_coalesced: 0, frames_rejected: 0,
             frames_sent: 0, send_errors: 0, ticks: 0, active_universes: 0,
             last_error: None, per_universe: Vec::new(),
@@ -81,7 +82,7 @@ impl OutputStatus {
             last_error: item.last_error.clone(),
         }).collect();
         Self {
-            running: true, backend: backend.into(),
+            running: true, driver_state: format!("{:?}", stats.driver_state).to_ascii_lowercase(), backend: backend.into(),
             frames_received: stats.frames_received,
             frames_coalesced: stats.frames_coalesced,
             frames_rejected: stats.frames_rejected,
@@ -134,7 +135,7 @@ fn get_runtime_status(state: State<'_, AppState>) -> RuntimeStatus {
     RuntimeStatus {
         application: "Open DMX", version: env!("CARGO_PKG_VERSION"),
         phase: if output_ready { "Output backend active" } else { "Native application layer initialized" },
-        output_ready, output_mode, universes,
+        core_ready: true, output_ready, output_mode, universes,
     }
 }
 
