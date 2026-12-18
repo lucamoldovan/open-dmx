@@ -307,6 +307,53 @@ export default function App() {
     }, "Test frame queued.");
   }
 
+  function createTouchPage() {
+    if (!project) { setError("Create or open a project first."); return; }
+    const name = touchPageName.trim();
+    if (!name) { setError("Enter a page name."); return; }
+    const page: TouchPage = { id: crypto.randomUUID(), name, buttons: [] };
+    updateProject({ ...project, touch_pages: [...project.touch_pages, page] });
+    setSelectedTouchPage(page.id);
+    setTouchPageName("New page");
+  }
+  function addTouchButton() {
+    if (!project) return;
+    if (!selectedTouchPage || !project.scenes.some((scene) => scene.id === touchScene)) { setError("Select a Touch page and a saved scene."); return; }
+    const scene = project.scenes.find((item) => item.id === touchScene)!;
+    updateProject({ ...project, touch_pages: project.touch_pages.map((page) => page.id === selectedTouchPage ? { ...page, buttons: [...page.buttons, { id: crypto.randomUUID(), label: scene.name, scene_id: scene.id }] } : page) });
+  }
+  function removeTouchButton(buttonId: string) {
+    if (!project) return;
+    updateProject({ ...project, touch_pages: project.touch_pages.map((page) => ({ ...page, buttons: page.buttons.filter((button) => button.id !== buttonId) })) });
+  }
+  function deleteTouchPage(pageId: string) {
+    if (!project || !window.confirm("Delete this Touch page and its buttons? Saved scenes will remain.")) return;
+    updateProject({ ...project, touch_pages: project.touch_pages.filter((page) => page.id !== pageId) });
+    if (selectedTouchPage === pageId) setSelectedTouchPage("");
+  }
+  async function triggerTouchScene(sceneId: string) {
+    if (!project) return;
+    const scene = project.scenes.find((item) => item.id === sceneId);
+    if (!scene) { setError("This Touch button references a missing scene."); return; }
+    if (touchLiveArmed) {
+      if (!output.running) { setError("Start an output backend before enabling live Touch triggers."); return; }
+      await runCommand(async () => {
+        await invoke("render_and_submit_fixture_controls", { profiles: project.fixture_profiles, patches: project.patches, controls: scene.values });
+      }, `Touch scene "${scene.name}" submitted to the active output.`);
+      return;
+    }
+    const values: Record<string, number> = {};
+    const logical: Record<string, number> = {};
+    for (const item of scene.values) {
+      const selectionKey = `${item.patch_id}:${item.channel_index}`;
+      logical[selectionKey] = item.logical_channel_index;
+      values[`${selectionKey}:${item.logical_channel_index}`] = item.value;
+    }
+    setControlValues(values);
+    setSelectedLogicalChannels(logical);
+    setSelectedPatch(scene.values[0]?.patch_id ?? project.patches[0]?.id ?? "");
+    setNotice(`Touch scene "${scene.name}" loaded into the programmer. No DMX was transmitted.`);
+  }
   const outputFaulted = output.driverState === "faulted";
   const pageTitle = page === "overview" ? "OVERVIEW" : page === "setup" ? "SETUP" : page === "control" ? "CONTROL" : page === "show" ? "SHOW BUILDER" : "TOUCH";
   const projectLabel = project ? project.metadata.name : "No project open";
