@@ -29,6 +29,16 @@ pub struct ProjectDocument {
     pub metadata: ProjectMetadata,
     pub fixture_profiles: Vec<FixtureProfile>,
     pub patches: Vec<FixturePatch>,
+    #[serde(default)]
+    pub fixture_groups: Vec<FixtureGroup>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureGroup {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub patch_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +91,26 @@ impl ProjectDocument {
                     "patch {} footprint {} does not match mode footprint {}",
                     patch.id, patch.address.footprint(), mode.footprint
                 )));
+            }
+        }
+
+        let patch_ids: BTreeSet<&str> = self.patches.iter().map(|patch| patch.id.as_str()).collect();
+        let mut group_ids = BTreeSet::new();
+        for group in &self.fixture_groups {
+            if group.id.trim().is_empty() || !group_ids.insert(group.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate fixture group ID: {}", group.id)));
+            }
+            if group.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("fixture group {} has an empty name", group.id)));
+            }
+            let mut members = BTreeSet::new();
+            for patch_id in &group.patch_ids {
+                if !members.insert(patch_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("fixture group {} contains duplicate fixture {}", group.id, patch_id)));
+                }
+                if !patch_ids.contains(patch_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("fixture group {} references missing fixture {}", group.id, patch_id)));
+                }
             }
         }
 
@@ -190,6 +220,7 @@ mod tests {
             metadata: ProjectMetadata { id: "project-1".into(), name: "Test show".into(), created_utc: "2026-01-01T00:00:00Z".into(), modified_utc: "2026-01-01T00:00:00Z".into() },
             fixture_profiles: vec![profile],
             patches: vec![FixturePatch { id: "fixture-1".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(), universe: UniverseId(1), address: PatchAddress::new(1, 2).unwrap() }],
+            fixture_groups: Vec::new(),
         }
     }
 
@@ -198,6 +229,16 @@ mod tests {
         let original = sample();
         let encoded = encode_project(&original).unwrap();
         assert_eq!(decode_project(&encoded).unwrap(), original);
+    }
+
+    #[test]
+    fn fixture_groups_round_trip_and_reject_missing_members() {
+        let mut document = sample();
+        document.fixture_groups.push(FixtureGroup { id: "front-wash".into(), name: "Front Wash".into(), patch_ids: vec!["fixture-1".into()] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.fixture_groups[0].patch_ids.push("missing-fixture".into());
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing fixture")));
     }
 
     #[test]
