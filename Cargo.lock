@@ -1387,16 +1387,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "if-addrs"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0a05c691e1fae256cf7013d99dad472dc52d5543322761f83ec8d47eab40d2b"
-dependencies = [
- "libc",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "indexmap"
 version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1775,10 +1765,8 @@ dependencies = [
  "dispatch2",
  "dlopen2",
  "ipnet",
- "jni",
  "libc",
  "mac-addr",
- "ndk-context",
  "netlink-packet-core",
  "netlink-packet-route",
  "netlink-sys",
@@ -2023,7 +2011,6 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7216bd11cbda54ccabcab84d523dc93b858ec75ecfb3a7d89513fa22464da396"
 dependencies = [
- "bitflags 2.13.2",
  "objc2-core-foundation",
 ]
 
@@ -2162,7 +2149,6 @@ dependencies = [
 name = "open-dmx-output-sacn"
 version = "0.1.0"
 dependencies = [
- "if-addrs",
  "open-dmx-domain",
  "open-dmx-output-api",
  "sacn",
