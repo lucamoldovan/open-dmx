@@ -9,7 +9,7 @@ type UniverseMapping = { applicationUniverse: number; protocolUniverse: number }
 type Profile = { id: string; manufacturer: string; model: string; source?: { format: string; file_name?: string | null; data_version?: string | null } | null; modes: Mode[] };
 type Mode = { name: string; footprint: number; channels: Channel[] };
 type Channel = { name: string; offsets: number[]; resolution: "eight_bit" | "sixteen_bit"; logical_channels: { attribute: string; default_value: number; functions: { name: string; dmx_min: number; dmx_max: number }[] }[] };
-type Patch = { id: string; profile_id: string; mode_name: string; universe: { 0: number } | number; address: { start: number; footprint: number } };
+type Patch = { id: string; profile_id: string; mode_name: string; universe: number; address: { start: number; footprint: number } };
 type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[] };
 type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
 type SerialPort = { portName: string; portType: string };
@@ -19,7 +19,7 @@ type ControlValue = { patch_id: string; channel_index: number; logical_channel_i
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
 const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [] }; };
-const getUniverse = (patch: Patch) => typeof patch.universe === "number" ? patch.universe : patch.universe[0];
+const getUniverse = (patch: Patch) => patch.universe;
 
 function parseMappings(value: string): UniverseMapping[] {
   const entries = value.split(",").map((entry) => entry.trim()).filter(Boolean);
