@@ -219,3 +219,12 @@
 - Added `docs/project/FRONTEND-UX-DESIGN.md` and decision D-015.
 - Began applying the visual system to the existing Overview/output vertical slice. Setup, Control, Show Builder and Touch remain disabled until their workflows are implemented.
 - This UI change does not alter Rust output timing or backend contracts. Verification is pending the next CI run.
+
+
+## 2026-12-18 — Restrained lighting-console visual redesign
+- Created `feat/daslight-inspired-ui-redesign` from the hybrid-shell branch.
+- Reworked Overview into a compact output console with a contextual live monitor, table-based universe diagnostics and reduced card treatment.
+- Removed purple styling and remote font dependency; moved to neutral graphite surfaces and restrained steel-blue selection.
+- Kept all current output actions wired to the existing native commands; no fixture/programmer/scene features are represented as implemented.
+- Added `docs/project/FRONTEND-VISUAL-REDESIGN.md` documenting reference analysis, visual rules and scope limits.
+- CI verification pending.
