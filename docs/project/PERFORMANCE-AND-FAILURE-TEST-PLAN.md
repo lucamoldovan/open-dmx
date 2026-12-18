@@ -8,7 +8,7 @@
 - Prototype rejects intervals below 23 ms.
 - The worker uses monotonic time and avoids catch-up bursts.
 - Every active universe is refreshed every tick.
-- One latest pending frame per universe; repeated submissions coalesce.
+- One latest pending frame per universe; repeated submissions coalesce.\n- Multi-universe render batches are inserted atomically after capacity preflight.
 
 ## Universe-count test matrix
 | Test point | Universes | Frame interval | Approx. output frames/sec |
@@ -32,7 +32,7 @@ The 64-universe default scheduler cap is a configurable resource guard only. No 
 - One universe returns errors while other universes continue (automated fault-injection test added).
 - Driver startup fails.
 - Driver stops unexpectedly or reports Faulted.
-- Output queue reaches configured universe capacity.
+- Output queue reaches configured universe capacity.\n- Multi-universe render batch exceeds capacity; verify that no subset of the batch is queued.
 - Producer submits faster than output cadence.
 - Shutdown occurs with pending frames.
 - Existing project file is atomically replaced on Windows, macOS and Linux (automated replacement test added).
