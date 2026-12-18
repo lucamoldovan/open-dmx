@@ -120,7 +120,7 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 
 
 ### USB — ENTTEC DMX USB Pro (first buffered serial prototype)
-The first USB adapter is deliberately narrow: one configured serial port mapped to one application universe, targeting the ENTTEC DMX USB Pro 70304 buffered widget protocol. The driver opens the selected serial port at the documented virtual-COM setting, sends Label 0x06 messages with a 513-byte payload (Null START Code plus 512 slots), and closes the serial handle on stop. It does not claim support for ENTTEC Open DMX USB, Pro Mk2 dual-port mode, or generic FTDI devices.
+The first USB adapter is deliberately narrow: one configured serial port mapped to one application universe, targeting the ENTTEC DMX USB Pro 70304 buffered widget protocol. The driver opens the selected serial port at the documented virtual-COM setting, sends Label 0x06 messages with a 513-byte payload (Null START Code plus 512 slots), and skips identical frames because the buffered widget continues outputting its last frame. It closes the serial handle on stop. It does not claim support for ENTTEC Open DMX USB, Pro Mk2 dual-port mode, or generic FTDI devices.
 
 The native bridge exposes serial-port enumeration and a physical-output start command with a second native-side confirmation. The driver does not inject a blackout on stop; the correct hold/blackout behavior is still an explicit rig-policy question. The serial-port library is configured without its default libudev feature to avoid adding a runtime libudev dependency, though Linux port-enumeration metadata may be reduced. Packet codec tests do not establish device compatibility; hardware tests across all three desktop OSes remain required.
 
