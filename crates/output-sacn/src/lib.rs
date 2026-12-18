@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn rejects_priority_above_protocol_maximum() {
-        let config = SacnConfig { source_name: "Open DMX".into(), interface_ip: None, universe_map: BTreeMap::new(), priority: 201, preview_data: false };
+        let config = SacnConfig { source_name: "Open DMX".into(), cid: Uuid::nil(), interface_ip: None, universe_map: BTreeMap::new(), priority: 201, preview_data: false };
         assert!(config.validate().is_err());
     }
 }
