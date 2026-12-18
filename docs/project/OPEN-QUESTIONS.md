@@ -17,17 +17,21 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 
 - [x] React + TypeScript for the interface, Tauri 2 for the desktop shell and Rust for the native core.
 - [ ] Validate Tauri webview rendering consistency on Windows, macOS and Linux with a small UI prototype.
-- [ ] Validate Rust access to the first target DMX interface(s) on each intended OS.
+- [ ] Validate Rust access to target DMX interfaces on each intended OS.
 - [ ] Decide whether the Touch client should be served by the desktop app or run as a separately deployed web client.
 
 ## DMX hardware and protocols
 
-- [ ] What exact USB-DMX adapter models must be supported first?
-- [ ] Do we have the devices physically available for testing?
-- [ ] Should Art-Net and sACN be supported in the first release?
-- [ ] Is DMX input required, and through which hardware?
-- [ ] Are MIDI, OSC and audio input required in the first release?
+- [x] Broad support for common/basic USB-DMX interface families is a product requirement.
+- [x] Art-Net 4 output is a product requirement.
+- [x] sACN / ANSI E1.31 output is included in the planned network-output scope.
+- [ ] Which exact USB-DMX adapter models can we physically test first?
+- [ ] Which models should be in the first public compatibility list?
+- [ ] Which USB/libusb devices beyond the common serial families are worth implementing?
+- [ ] Is DMX input required in the first release, and through which hardware?
+- [ ] Is RDM required in the first release, and through which hardware?
 - [ ] What should output do on device disconnect or application crash?
+- [ ] What is the desired initial universe-count/performance target?
 
 ## Workflow and user experience
 
