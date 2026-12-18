@@ -8,7 +8,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 |---|---|---|---|
 | Foundation | React + TypeScript frontend | In progress | Frontend CI build passed in earlier run |
 | Foundation | Tauri 2 shell / Rust bridge | In progress | Virtual-output bridge compiled/tested on all CI platforms; network commands in current CI; local desktop launch/runtime pending |
-| Foundation | Cross-platform CI | In progress | Baseline full workspace passed all three OSes; expanded GDTF/network/Tauri telemetry run pending |
+| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; the later ArtPoll codec tests are awaiting the next run |
 | Foundation | Reproducible lockfiles | Implemented | `package-lock.json` and `Cargo.lock` generated/committed; CI uses npm ci and cargo --locked |
 | Foundation | Repository license | Blocked | Owner decision required |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
@@ -23,7 +23,8 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | Virtual backend | Tested | In-memory backend and Tauri Overview bridge compile/tests pass; local desktop runtime still pending |
 | Output | Output scheduler | Tested | Dedicated thread, monotonic ticks, coalescing, universe cap, per-universe counters and failure-isolation tests pass on all CI platforms |
 | Output | Scheduler failure isolation and diagnostics | Tested | Fault-injection tests pass; per-universe counters exposed through native status and Overview UI (latest UI CI pending) |
-| Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation and network interoperability are pending current CI |
+| Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation passed in run 50260506383; network interoperability remains pending |
+| Output | ArtPoll / ArtPollReply packet codec | In progress | ArtPoll encoder and ArtPollReply parser added with unit tests; cross-platform CI pending; no network polling lifecycle or interface selection yet |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
 | Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map configuration and UI arming; interface binding/interoperability pending |
 | Output | USB buffered serial | Not started | Exact models and OS matrix required |
