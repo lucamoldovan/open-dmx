@@ -1965,6 +1965,7 @@ name = "open-dmx-desktop"
 version = "0.1.0"
 dependencies = [
  "open-dmx-domain",
+ "open-dmx-engine",
  "open-dmx-output-api",
  "open-dmx-output-artnet",
  "open-dmx-output-sacn",
@@ -1980,6 +1981,15 @@ name = "open-dmx-domain"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "open-dmx-engine"
+version = "0.1.0"
+dependencies = [
+ "open-dmx-domain",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
