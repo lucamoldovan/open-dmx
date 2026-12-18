@@ -190,4 +190,11 @@
 - Added serial-port enumeration and a native start command that requires explicit physical-output confirmation.
 - Configured `serialport` without default features to avoid a Linux libudev runtime dependency; hardware enumeration details may be reduced on Linux.
 - The driver does not claim compatibility with Open DMX USB, Pro Mk2 dual-port mode or generic FTDI adapters. It does not send an automatic blackout on stop.
-- Cross-platform CI run [50269217578](https://github.com/lucamoldovan/open-dmx/actions/runs/50268762298) is pending; physical hardware verification remains outstanding.
+- Cross-platform CI run [50269629049](https://github.com/lucamoldovan/open-dmx/actions/runs/50269629049) is pending; physical hardware verification remains outstanding.
+
+
+## 2026-12-18 — USB Pro buffered-frame hardening and interface metadata
+- ENTTEC USB Pro output now suppresses identical frames after a successful serial write. This avoids retransmitting the 518-byte widget message on every 25 ms scheduler refresh while the adapter's internal buffer continues generating DMX.
+- The driver retries a changed frame after a write error because the last successful frame is only updated after a complete write.
+- The local network inventory now includes each IPv4 address, netmask, OS-reported broadcast address, interface operational state, point-to-point flag and MAC address. The Tauri command exposes this data for later interface selection and Art-Net discovery.
+- Added/updated the performance plan for serial disconnects and changed-frame suppression. No physical USB or network hardware has been tested.
