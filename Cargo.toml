@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "apps/desktop/src-tauri",
   "crates/domain",
+  "crates/engine",
   "crates/project",
   "crates/fixture-import",
   "crates/output-api",
