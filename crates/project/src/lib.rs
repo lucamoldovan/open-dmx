@@ -31,6 +31,8 @@ pub struct ProjectDocument {
     pub patches: Vec<FixturePatch>,
     #[serde(default)]
     pub fixture_groups: Vec<FixtureGroup>,
+    #[serde(default)]
+    pub scenes: Vec<FixtureScene>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +41,22 @@ pub struct FixtureGroup {
     pub name: String,
     #[serde(default)]
     pub patch_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureScene {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub values: Vec<SceneChannelValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneChannelValue {
+    pub patch_id: String,
+    pub channel_index: usize,
+    pub logical_channel_index: usize,
+    pub value: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +129,35 @@ impl ProjectDocument {
                 if !patch_ids.contains(patch_id.as_str()) {
                     return Err(ProjectError::InvalidProject(format!("fixture group {} references missing fixture {}", group.id, patch_id)));
                 }
+            }
+        }
+
+        let mut scene_ids = BTreeSet::new();
+        for scene in &self.scenes {
+            if scene.id.trim().is_empty() || !scene_ids.insert(scene.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate scene ID: {}", scene.id)));
+            }
+            if scene.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("scene {} has an empty name", scene.id)));
+            }
+            let mut scene_channels = BTreeSet::new();
+            for value in &scene.values {
+                let key = (value.patch_id.as_str(), value.channel_index, value.logical_channel_index);
+                if !scene_channels.insert(key) {
+                    return Err(ProjectError::InvalidProject(format!("scene {} contains a duplicate channel value", scene.id)));
+                }
+                let patch = self.patches.iter().find(|patch| patch.id == value.patch_id)
+                    .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing fixture {}", scene.id, value.patch_id)))?;
+                let profile = profiles.get(patch.profile_id.as_str()).expect("patch profile validated above");
+                let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name).expect("patch mode validated above");
+                let channel = mode.channels.get(value.channel_index)
+                    .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing channel {}", scene.id, value.channel_index)))?;
+                let logical = channel.logical_channels.get(value.logical_channel_index)
+                    .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing logical channel {}", scene.id, value.logical_channel_index)))?;
+                if value.value > channel.resolution.maximum() {
+                    return Err(ProjectError::InvalidProject(format!("scene {} value exceeds channel resolution", scene.id)));
+                }
+                let _ = logical;
             }
         }
 
@@ -221,6 +268,7 @@ mod tests {
             fixture_profiles: vec![profile],
             patches: vec![FixturePatch { id: "fixture-1".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(), universe: UniverseId(1), address: PatchAddress::new(1, 2).unwrap() }],
             fixture_groups: Vec::new(),
+            scenes: Vec::new(),
         }
     }
 
@@ -239,6 +287,16 @@ mod tests {
         assert_eq!(decode_project(&encoded).unwrap(), document);
         document.fixture_groups[0].patch_ids.push("missing-fixture".into());
         assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing fixture")));
+    }
+
+    #[test]
+    fn scenes_round_trip_and_reject_out_of_range_channel_references() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm look".into(), values: vec![SceneChannelValue { patch_id: "fixture-1".into(), channel_index: 0, logical_channel_index: 0, value: 128 }] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.scenes[0].values[0].channel_index = 99;
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing channel")));
     }
 
     #[test]
