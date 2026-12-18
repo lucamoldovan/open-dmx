@@ -334,6 +334,53 @@ mod tests {
         scheduler.shutdown().unwrap();
     }
 
+    #[test]
+    fn batch_submission_rejects_atomically_when_capacity_is_insufficient() {
+        let (tx, _rx) = mpsc::channel();
+        let scheduler = OutputScheduler::start(
+            TestDriver { sent: tx, running: false },
+            SchedulerConfig { frame_interval: Duration::from_millis(23), max_universes: 1 },
+        ).unwrap();
+        let handle = scheduler.handle();
+        let mut batch = BTreeMap::new();
+        batch.insert(UniverseId(1), DmxFrame::new());
+        batch.insert(UniverseId(2), DmxFrame::new());
+
+        assert_eq!(
+            handle.submit_frames(batch),
+            Err(SchedulerError::QueueFull { limit: 1 })
+        );
+        let stats = handle.stats();
+        assert_eq!(stats.frames_received, 0);
+        assert_eq!(stats.frames_rejected, 2);
+
+        handle.submit_frame(UniverseId(1), DmxFrame::new()).unwrap();
+        assert_eq!(handle.stats().frames_received, 1);
+        scheduler.shutdown().unwrap();
+    }
+
+    #[test]
+    fn batch_submission_coalesces_pending_frames_per_universe() {
+        let (tx, _rx) = mpsc::channel();
+        let scheduler = OutputScheduler::start(
+            TestDriver { sent: tx, running: false },
+            SchedulerConfig { frame_interval: Duration::from_millis(100), max_universes: 4 },
+        ).unwrap();
+        let handle = scheduler.handle();
+        let mut first = BTreeMap::new();
+        first.insert(UniverseId(1), DmxFrame::new());
+        first.insert(UniverseId(2), DmxFrame::new());
+        handle.submit_frames(first).unwrap();
+
+        let mut latest = BTreeMap::new();
+        latest.insert(UniverseId(1), DmxFrame::new());
+        handle.submit_frames(latest).unwrap();
+        let stats = handle.stats();
+        assert_eq!(stats.frames_received, 3);
+        assert_eq!(stats.frames_coalesced, 1);
+        scheduler.shutdown().unwrap();
+    }
+
     struct OneUniverseFails;
     impl OutputDriver for OneUniverseFails {
         fn capabilities(&self) -> DriverCapabilities {
