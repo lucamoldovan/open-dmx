@@ -41,14 +41,14 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] Canonical internal fixture model with 8/16-bit channel slot support.
 - [x] First-pass GDTF mapping for single-break 8/16-bit channels, multiple logical channels, defaults and function ranges.
 - [ ] Complete GDTF mapping for channel sets, multiple DMX breaks, geometry, multi-beam fixtures, wheels, physical descriptions, relations and macros.
-- [ ] Audit `gdtf` 0.3 parser license, security, supported versions and fixture corpus coverage.
+- [x] Expose GDTF archive conversion through a native command returning profiles and warnings.\n- [ ] Audit `gdtf` 0.3 parser license, security, supported versions and fixture corpus coverage.
 - [ ] Which GDTF version/features are mandatory for the first usable import?
 
 ## Project persistence
 - [x] Versioned schema and project validation prototype.
 - [x] Schema 0-to-1 migration test.
 - [x] Atomic-save prototype.
-- [ ] Decide final public project file container, extension and asset packaging.
+- [x] Expose project validation/load/atomic-save operations through the native Tauri command boundary.\n- [ ] Decide final public project file container, extension and asset packaging.
 - [ ] Validate replacement and crash recovery on Windows, macOS and Linux.
 - [ ] Define backup/recovery UX and forward/backward compatibility policy.
 
