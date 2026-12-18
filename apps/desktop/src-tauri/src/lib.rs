@@ -303,7 +303,7 @@ fn validate_artnet_discovery_interface(
 
     let address = selected.ipv4_addresses.iter()
         .find(|address| address.ip == interface_ip)
-        .expect("interface match guarantees the address exists");
+        .ok_or_else(|| format!("IPv4 address {interface_ip} disappeared from the selected interface"))?;
     if broadcast_ip != Ipv4Addr::BROADCAST && address.broadcast != Some(broadcast_ip) {
         return Err(format!(
             "Broadcast address {broadcast_ip} does not match the OS-reported broadcast for {interface_ip}"
