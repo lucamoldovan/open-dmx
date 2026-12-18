@@ -10,6 +10,7 @@ This folder is the persistent working record for product planning and developmen
 | [Feature Tracker](FEATURE-TRACKER.md) | Feature inventory and implementation status |
 | [Roadmap](ROADMAP.md) | Phases, milestones, dependencies and exit criteria |
 | [Architecture Notes](ARCHITECTURE-NOTES.md) | Confirmed architecture, proposals and unresolved technical choices |
+| [Final Pre-Coding Architecture](FINAL-PRE-CODING-ARCHITECTURE.md) | Implementation baseline, module boundaries, data flow, contracts and validation gates |
 | [Decision Log](DECISION-LOG.md) | Important decisions, rationale, alternatives and consequences |
 | [Open Questions](OPEN-QUESTIONS.md) | Questions that need discussion or validation |
 | [Change Log](CHANGE-LOG.md) | Human-readable record of meaningful project changes |
