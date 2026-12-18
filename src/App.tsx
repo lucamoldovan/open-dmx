@@ -216,9 +216,37 @@ export default function App() {
     setNotice(`Scene "${scene.name}" recalled into the programmer. No DMX was transmitted.`);
   }
   function deleteScene(sceneId: string) {
-    if (!project || !window.confirm("Delete this saved scene snapshot?")) return;
+    if (!project) return;
+    if (project.show_cues.some((cue) => cue.scene_id === sceneId)) { setError("Remove show cues referencing this scene before deleting it."); return; }
+    if (!window.confirm("Delete this saved scene snapshot?")) return;
     updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId) });
     if (selectedScene === sceneId) setSelectedScene("");
+  }
+  function addShowCue() {
+    if (!project) { setError("Create or open a project first."); return; }
+    const scene = project.scenes.find((item) => item.id === cueScene);
+    const name = cueName.trim();
+    if (!scene || !name) { setError("Choose a saved scene and enter a cue name."); return; }
+    const cue: ShowCue = { id: crypto.randomUUID(), name, scene_id: scene.id, duration_ms: 5000, fade_ms: 1000 };
+    updateProject({ ...project, show_cues: [...project.show_cues, cue] });
+    setCueName("Cue " + (project.show_cues.length + 2));
+  }
+  function updateShowCue(cueId: string, patch: Partial<ShowCue>) {
+    if (!project) return;
+    updateProject({ ...project, show_cues: project.show_cues.map((cue) => cue.id === cueId ? { ...cue, ...patch } : cue) });
+  }
+  function moveShowCue(cueId: string, direction: -1 | 1) {
+    if (!project) return;
+    const index = project.show_cues.findIndex((cue) => cue.id === cueId);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= project.show_cues.length) return;
+    const cues = [...project.show_cues];
+    [cues[index], cues[target]] = [cues[target], cues[index]];
+    updateProject({ ...project, show_cues: cues });
+  }
+  function deleteShowCue(cueId: string) {
+    if (!project || !window.confirm("Remove this cue from the show sequence?")) return;
+    updateProject({ ...project, show_cues: project.show_cues.filter((cue) => cue.id !== cueId) });
   }
   const selectedPatchData = project?.patches.find((p) => p.id === selectedPatch);
   const selectedProfile = project?.fixture_profiles.find((p) => p.id === selectedPatchData?.profile_id);
