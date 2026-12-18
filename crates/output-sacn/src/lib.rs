@@ -158,6 +158,16 @@ mod tests {
 
     #[test]
     fn rejects_empty_or_overlong_source_names_and_empty_universe_map() {
+        let empty_name = SacnConfig {
+            source_name: String::new(),
+            cid: Uuid::nil(),
+            interface_ip: None,
+            universe_map: BTreeMap::from([(UniverseId(1), 1)]),
+            priority: 100,
+            preview_data: false,
+        };
+        assert!(empty_name.validate().unwrap_err().contains("must not be empty"));
+
         let empty = SacnConfig {
             source_name: "Open DMX".into(),
             cid: Uuid::nil(),
@@ -209,7 +219,7 @@ mod tests {
 
     #[test]
     fn rejects_priority_above_protocol_maximum() {
-        let config = SacnConfig { source_name: "Open DMX".into(), cid: Uuid::nil(), interface_ip: None, universe_map: BTreeMap::new(), priority: 201, preview_data: false };
+        let config = SacnConfig { source_name: "Open DMX".into(), cid: Uuid::nil(), interface_ip: None, universe_map: BTreeMap::from([(UniverseId(1), 1)]), priority: 201, preview_data: false };
         assert!(config.validate().is_err());
     }
 }
