@@ -1,0 +1,8 @@
+[package]
+name = "open-dmx-network-interfaces"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+if-addrs = "0.13"
