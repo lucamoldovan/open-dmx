@@ -76,3 +76,30 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Added sACN application-universe validation and driver recovery reporting; hardened ENTTEC serial fault behavior and scheduler state recovery.
 - Fixed native-core readiness reporting and mapped-universe test-frame selection in the Overview UI.
 - CI for the complete audited head is pending. Local Tauri launch and physical/network output remain unverified.
+
+
+## Frontend functional completion — 2026-12-19
+- Created dedicated branch `feat/frontend-functional-completion` from audited redesign head `da1274d8a848ce04b267606b6efd82d3b65cd00f`.
+- Added [Frontend Functional Completion Plan](FRONTEND-FUNCTIONAL-COMPLETION-PLAN.md), which breaks the work into independently auditable vertical slices from project/Setup through Control, programmer, scenes, effects, Show Builder and Touch.
+- Reconfirmed that only Overview is currently interactive. Existing Tauri project/GDTF/network/USB/fixture-rendering commands are backend foundations, not completed frontend workflows.
+- No feature is newly marked Implemented or Tested in this planning commit. The first implementation slice is FE-01 (project lifecycle and Setup foundation); it must pass frontend build and native integration CI before its tracker status is advanced.
+
+
+## Functional frontend implementation — 2026-12-19
+- FE-01 Project/Setup first pass: Implemented, validation pending. Native path-based project open/save and validation, dirty-state protection, GDTF archive import with warnings, fixture profile/mode listing, patch creation/removal with native validation, network-interface inventory, Art-Net discovery and serial-port inventory are now wired into the frontend.
+- FE-02 Control/programmer first pass: Implemented, validation pending. Profile-driven 8/16-bit controls, offline frame rendering and explicit live frame submission are wired to the native engine commands. Multi-logical-channel selection and advanced programmer semantics remain follow-ups.
+- Overview now exposes Virtual, Art-Net, sACN and ENTTEC DMX USB Pro selection with explicit network/physical-output acknowledgement. Open DMX USB is not supported by this driver and is not advertised as supported.
+- No frontend build or native runtime validation is claimed yet: assistant-side clone/build was blocked by unavailable DNS/network access; GitHub Actions run status must be checked. FE-03–FE-09 remain unimplemented.
+
+- FE-03 Manual DMX surface first pass: Implemented, validation pending. Added 16 paged banks of 32 channels with 8-bit slider/numeric editing, local staging and explicit full-512-slot submission to an active output backend. UI warns that this full frame can overwrite fixture-programmer values in the selected universe. No merge/mixer semantics are claimed.
+
+- FE-02 follow-up: added selection of multiple logical GDTF attributes on a shared physical channel; each logical value is tracked independently in the programmer model. Validation pending.
+- FE-04 first pass: fixture groups are persisted in project JSON, validated in Rust, editable in Setup and selectable as programmer filters. Validation pending.
+
+- FE-04 first pass: persistent fixture groups, native validation, membership editor and programmer filtering implemented; validation pending.
+- FE-05 first pass: persistent scene snapshots with validated fixture/channel references; capture, programmer recall without transmission, and deletion implemented. Timed playback, fade/priority and HTP/LTP mixing remain unimplemented pending native engine design; validation pending.
+
+- FE-05 follow-up: project now stores validated show cues referencing saved scenes, with sequence order, duration and fade fields. Editor supports add/edit/reorder/remove. No timed playback engine or fade execution is claimed.
+- FE-07 first pass: Show Builder is active with persistent cue ordering, scene references, duration/fade editing and validation. Playback remains unavailable pending native cue engine.
+- FE-08 first pass: local Touch pages/buttons persist in the project and trigger saved scenes. Touch tiles load into programmer by default; live transmission requires explicit arming and healthy active output. No remote control transport is included.
+- Native contract audit: fixed fixture-control command payload casing to match Rust's camelCase serde contract.

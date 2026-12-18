@@ -29,6 +29,62 @@ pub struct ProjectDocument {
     pub metadata: ProjectMetadata,
     pub fixture_profiles: Vec<FixtureProfile>,
     pub patches: Vec<FixturePatch>,
+    #[serde(default)]
+    pub fixture_groups: Vec<FixtureGroup>,
+    #[serde(default)]
+    pub scenes: Vec<FixtureScene>,
+    #[serde(default)]
+    pub show_cues: Vec<ShowCue>,
+    #[serde(default)]
+    pub touch_pages: Vec<TouchPage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureGroup {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub patch_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureScene {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub values: Vec<SceneChannelValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneChannelValue {
+    pub patch_id: String,
+    pub channel_index: usize,
+    pub logical_channel_index: usize,
+    pub value: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShowCue {
+    pub id: String,
+    pub name: String,
+    pub scene_id: String,
+    pub duration_ms: u32,
+    pub fade_ms: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TouchPage {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub buttons: Vec<TouchButton>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TouchButton {
+    pub id: String,
+    pub label: String,
+    pub scene_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +137,82 @@ impl ProjectDocument {
                     "patch {} footprint {} does not match mode footprint {}",
                     patch.id, patch.address.footprint(), mode.footprint
                 )));
+            }
+        }
+
+        let patch_ids: BTreeSet<&str> = self.patches.iter().map(|patch| patch.id.as_str()).collect();
+        let mut group_ids = BTreeSet::new();
+        for group in &self.fixture_groups {
+            if group.id.trim().is_empty() || !group_ids.insert(group.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate fixture group ID: {}", group.id)));
+            }
+            if group.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("fixture group {} has an empty name", group.id)));
+            }
+            let mut members = BTreeSet::new();
+            for patch_id in &group.patch_ids {
+                if !members.insert(patch_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("fixture group {} contains duplicate fixture {}", group.id, patch_id)));
+                }
+                if !patch_ids.contains(patch_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("fixture group {} references missing fixture {}", group.id, patch_id)));
+                }
+            }
+        }
+
+        let mut scene_ids = BTreeSet::new();
+        for scene in &self.scenes {
+            if scene.id.trim().is_empty() || !scene_ids.insert(scene.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate scene ID: {}", scene.id)));
+            }
+            if scene.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("scene {} has an empty name", scene.id)));
+            }
+            let mut scene_channels = BTreeSet::new();
+            for value in &scene.values {
+                let key = (value.patch_id.as_str(), value.channel_index, value.logical_channel_index);
+                if !scene_channels.insert(key) {
+                    return Err(ProjectError::InvalidProject(format!("scene {} contains a duplicate channel value", scene.id)));
+                }
+                let patch = self.patches.iter().find(|patch| patch.id == value.patch_id)
+                    .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing fixture {}", scene.id, value.patch_id)))?;
+                let profile = profiles.get(patch.profile_id.as_str()).expect("patch profile validated above");
+                let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name).expect("patch mode validated above");
+                let channel = mode.channels.get(value.channel_index)
+                    .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing channel {}", scene.id, value.channel_index)))?;
+                let logical = channel.logical_channels.get(value.logical_channel_index)
+                    .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing logical channel {}", scene.id, value.logical_channel_index)))?;
+                if value.value > channel.resolution.maximum() {
+                    return Err(ProjectError::InvalidProject(format!("scene {} value exceeds channel resolution", scene.id)));
+                }
+                let _ = logical;
+            }
+        }
+
+        let mut cue_ids = BTreeSet::new();
+        let scene_ids: BTreeSet<&str> = self.scenes.iter().map(|scene| scene.id.as_str()).collect();
+        for cue in &self.show_cues {
+            if cue.id.trim().is_empty() || !cue_ids.insert(cue.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate show cue ID: {}", cue.id)));
+            }
+            if cue.name.trim().is_empty() || !scene_ids.contains(cue.scene_id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("show cue {} has an empty name or references a missing scene", cue.id)));
+            }
+            if cue.duration_ms == 0 || cue.fade_ms > cue.duration_ms {
+                return Err(ProjectError::InvalidProject(format!("show cue {} has invalid duration/fade timing", cue.id)));
+            }
+        }
+
+        let mut touch_page_ids = BTreeSet::new();
+        let mut touch_button_ids = BTreeSet::new();
+        for page in &self.touch_pages {
+            if page.id.trim().is_empty() || !touch_page_ids.insert(page.id.as_str()) || page.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("touch page {} has an empty name or duplicate/empty ID", page.id)));
+            }
+            for button in &page.buttons {
+                if button.id.trim().is_empty() || !touch_button_ids.insert(button.id.as_str()) || button.label.trim().is_empty() || !scene_ids.contains(button.scene_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("touch page {} contains an invalid button or missing scene reference", page.id)));
+                }
             }
         }
 
@@ -137,6 +269,10 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 },
                 fixture_profiles: old.fixture_profiles,
                 patches: old.patches,
+                fixture_groups: Vec::new(),
+                scenes: Vec::new(),
+                show_cues: Vec::new(),
+                touch_pages: Vec::new(),
             }
         }
         other => return Err(ProjectError::UnsupportedSchemaVersion(other)),
@@ -190,6 +326,10 @@ mod tests {
             metadata: ProjectMetadata { id: "project-1".into(), name: "Test show".into(), created_utc: "2026-01-01T00:00:00Z".into(), modified_utc: "2026-01-01T00:00:00Z".into() },
             fixture_profiles: vec![profile],
             patches: vec![FixturePatch { id: "fixture-1".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(), universe: UniverseId(1), address: PatchAddress::new(1, 2).unwrap() }],
+            fixture_groups: Vec::new(),
+            scenes: Vec::new(),
+            show_cues: Vec::new(),
+            touch_pages: Vec::new(),
         }
     }
 
@@ -198,6 +338,48 @@ mod tests {
         let original = sample();
         let encoded = encode_project(&original).unwrap();
         assert_eq!(decode_project(&encoded).unwrap(), original);
+    }
+
+    #[test]
+    fn fixture_groups_round_trip_and_reject_missing_members() {
+        let mut document = sample();
+        document.fixture_groups.push(FixtureGroup { id: "front-wash".into(), name: "Front Wash".into(), patch_ids: vec!["fixture-1".into()] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.fixture_groups[0].patch_ids.push("missing-fixture".into());
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing fixture")));
+    }
+
+    #[test]
+    fn scenes_round_trip_and_reject_out_of_range_channel_references() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm look".into(), values: vec![SceneChannelValue { patch_id: "fixture-1".into(), channel_index: 0, logical_channel_index: 0, value: 128 }] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.scenes[0].values[0].channel_index = 99;
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing channel")));
+    }
+
+    #[test]
+    fn show_cues_round_trip_and_validate_scene_and_timing() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm look".into(), values: vec![] });
+        document.show_cues.push(ShowCue { id: "cue-1".into(), name: "Open".into(), scene_id: "scene-1".into(), duration_ms: 5000, fade_ms: 1000 });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.show_cues[0].fade_ms = 6000;
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("duration/fade")));
+    }
+
+    #[test]
+    fn touch_pages_round_trip_and_require_valid_scene_buttons() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm look".into(), values: vec![] });
+        document.touch_pages.push(TouchPage { id: "page-1".into(), name: "Main".into(), buttons: vec![TouchButton { id: "button-1".into(), label: "Warm".into(), scene_id: "scene-1".into() }] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.touch_pages[0].buttons[0].scene_id = "missing-scene".into();
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing scene")));
     }
 
     #[test]

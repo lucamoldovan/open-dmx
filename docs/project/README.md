@@ -14,7 +14,7 @@ This folder is the persistent project record and source of truth for product req
 - [Change Log](CHANGE-LOG.md) — meaningful code, decision and documentation changes.
 - [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) — model/OS support evidence; all current entries unverified.
 - [GDTF Import Mapping](GDTF-IMPORT-MAPPING.md) — currently mapped structures, warning behavior and missing coverage.
-- [First Release Scope Proposal](FIRST-RELEASE-SCOPE-PROPOSAL.md) — proposed first operator-usable release, pending owner approval.
+- [Frontend Functional Completion Plan](FRONTEND-FUNCTIONAL-COMPLETION-PLAN.md) — ordered frontend delivery slices and per-feature audit gates.\n- [First Release Scope Proposal](FIRST-RELEASE-SCOPE-PROPOSAL.md) — proposed first operator-usable release, pending owner approval.
 - [Performance and Failure Test Plan](PERFORMANCE-AND-FAILURE-TEST-PLAN.md) — multi-universe benchmark and fault-injection plan.
 
 ## Reference documents

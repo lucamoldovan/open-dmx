@@ -245,3 +245,31 @@
 - Scheduler status now follows driver recovery, and the native bridge distinguishes a connected core from an active output session.
 - The Overview test-frame action now targets the first configured application universe rather than always assuming universe 1.
 - Cross-platform CI is required before this audit increment can be marked tested. No physical fixture or network interoperability is claimed.
+
+
+## 2026-12-19 — Frontend functional completion workstream
+- Created `feat/frontend-functional-completion` from the latest audited frontend redesign head.
+- Audited the current Overview-only React application, accepted UX direction, feature tracker, Rust Tauri command surface, canonical fixture model and versioned project document schema.
+- Added a sequenced frontend completion plan with explicit acceptance criteria and an implementation/audit gate for every vertical slice.
+- Confirmed FE-01 as the first implementation slice: project lifecycle, fixture profile library, GDTF import, fixture patching, network interface/discovery UI and USB port selection.
+- This commit is documentation and workstream setup only; no frontend feature is claimed as implemented by it.
+
+
+## 2026-12-19 — Functional frontend implementation pass
+- Added active Setup and Control workspaces, replacing disabled navigation entries for those implemented slices.
+- Wired project lifecycle, validation, GDTF import, fixture patching, hardware inventory and Art-Net discovery to existing native Tauri commands.
+- Wired profile-driven fixture controls to offline rendering and explicit live submission.
+- Added ENTTEC DMX USB Pro output selection and a clear protocol distinction from unsupported ENTTEC Open DMX USB.
+- Added UI states for unsaved project changes, importer warnings, output confirmation, preview-only rendering and backend errors.
+- Validation remains pending; no build/test pass is claimed until CI or local execution confirms it.
+
+- Added a paged 512-slot manual DMX surface with staged values, bank navigation, numeric/slider controls and an explicit full-frame submission acknowledgement. This is direct universe output and intentionally has no HTP/LTP merge semantics.
+
+- Added persisted fixture groups with native project validation, membership editing and Control workspace filtering.
+- Added logical-attribute selection for fixture channels with multiple GDTF logical channels.
+
+- Added persistent, validated scene snapshots with capture/recall/delete workflows. Recalling a scene restores programmer values only; no timed playback engine is implied.
+
+- Added Show Builder cue sequence editor with persistent order, scene references, duration and fade metadata. Timed playback is explicitly not connected.
+- Added local Touch page builder and touch-friendly scene trigger surface with explicit live-output arming. Remote Touch control remains unavailable.
+- Corrected fixture programmer/Touch command payload serialization to match the native engine's camelCase FixtureControl contract.
