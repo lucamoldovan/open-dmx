@@ -11,7 +11,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; run 50266024834 passed frontend plus Linux/Windows; macOS queued. Latest network inventory, stable sACN CID, project/GDTF commands and ENTTEC USB Pro driver await run 50270751201 |
 | Foundation | Reproducible lockfiles | Implemented | `package-lock.json` and `Cargo.lock` generated/committed; CI uses npm ci and cargo --locked |
 | Foundation | Repository license | Blocked | Owner decision required |
-| Foundation | Shared network-interface inventory | In progress | New protocol-neutral crate exposes interface state, IPv4/netmask/broadcast and MAC metadata; latest cross-platform CI pending |
+| Foundation | Shared network-interface inventory | In progress | Uses netdev for cross-platform interface state, index, point-to-point flag, MAC and IPv4/netmask/broadcast metadata; latest cross-platform CI pending |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
 | Domain | Patch address validation | Tested | One-based addresses, 1..512 |
 | Domain | Canonical fixture profile model | Tested | 8/16-bit physical channels, multiple logical channels, modes and functions; all-platform CI passed |
@@ -32,10 +32,10 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | Scheduler failure isolation and diagnostics | Tested | Fault-injection tests pass; per-universe counters exposed through native status and Overview UI (latest UI CI pending) |
 | Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation passed in run 50260506383; network interoperability remains pending |
 | Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |
-| Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller selects interface IPv4; Tauri resolves OS-reported broadcast metadata and rejects mismatched overrides; new tests await CI |
-| Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
-| Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, optional explicit IPv4 interface binding, persistent CID and network-output arming; CI/interoperability pending |
-| Output | USB buffered serial | In progress | ENTTEC DMX USB Pro single-port widget protocol encoder and serial driver added; no physical hardware verification yet |
+| Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller selects interface IPv4; Tauri resolves OS-reported broadcast metadata and accepts only matching directed or explicit limited broadcast; new tests await CI |
+| Output | Art-Net unicast UDP sender | In progress | Single configured IPv4 unicast target, 15-bit Port-Address and one-based application-universe validation; transport errors fault the driver; discovery/subscriptions are separate and not automatically coupled |
+| Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, one-based application-universe validation, optional explicit IPv4 interface binding, persistent CID, network-output arming and transport fault/recovery state; CI/interoperability pending |
+| Output | USB buffered serial | In progress | ENTTEC DMX USB Pro single-port widget protocol encoder and serial driver added; serial write failure faults/releases the handle; no physical hardware verification yet |
 | Output | USB serial port enumeration | In progress | Native command lists available serial ports; serialport 4.7.3 built without default libudev feature; CI pending |
 | Output | USB host-timed OpenDMX | Not started | Dedicated timing/driver validation required |
 | Output | Device-specific USB/libusb | Not started | Model-specific drivers only |
@@ -68,3 +68,11 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Added a focused styling pass for operational states, focus visibility, table readability, warning/fault cues and narrow-window layout.
 - No new workspace or output capability is claimed; only the existing Overview vertical slice is interactive.
 - Validation for the latest styling commit is pending CI.
+
+
+## Cross-platform output audit — 2026-12-18
+- Fixed the failing network-interface crate by moving from unsupported `if-addrs` metadata calls to `netdev`; the cross-platform build must still pass before this is marked Tested.
+- Added stricter Art-Net target and application-universe validation, transport fault states and explicit global-broadcast discovery handling.
+- Added sACN application-universe validation and driver recovery reporting; hardened ENTTEC serial fault behavior and scheduler state recovery.
+- Fixed native-core readiness reporting and mapped-universe test-frame selection in the Overview UI.
+- CI for the complete audited head is pending. Local Tauri launch and physical/network output remain unverified.
