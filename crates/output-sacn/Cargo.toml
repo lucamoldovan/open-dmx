@@ -7,6 +7,7 @@ rust-version.workspace = true
 [dependencies]
 open-dmx-domain = { path = "../domain" }
 open-dmx-output-api = { path = "../output-api" }
+open-dmx-network-interfaces = { path = "../network-interfaces" }
 sacn = "0.12"
 uuid = { version = "1", features = ["v4"] }
 if-addrs = "0.15"
