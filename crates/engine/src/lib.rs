@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use open_dmx_domain::{
-    DmxFrame, FixturePatch, FixtureProfile, UniverseId,
+    DmxFrame, FixturePatch, FixtureProfile, PatchAddress, UniverseId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -32,6 +32,7 @@ pub enum EngineError {
     MissingProfile { patch_id: String, profile_id: String },
     MissingMode { patch_id: String, mode_name: String },
     InvalidPatchFootprint(String),
+    InvalidUniverse { patch_id: String, universe: u32 },
     OverlappingPatches { first: String, second: String, universe: u32 },
     UnknownPatch(String),
     ChannelOutOfRange { patch_id: String, channel_index: usize },
@@ -70,6 +71,11 @@ fn resolve_patches<'a>(
                 profile_id: patch.profile_id.clone(),
             }
         })?;
+        if patch.universe.0 == 0 {
+            return Err(EngineError::InvalidUniverse { patch_id: patch.id.clone(), universe: 0 });
+        }
+        PatchAddress::new(patch.address.start(), patch.address.footprint())
+            .map_err(|_| EngineError::InvalidPatchFootprint(patch.id.clone()))?;
         let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name)
             .ok_or_else(|| EngineError::MissingMode {
                 patch_id: patch.id.clone(),
@@ -277,6 +283,23 @@ mod tests {
         assert!(matches!(
             compile_universe_frames(&[profile()], &[patch("f1", 1, 1)], &[bad_channel]),
             Err(EngineError::ChannelOutOfRange { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_zero_universe_and_invalid_deserialized_patch_address() {
+        let zero_universe = patch("f1", 0, 1);
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[zero_universe], &[]),
+            Err(EngineError::InvalidUniverse { .. })
+        ));
+
+        let mut invalid_address = patch("f1", 1, 1);
+        invalid_address.address = serde_json::from_str(r#"{"start":511,"footprint":3}"#)
+            .unwrap_or_else(|_| PatchAddress::new(510, 3).unwrap());
+        assert!(matches!(
+            compile_universe_frames(&[profile()], &[invalid_address], &[]),
+            Err(EngineError::InvalidPatchFootprint(_))
         ));
     }
 
