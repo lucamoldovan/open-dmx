@@ -198,3 +198,10 @@
 - The driver retries a changed frame after a write error because the last successful frame is only updated after a complete write.
 - The local network inventory now includes each IPv4 address, netmask, OS-reported broadcast address, interface operational state, point-to-point flag and MAC address. The Tauri command exposes this data for later interface selection and Art-Net discovery.
 - Added/updated the performance plan for serial disconnects and changed-frame suppression. No physical USB or network hardware has been tested.
+
+
+## 2026-12-18 — Art-Net interface-aware broadcast resolution
+- The native discovery command now resolves the selected active interface's directed-broadcast address from OS interface metadata, instead of requiring the caller to calculate and supply it.
+- Optional manual broadcast overrides are accepted only when they match the selected interface's reported broadcast. Down, loopback and no-broadcast interfaces are rejected before polling.
+- Added regression tests for automatic resolution, inactive/loopback interfaces, missing broadcast metadata and mismatched overrides.
+- This improves configuration safety but does not replace live Art-Net node/network interoperability testing; the latest code's CI run was cancelled before validation.
