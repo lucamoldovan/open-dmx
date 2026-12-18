@@ -16,19 +16,19 @@
 
 ## Current Rust workspace
 - `crates/domain`: 512-slot frame, patch address, canonical fixture profile/channel/mode and fixture patch types.
-- `crates/project`: versioned project document, validation, patch overlap detection, JSON codec and atomic-save prototype.
+- `crates/project`: versioned project document, validation, patch overlap detection, JSON codec and atomic-save prototype.\n- `crates/engine`: profile-driven fixture control validation and deterministic complete-universe frame compilation.
 - `crates/fixture-import`: GDTF parser boundary and first-pass conversion into canonical single-break 8/16-bit profiles, with explicit warnings for unsupported structures.
 - `crates/output-api`: common driver lifecycle, capability and frame submission contract.
 - `crates/output-virtual`: in-memory output backend.
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
-- `crates/output-artnet`: ArtDmx packet encoder and unicast UDP output adapter.
+- `crates/output-artnet`: ArtDmx packet encoder, unicast UDP output adapter, ArtPoll/ArtPollReply codec and bounded explicit-interface discovery service.
 - `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
 - `apps/desktop/src-tauri`: desktop bridge and start/submit/status/stop commands for virtual, Art-Net and sACN output.
 
 ## Output scheduler contract
 The scheduler owns its driver on a dedicated Rust thread. Producers submit complete 512-slot frames keyed by application `UniverseId`.
 
-- At most one pending frame is retained per universe; a newer pending frame replaces the older one.
+- At most one pending frame is retained per universe; a newer pending frame replaces the older one.\n- Multi-universe batches are capacity-preflighted and inserted under one lock, so capacity rejection cannot partially queue a project render.
 - Distinct active/pending universes are bounded by configuration. The initial default is 64 as a resource guard, not a guaranteed product capacity.
 - A monotonic clock drives output ticks. The default tick is 25 ms (40 Hz); intervals below 23 ms are rejected in this initial implementation.
 - Every active universe is refreshed each tick, even if its data did not change.
@@ -45,7 +45,7 @@ The in-memory backend stores the latest full frame per application universe. It 
 ### Art-Net 4
 The adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured IPv4 unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected.
 
-The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement enforced again by the native command. The `discovery` module currently provides an ArtPoll packet encoder and ArtPollReply parser, including reported output Port-Addresses and node identity. It is a packet codec only: no socket lifecycle, interface selection, reply collection, subscription-aware routing or UI discovery workflow exists yet. A configured target is not evidence that a node has subscribed or that a fixture received the data.
+The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement enforced again by the native command. The discovery codec parses ArtPollReply identity and output Port-Addresses. The discovery service binds UDP/6454 to an explicitly supplied local interface IPv4, enables broadcast, sends ArtPoll to the caller-supplied broadcast IPv4, collects replies for a bounded 100–5000 ms window and de-duplicates by MAC/BindIndex. A Tauri command exposes this operation. It deliberately does not guess the active interface or subnet broadcast; OS interface enumeration/selection UI is still required. Discovery does not automatically change the ArtDmx target, which remains a separately configured unicast endpoint. Subscription-aware routing and live hardware interoperability remain outstanding.
 
 ### sACN / E1.31
 The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable.
@@ -54,7 +54,7 @@ The Overview workspace and Tauri bridge expose source name, priority and univers
 
 Network output startup and a successful UDP send do not prove receiver subscription, packet delivery or fixture response. Hardware/network interoperability testing remains mandatory.
 
-## Canonical fixture model
+## Fixture rendering engine\nThe `crates/engine` crate accepts validated canonical profiles, patches and explicit fixture controls. It validates profile references, mode names, patch addresses, universe IDs and patch overlap before rendering. Physical channels default to the first logical channel's declared default; explicit controls select a logical-channel index and value. Eight-bit values write one slot; sixteen-bit values write coarse/MSB then fine/LSB. Multiple logical channels on one physical channel are mutually exclusive in this first renderer: conflicting simultaneous controls are rejected instead of silently choosing one. The result is a complete `DmxFrame` per application universe. The Tauri `render_and_submit_fixture_controls` command compiles all frames before submitting them through the scheduler's atomic multi-universe batch API. Scene merging, HTP/LTP, fades and programmer override semantics are not implemented by this primitive.\n\n## Canonical fixture model
 A profile has manufacturer/model identity and one or more modes. A mode has a footprint and physical channel definitions. A physical channel carries one or two zero-based byte offsets (coarse/MSB to fine/LSB), 8/16-bit resolution and one or more mutually exclusive logical channels. Each logical channel carries a semantic attribute, default value and DMX function ranges.
 
 Validation rejects invalid footprints, duplicate mode names, overlapping physical channel slots, invalid resolution layouts, out-of-range defaults and invalid function ranges. More advanced GDTF concepts such as multiple DMX breaks, channel sets, virtual channels, geometry-linked emitters, relations and complex sub-fixtures are not yet represented.
@@ -92,7 +92,7 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - The frontend build and full Rust workspace tests/checks passed on Ubuntu, Windows and macOS in CI run [50258420826](https://github.com/lucamoldovan/open-dmx/actions/runs/50258420826).
 - Reproducible `package-lock.json` and `Cargo.lock` are now committed; the expanded CI workflow uses `npm ci` and `cargo --locked`.
 - That run verified the domain, project schema/migration/atomic replacement, scheduler coalescing/failure isolation, virtual backend and virtual-output Tauri bridge.
-- Expanded CI run [50260506383](https://github.com/lucamoldovan/open-dmx/actions/runs/50260506383) passed lockfile generation, frontend build, Rust workspace tests and Rust workspace checks on Ubuntu, Windows and macOS. This includes GDTF conversion, Art-Net/sACN Tauri commands, native network confirmation, per-universe telemetry and the ArtPoll packet codec.
+- Expanded CI run [50260506383](https://github.com/lucamoldovan/open-dmx/actions/runs/50260506383) passed lockfile generation, frontend build, Rust workspace tests and Rust workspace checks on Ubuntu, Windows and macOS. Follow-up run [50263698948](https://github.com/lucamoldovan/open-dmx/actions/runs/50263698948) also passed the ArtPoll/ArtPollReply packet codec tests. The later live discovery service, fixture-rendering engine and atomic batch queue changes are awaiting a fresh cross-platform run.
 - Live Art-Net node and sACN receiver interoperability tests remain pending.
 - GDTF import corpus validation remains pending.
 - USB hardware/firmware/OS matrix and disconnect tests remain pending.
