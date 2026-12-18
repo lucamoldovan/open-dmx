@@ -37,7 +37,10 @@ impl SacnConfig {
         }
         if self.priority > 200 { return Err("sACN priority must be between 0 and 200".into()); }
         let mut seen = BTreeSet::new();
-        for universe in self.universe_map.values() {
+        for (application_universe, universe) in &self.universe_map {
+            if application_universe.0 == 0 {
+                return Err("application universe IDs start at 1".into());
+            }
             if !(SACN_MIN_UNIVERSE..=SACN_MAX_UNIVERSE).contains(universe) {
                 return Err(format!("sACN universe {universe} is outside 1..=63999"));
             }
@@ -97,6 +100,8 @@ impl OutputDriver for SacnOutput {
             self.state = DriverState::Faulted;
             return Err(OutputError::DriverFault(error.to_string()));
         }
+        self.state = DriverState::Running;
+        self.last_error = None;
         Ok(())
     }
 
@@ -118,6 +123,12 @@ mod tests {
         map.insert(UniverseId(1), 0);
         let invalid = SacnConfig { source_name: "Open DMX".into(), cid: Uuid::nil(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
         assert!(invalid.validate().unwrap_err().contains("outside"));
+
+        let zero_application_universe = SacnConfig {
+            universe_map: BTreeMap::from([(UniverseId(0), 1)]),
+            ..invalid.clone()
+        };
+        assert!(zero_application_universe.validate().unwrap_err().contains("start at 1"));
 
         let mut duplicate = BTreeMap::new();
         duplicate.insert(UniverseId(1), 1);
