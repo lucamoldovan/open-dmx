@@ -94,6 +94,7 @@ impl OutputDriver for SacnOutput {
         let sent = source.send(&[sacn_universe], &data, Some(self.config.priority), None, None);
         if let Err(error) = sent {
             self.last_error = Some(error.to_string());
+            self.state = DriverState::Faulted;
             return Err(OutputError::DriverFault(error.to_string()));
         }
         Ok(())
