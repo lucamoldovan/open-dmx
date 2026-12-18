@@ -76,3 +76,10 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Added sACN application-universe validation and driver recovery reporting; hardened ENTTEC serial fault behavior and scheduler state recovery.
 - Fixed native-core readiness reporting and mapped-universe test-frame selection in the Overview UI.
 - CI for the complete audited head is pending. Local Tauri launch and physical/network output remain unverified.
+
+
+## Frontend functional completion — 2026-12-19
+- Created dedicated branch `feat/frontend-functional-completion` from audited redesign head `da1274d8a848ce04b267606b6efd82d3b65cd00f`.
+- Added [Frontend Functional Completion Plan](FRONTEND-FUNCTIONAL-COMPLETION-PLAN.md), which breaks the work into independently auditable vertical slices from project/Setup through Control, programmer, scenes, effects, Show Builder and Touch.
+- Reconfirmed that only Overview is currently interactive. Existing Tauri project/GDTF/network/USB/fixture-rendering commands are backend foundations, not completed frontend workflows.
+- No feature is newly marked Implemented or Tested in this planning commit. The first implementation slice is FE-01 (project lifecycle and Setup foundation); it must pass frontend build and native integration CI before its tracker status is advanced.
