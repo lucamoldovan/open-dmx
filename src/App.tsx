@@ -11,7 +11,8 @@ type Mode = { name: string; footprint: number; channels: Channel[] };
 type Channel = { name: string; offsets: number[]; resolution: "eight_bit" | "sixteen_bit"; logical_channels: { attribute: string; default_value: number; functions: { name: string; dmx_min: number; dmx_max: number }[] }[] };
 type Patch = { id: string; profile_id: string; mode_name: string; universe: number; address: { start: number; footprint: number } };
 type FixtureGroup = { id: string; name: string; patch_ids: string[] };
-type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_groups: FixtureGroup[] };
+type FixtureScene = { id: string; name: string; values: { patch_id: string; channel_index: number; logical_channel_index: number; value: number }[] };
+type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[] };
 type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
 type SerialPort = { portName: string; portType: string };
 type RenderedFrame = { universe: number; slots: number[] };
@@ -19,7 +20,7 @@ type ControlValue = { patch_id: string; channel_index: number; logical_channel_i
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_groups: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_groups: [], scenes: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 
 function parseMappings(value: string): UniverseMapping[] {
@@ -84,6 +85,8 @@ export default function App() {
   const [groupName, setGroupName] = useState("New group");
   const [selectedGroup, setSelectedGroup] = useState("");
   const [groupMembers, setGroupMembers] = useState<string[]>([]);
+  const [sceneName, setSceneName] = useState("Scene 1");
+  const [selectedScene, setSelectedScene] = useState("");
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -107,7 +110,7 @@ export default function App() {
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_groups: loaded.fixture_groups ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
