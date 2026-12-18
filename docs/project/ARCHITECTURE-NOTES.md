@@ -10,13 +10,18 @@
 - UI rendering must not block DMX frame scheduling.
 - Hardware and protocol drivers must be isolated behind a stable interface.
 - Fixture profiles define semantic attributes and physical channel mappings.
-- A 512-slot DMX universe model.
+- A 512-slot DMX universe model, with scalable multi-universe output beyond four universes from the initial architecture.
 - Channel inactivity must remain distinct from explicit DMX value zero.
 - Output merge/priority rules must be deterministic and testable.
 - Project files must be versioned, validated and recoverable.
 - Hardware-dependent features must be capability-gated.
 - A simulator must support development without physical hardware.
 - Windows, macOS and Linux are target platforms.
+- First release is single-computer / single-operator; multi-computer show control is deferred.
+- Functional/workflow fidelity is prioritized over pixel-identical Daslight visuals.
+- Internal canonical fixture-profile model with GDTF import boundary.
+- Initial release prioritizes output; DMX input and RDM are deferred.
+- More than four universes must be supported by design; the exact tested target remains to be benchmarked.
 - Common USB-DMX interface families, Art-Net 4 and sACN/E1.31 are product-level output targets.
 
 ## Approved technology direction
@@ -25,6 +30,10 @@
 - **Desktop shell:** Tauri 2.
 - **Native core:** Rust for the lighting engine, deterministic timing, project services and drivers.
 - **Touch/remote:** optional responsive browser client using an authenticated connection to the same application engine.
+
+## Final pre-coding architecture baseline
+
+The detailed proposed design and module boundaries are maintained in [Final Pre-Coding Architecture](FINAL-PRE-CODING-ARCHITECTURE.md). That document is the implementation baseline to validate during the first prototype; it does not claim that any component is implemented.
 
 ## Logical architecture
 
@@ -98,12 +107,12 @@ No presentation component should write directly to a hardware device.
 
 | Choice | Status |
 |---|---|
-| Exact process/thread and output worker model | Open |
+| Exact process/thread and output worker model | Proposed in pre-coding architecture; validate in prototype |
 | Project serialization format and migrations | Open |
-| Fixture profile format/import strategy | Open |
+| Fixture profile format/import strategy | Internal canonical model accepted; GDTF import planned; parser/library selection open |
 | Exact USB devices and OS-specific driver strategy | Open |
-| Art-Net discovery, broadcast and interface-selection behavior | Open |
-| sACN multicast, priority and synchronization behavior | Open |
+| Art-Net discovery, broadcast and interface-selection behavior | Proposed in pre-coding architecture; validate in prototype |
+| sACN multicast, priority and synchronization behavior | Proposed in pre-coding architecture; validate in prototype |
 | DMX input and RDM release scope | Open |
 | Audio engine and synchronization approach | Open |
 | MIDI/OSC integration approach | Open |
