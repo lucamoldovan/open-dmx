@@ -1,7 +1,7 @@
-use std::{collections::BTreeMap, net::SocketAddr, sync::Mutex};
+use std::{collections::BTreeMap, net::{Ipv4Addr, SocketAddr}, sync::Mutex};
 
 use open_dmx_domain::{DmxFrame, UniverseId, DMX_SLOTS_PER_UNIVERSE};
-use open_dmx_output_artnet::{ArtNetConfig, ArtNetOutput};
+use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
 use open_dmx_output_sacn::{SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
@@ -170,6 +170,27 @@ fn start_sacn_output(
     install_output(&state, driver, "sacn-e1.31")
 }
 
+
+#[tauri::command]
+fn discover_artnet(
+    interface_ip: String,
+    broadcast_ip: String,
+    timeout_ms: u64,
+) -> Result<Vec<ArtNetNode>, String> {
+    let interface_ip: Ipv4Addr = interface_ip
+        .parse()
+        .map_err(|error| format!("Invalid interface IPv4 address: {error}"))?;
+    let broadcast_ip: Ipv4Addr = broadcast_ip
+        .parse()
+        .map_err(|error| format!("Invalid broadcast IPv4 address: {error}"))?;
+    let config = ArtNetDiscoveryConfig {
+        interface_ip,
+        broadcast_ip,
+        timeout: std::time::Duration::from_millis(timeout_ms),
+    };
+    discover_artnet_nodes(config).map_err(|error| format!("{error:?}"))
+}
+
 #[tauri::command]
 fn submit_dmx_frame(state: State<'_, AppState>, universe: u32, slots: Vec<u8>) -> Result<(), String> {
     if slots.len() != DMX_SLOTS_PER_UNIVERSE {
@@ -207,7 +228,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, submit_dmx_frame, get_output_status, stop_output
+            start_sacn_output, discover_artnet, submit_dmx_frame, get_output_status, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");
