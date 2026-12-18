@@ -1,9 +1,9 @@
 # Open DMX — Project Roadmap
 
-**Status:** Draft; milestones and technical choices require owner discussion  
+**Status:** Active planning; discovery in progress  
 **Last updated:** 2026-12-18
 
-This is the active planning roadmap. The more detailed initial technical outline remains in [IMPLEMENTATION-ROADMAP.md](../IMPLEMENTATION-ROADMAP.md). This document will become authoritative as milestones are agreed.
+This is the active planning roadmap. The more detailed functional baseline is in [DASLIGHT-5-FUNCTIONAL-SPECIFICATION.md](../DASLIGHT-5-FUNCTIONAL-SPECIFICATION.md), and the initial technical outline remains in [IMPLEMENTATION-ROADMAP.md](../IMPLEMENTATION-ROADMAP.md).
 
 ## Roadmap rules
 
@@ -13,31 +13,31 @@ This is the active planning roadmap. The more detailed initial technical outline
 - Hardware support is verified against exact models.
 - Update [Feature Tracker](FEATURE-TRACKER.md), [Decision Log](DECISION-LOG.md) and [Change Log](CHANGE-LOG.md) as work progresses.
 
-## Proposed milestones
+## Milestones
 
 ### M0 — Product definition and discovery
 **Status: In progress**
 
-- Confirm what "recreate Daslight 5" means for the first release.
 - Review the manual feature-by-feature and identify omissions/ambiguities.
 - Inspect repository state and existing code (if any).
-- Confirm target operating systems and initial hardware.
-- Agree the primary UI/workflow priorities.
-- Define a first release and explicit non-goals.
+- Identify exact target DMX hardware and available test devices.
+- Prioritize first-release workflows and explicit non-goals.
+- Audit cross-platform constraints and development environment.
 
-**Exit criteria:** approved product scope, prioritized feature list, repository audit, hardware target and recorded architecture decisions.
+**Exit criteria:** prioritized product scope, repository audit, initial hardware target and recorded architecture details.
 
 ### M1 — Technical architecture and prototype
-**Status: Not started**
+**Status: Ready to begin after initial repository/hardware discovery**
 
-- Choose application platform and language/framework.
+- Establish the React + TypeScript UI project within Tauri 2.
+- Establish the Rust native core and typed UI/backend command boundary.
 - Choose project storage format and schema migration strategy.
 - Design fixture profile model and patch model.
-- Design the lighting engine, contribution/priority merge semantics and timing.
+- Specify lighting-engine contribution/priority merge semantics and timing.
 - Define output-driver abstraction.
-- Build a small technical proof of concept.
+- Build a cross-platform technical proof of concept.
 
-**Exit criteria:** architecture decisions recorded; prototype demonstrates project load/save, fixture patching and deterministic virtual DMX output.
+**Exit criteria:** prototype builds on Windows, macOS and Linux; demonstrates project load/save, fixture patching and deterministic virtual DMX output.
 
 ### M2 — First usable Setup workspace
 **Status: Not started**
@@ -110,31 +110,20 @@ This is the active planning roadmap. The more detailed initial technical outline
 
 **Exit criteria:** release candidate passes the agreed test matrix and supported hardware matrix.
 
-## First discussion agenda
+## Approved technology direction
 
-We should settle these in order, because they affect architecture and effort:
+The owner approved **React + TypeScript + Tauri 2 + Rust**:
+- React + TypeScript: UI and workspaces.
+- Tauri 2: cross-platform desktop shell.
+- Rust: native lighting engine, timing and hardware/protocol integrations.
+- Optional browser Touch client: planned, but hosting/deployment and authentication details remain open.
 
-1. **Target platform:** Windows only initially, or Windows + macOS + Linux from the start?
-2. **Application type:** native desktop application, web app wrapped as desktop, or another approach?
-3. **DMX hardware:** which exact USB-to-DMX adapter(s) must work first? Should Art-Net/sACN be first-class from day one?
-4. **First usable version:** should the first milestone focus on Setup + real DMX output, or should we prioritize the Control/scene workflow?
-5. **Fidelity target:** match Daslight's workflow and capabilities closely, or also pursue a very close visual recreation?
-6. **Scope:** should all manual features be planned eventually, including Touch, Super Scenes, visualizer and standalone, even if they arrive much later?
+The app targets Windows, macOS and Linux. The approval does not mean every DMX adapter is automatically supported on all three platforms; exact hardware and driver support must be tested.
 
-Record each answer as a decision in [Decision Log](DECISION-LOG.md). Until agreed, keep the related choices marked Proposed or Open.
+## Next work sequence
 
-
-## Platform direction update
-
-**Confirmed requirement:** Windows, macOS and Linux are all target platforms. Cross-platform design and CI/build validation must be considered from the beginning. Actual release support for a particular DMX adapter still depends on driver availability and testing on each OS.
-
-**Proposed stack for discussion:** React + TypeScript UI, Tauri 2 desktop shell and Rust native backend. Keep this proposal unaccepted until the repository and target hardware are audited and the owner approves the trade-offs.
-
-## Updated first discussion agenda
-
-1. Confirm the proposed React + TypeScript / Tauri 2 / Rust architecture.
-2. Identify the exact USB-DMX adapters and network protocols to support first.
-3. Decide whether Art-Net/sACN should be available in the first usable release.
-4. Prioritize Setup + output versus Control + scene programming for the first vertical slice.
-5. Agree functional versus visual fidelity priorities.
-6. Confirm which advanced features are long-term requirements.
+1. Audit the current repository and determine whether any implementation already exists.
+2. Identify available DMX adapters, exact models and network-output requirements.
+3. Define the first vertical slice and initial acceptance tests.
+4. Create the smallest Tauri + React + Rust prototype and verify builds on all target operating systems.
+5. Add virtual DMX output before connecting physical hardware.
