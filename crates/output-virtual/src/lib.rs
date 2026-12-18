@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use open_dmx_domain::{DmxFrame, UniverseId};
 use open_dmx_output_api::{
-    DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError,
+    DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit,
 };
 
 #[derive(Debug, Default)]
@@ -39,7 +39,7 @@ impl OutputDriver for VirtualOutput {
             output: true,
             input: false,
             rdm: false,
-            max_output_universes: None,
+            universe_limit: UniverseLimit::Unbounded,
         }
     }
 
@@ -53,7 +53,7 @@ impl OutputDriver for VirtualOutput {
     fn submit_frame(&mut self, universe: UniverseId, frame: DmxFrame) -> Result<(), OutputError> {
         if !self.state.running { return Err(OutputError::NotRunning); }
         self.latest_frames.insert(universe, frame);
-        self.submitted_frames += 1;
+        self.submitted_frames = self.submitted_frames.saturating_add(1);
         Ok(())
     }
 
@@ -81,6 +81,16 @@ mod tests {
             output.submit_frame(UniverseId(1), DmxFrame::new()),
             Err(OutputError::NotRunning)
         );
+    }
+
+    #[test]
+    fn reports_virtual_backend_capabilities_explicitly() {
+        let output = VirtualOutput::new();
+        let capabilities = output.capabilities();
+        assert!(capabilities.output);
+        assert!(!capabilities.input);
+        assert!(!capabilities.rdm);
+        assert_eq!(capabilities.universe_limit, UniverseLimit::Unbounded);
     }
 
     #[test]

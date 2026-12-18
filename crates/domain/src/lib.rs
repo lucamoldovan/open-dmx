@@ -33,7 +33,10 @@ impl DmxFrame {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PatchAddress { pub start: u16, pub footprint: u16 }
+pub struct PatchAddress {
+    start: u16,
+    footprint: u16,
+}
 
 impl PatchAddress {
     pub fn new(start: u16, footprint: u16) -> Result<Self, AddressError> {
@@ -45,6 +48,8 @@ impl PatchAddress {
         Ok(Self { start, footprint })
     }
 
+    pub fn start(self) -> u16 { self.start }
+    pub fn footprint(self) -> u16 { self.footprint }
     pub fn end(self) -> u16 { self.start + self.footprint - 1 }
 }
 
@@ -73,7 +78,10 @@ mod tests {
 
     #[test]
     fn patch_address_accepts_universe_boundaries() {
-        assert_eq!(PatchAddress::new(1, 512).unwrap().end(), 512);
+        let full = PatchAddress::new(1, 512).unwrap();
+        assert_eq!(full.start(), 1);
+        assert_eq!(full.footprint(), 512);
+        assert_eq!(full.end(), 512);
         assert!(PatchAddress::new(512, 1).is_ok());
     }
 
