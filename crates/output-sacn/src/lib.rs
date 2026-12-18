@@ -1,6 +1,6 @@
 //! ANSI E1.31-2018 (sACN) output adapter with explicit universe mapping.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{collections::{BTreeMap, BTreeSet}, net::{IpAddr, Ipv4Addr, SocketAddr}};
 use open_dmx_domain::{DmxFrame, UniverseId};
 use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit};
 use sacn::source::SacnSource;
@@ -11,6 +11,8 @@ pub const SACN_MAX_UNIVERSE: u16 = 63_999;
 #[derive(Debug, Clone)]
 pub struct SacnConfig {
     pub source_name: String,
+    /// Optional local IPv4 interface used for multicast/unicast output.
+    pub interface_ip: Option<Ipv4Addr>,
     pub universe_map: BTreeMap<UniverseId, u16>,
     pub priority: u8,
     pub preview_data: bool,
@@ -24,6 +26,11 @@ impl SacnConfig {
         }
         if self.universe_map.is_empty() {
             return Err("at least one sACN universe mapping is required".into());
+        }
+        if let Some(ip) = self.interface_ip {
+            if ip.is_unspecified() || ip.is_broadcast() || ip.is_multicast() {
+                return Err("sACN interface_ip must be a concrete unicast IPv4 address".into());
+            }
         }
         if self.priority > 200 { return Err("sACN priority must be between 0 and 200".into()); }
         let mut seen = BTreeSet::new();
@@ -58,8 +65,13 @@ impl OutputDriver for SacnOutput {
 
     fn start(&mut self) -> Result<(), OutputError> {
         if self.source.is_some() { return Err(OutputError::AlreadyRunning); }
-        let mut source = SacnSource::new_v4(&self.config.source_name)
-            .map_err(|e| OutputError::DriverFault(e.to_string()))?;
+        let mut source = match self.config.interface_ip {
+            Some(ip) => SacnSource::with_ip(
+                &self.config.source_name,
+                SocketAddr::new(IpAddr::V4(ip), 0),
+            ),
+            None => SacnSource::new_v4(&self.config.source_name),
+        }.map_err(|e| OutputError::DriverFault(e.to_string()))?;
         let universes = self.config.universe_map.values().copied().collect::<Vec<_>>();
         source.register_universes(&universes).map_err(|e| OutputError::DriverFault(e.to_string()))?;
         source.set_preview_mode(self.config.preview_data).map_err(|e| OutputError::DriverFault(e.to_string()))?;
@@ -99,7 +111,7 @@ mod tests {
     fn validates_sacn_universe_range_and_unique_mapping() {
         let mut map = BTreeMap::new();
         map.insert(UniverseId(1), 0);
-        let invalid = SacnConfig { source_name: "Open DMX".into(), universe_map: map, priority: 100, preview_data: false };
+        let invalid = SacnConfig { source_name: "Open DMX".into(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
         assert!(invalid.validate().unwrap_err().contains("outside"));
 
         let mut duplicate = BTreeMap::new();
@@ -129,17 +141,35 @@ mod tests {
     }
 
     #[test]
+    fn validates_optional_interface_address() {
+        let config = SacnConfig {
+            source_name: "Open DMX".into(),
+            interface_ip: Some(Ipv4Addr::new(192, 168, 1, 20)),
+            universe_map: BTreeMap::from([(UniverseId(1), 1)]),
+            priority: 100,
+            preview_data: false,
+        };
+        assert!(config.validate().is_ok());
+
+        let invalid = SacnConfig {
+            interface_ip: Some(Ipv4Addr::UNSPECIFIED),
+            ..config
+        };
+        assert!(invalid.validate().unwrap_err().contains("concrete unicast"));
+    }
+
+    #[test]
     fn accepts_independent_application_ids_mapped_to_protocol_universes() {
         let mut map = BTreeMap::new();
         map.insert(UniverseId(12), 1);
         map.insert(UniverseId(99), 63_999);
-        let config = SacnConfig { source_name: "Open DMX".into(), universe_map: map, priority: 100, preview_data: false };
+        let config = SacnConfig { source_name: "Open DMX".into(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn rejects_priority_above_protocol_maximum() {
-        let config = SacnConfig { source_name: "Open DMX".into(), universe_map: BTreeMap::new(), priority: 201, preview_data: false };
+        let config = SacnConfig { source_name: "Open DMX".into(), interface_ip: None, universe_map: BTreeMap::new(), priority: 201, preview_data: false };
         assert!(config.validate().is_err());
     }
 }
