@@ -90,3 +90,5 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - FE-02 Control/programmer first pass: Implemented, validation pending. Profile-driven 8/16-bit controls, offline frame rendering and explicit live frame submission are wired to the native engine commands. Multi-logical-channel selection and advanced programmer semantics remain follow-ups.
 - Overview now exposes Virtual, Art-Net, sACN and ENTTEC DMX USB Pro selection with explicit network/physical-output acknowledgement. Open DMX USB is not supported by this driver and is not advertised as supported.
 - No frontend build or native runtime validation is claimed yet: assistant-side clone/build was blocked by unavailable DNS/network access; GitHub Actions run status must be checked. FE-03–FE-09 remain unimplemented.
+
+- FE-03 Manual DMX surface first pass: Implemented, validation pending. Added 16 paged banks of 32 channels with 8-bit slider/numeric editing, local staging and explicit full-512-slot submission to an active output backend. UI warns that this full frame can overwrite fixture-programmer values in the selected universe. No merge/mixer semantics are claimed.
