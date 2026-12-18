@@ -23,3 +23,5 @@ tauri = { version = "2", features = [] }
 open-dmx-engine = { path = "../../../crates/engine" }
 open-dmx-project = { path = "../../../crates/project" }
 open-dmx-fixture-import = { path = "../../../crates/fixture-import" }
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
