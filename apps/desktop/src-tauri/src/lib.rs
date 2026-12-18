@@ -38,6 +38,13 @@ struct UniverseOutputStatus {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct RenderedUniverseFrame {
+    universe: u32,
+    slots: Vec<u8>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct OutputStatus {
     running: bool,
     backend: String,
