@@ -8,7 +8,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 |---|---|---|---|
 | Foundation | React + TypeScript frontend | In progress | Frontend CI build passed in earlier run |
 | Foundation | Tauri 2 shell / Rust bridge | In progress | Virtual-output bridge compiled/tested on all CI platforms; network commands in current CI; local desktop launch/runtime pending |
-| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; subsequent discovery service and engine changes await CI |
+| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; subsequent discovery, engine and project/import integration changes await CI |
 | Foundation | Reproducible lockfiles | Implemented | `package-lock.json` and `Cargo.lock` generated/committed; CI uses npm ci and cargo --locked |
 | Foundation | Repository license | Blocked | Owner decision required |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
@@ -16,8 +16,8 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Domain | Canonical fixture profile model | Tested | 8/16-bit physical channels, multiple logical channels, modes and functions; all-platform CI passed |
 | Domain | Fixture profile validation | Tested | Footprint, offsets, overlaps, default/function ranges covered by tests |
 | Domain | Fixture patch overlap validation | Tested | Project-level same-universe overlap tests pass across CI platforms |
-| Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |
-| Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |
+| Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |\n| Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; serialization/build validation pending |
+| Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |\n| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; latest integration awaits cross-platform CI |
 | Persistence | Atomic project save | Tested | Same-directory tempfile save and replacement test passed on Linux, Windows and macOS CI |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
 | Output | Virtual backend | Tested | In-memory backend and Tauri Overview bridge compile/tests pass; local desktop runtime still pending |
