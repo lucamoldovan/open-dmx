@@ -15,7 +15,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Validate expanded full workspace on Windows, macOS and Linux (CI run 50260506383).
 - [ ] Validate native Tauri launch and frontend-to-Rust bridge.
 - [x] Add native commands to validate, load and atomically save project documents (CI pending).
-- [x] Add native GDTF archive import command returning canonical profiles and import warnings (CI pending).
+- [x] Add native GDTF archive import command returning canonical profiles and import warnings (CI pending).\n- [x] Add an offline fixture-frame preview command so Setup can inspect rendered frames without starting output (CI pending).
 - [x] Connect the Overview workspace to safe virtual-output start, frame submit, status and stop commands.
 - [x] Generate and commit `package-lock.json` and `Cargo.lock`; CI consumes them with `npm ci` and `cargo --locked`.
 - [ ] Decide repository license before public distribution.
@@ -24,7 +24,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 **Status:** In progress
 - [x] Canonical fixture profile/mode/channel model with 8/16-bit channel slots.
 - [x] Profile validation for footprints, offsets, slot collisions, defaults and function ranges.
-- [x] Versioned project document and patch overlap validation.
+- [x] Versioned project document and patch overlap validation.\n- [x] Reject universe 0 in persisted patches and reject overflowing schema-version integers (new tests await CI).
 - [x] JSON development codec and schema 0-to-1 migration.
 - [x] Same-directory temporary-file atomic-save prototype.
 - [x] First-pass GDTF conversion for single-break 8/16-bit channels, multiple logical channels and DMX function ranges, with explicit warnings.
@@ -56,7 +56,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Add OS interface enumeration/selection UI and live ArtPoll discovery lifecycle validation.
 - [ ] Add subscription-aware routing and operator-facing node diagnostics.
 - [x] Verify ArtPoll/ArtPollReply packet codec tests in cross-platform CI (run 50263698948).
-- [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands in cross-platform CI run 50266959237.
+- [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands in cross-platform CI run 50267549744.
 - [x] Optional explicit local IPv4 interface binding for sACN multicast output (CI pending).
 - [ ] Per-universe sACN unicast destinations and persistent source CID.
 - [ ] Packet capture and interoperability tests with physical nodes/receivers.
