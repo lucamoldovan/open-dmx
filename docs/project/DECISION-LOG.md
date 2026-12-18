@@ -127,3 +127,11 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Use a hybrid console layout: compact global top bar, persistent left workspace rail and flexible central work area.
 - **Rationale:** Keeps project/output context available while giving task workspaces enough room for dense professional controls.
 - **Consequences:** Workspace switching must not stop playback/output. Only implemented workflows may be interactive; planned workspaces remain clearly unavailable. Use the accepted visual language in `docs/project/FRONTEND-UX-DESIGN.md`.
+
+
+## D-016 — Restrained lighting-console visual redesign
+- **Date:** 2026-12-18
+- **Status:** Accepted — approved by project owner
+- **Decision:** Retain the hybrid shell but redesign the visual language around compact, neutral console surfaces: graphite/charcoal, subtle borders, restrained steel-blue focus states, no purple accent, minimal cards, compact rows/tables and contextual monitoring.
+- **Rationale:** The first shell read too much like a generic SaaS dashboard and did not reflect the density and workflow layout of lighting-control software.
+- **Consequences:** Use the official Daslight 5 layout as a workflow reference only. Build genuine fixture, programmer, scene, mixer and timeline workflows before claiming parity. Keep controls truthful and disabled until implemented. See `FRONTEND-VISUAL-REDESIGN.md`.
