@@ -3,7 +3,7 @@
 **Status vocabulary:** Not started · In progress · Blocked · Implemented · Tested · Deferred  
 **Last updated:** 2026-12-18
 
-This tracker turns the reference manual into trackable product work. The initial status of every implementation item is **Not started** until repository code and tests prove otherwise.
+All implementation items begin as **Not started** until repository code and tests prove otherwise.
 
 ## A. Application foundation
 - [ ] Desktop application shell and workspace navigation
@@ -23,78 +23,66 @@ This tracker turns the reference manual into trackable product work. The initial
 - [ ] Semantic attributes and presets
 - [ ] Multi-beam/pixel fixture definitions
 - [ ] Universe model (512 slots)
-- [ ] Patch grid
-- [ ] Patch list
+- [ ] Patch grid and patch list
 - [ ] Address validation and overlap detection
 - [ ] Multiple universes
 - [ ] Add, move, duplicate, delete and repatch fixtures
 - [ ] Fixture groups and named selections
 - [ ] Fixture stage view, selection and spatial positioning
 - [ ] Fixture index ordering
-- [ ] Matrix generator
-- [ ] LED strip generator
+- [ ] Matrix and LED strip generators
 - [ ] Pan/tilt inversion and swap
 - [ ] Channel min/max and fade limitations
 - [ ] Movement boundaries/fixture limitations
 
 ## C. DMX output and hardware
-- [ ] Output driver abstraction
-- [ ] Simulator/virtual output
-- [ ] DMX frame scheduler
-- [ ] Universe/channel monitor
-- [ ] USB adapter discovery and driver support
-- [ ] Art-Net output
-- [ ] sACN output
-- [ ] DMX input (hardware/protocol dependent)
-- [ ] Device connection and fault handling
+- [ ] Output driver abstraction and capability model
+- [ ] Simulator/virtual output and deterministic record/replay
+- [ ] DMX frame scheduler and output monitor
+- [ ] USB device discovery and stable device identity
+- [ ] ENTTEC DMX USB Pro driver
+- [ ] ENTTEC DMX USB Pro Mk2 multi-port support
+- [ ] ENTTEC Open DMX USB host-timed driver
+- [ ] DMXKing model-specific compatibility drivers
+- [ ] Generic FTDI serial driver for verified compatible protocols
+- [ ] Device-specific libusb driver framework
+- [ ] Art-Net 4 output
+- [ ] Art-Net node discovery and diagnostics
+- [ ] sACN / ANSI E1.31 output
+- [ ] sACN multicast, unicast and source priority
+- [ ] sACN universe discovery and synchronization
+- [ ] DMX input (separate hardware/protocol capability)
+- [ ] RDM (separate hardware/protocol capability)
+- [ ] Device connection, disconnect and fault handling
 - [ ] Output arm/disable and safe shutdown behavior
 - [ ] Hardware capability detection
-- [ ] Hardware manager
-- [ ] Hardware compatibility test matrix
+- [ ] Hardware compatibility matrix by exact model, firmware and OS
 
 ## D. Programmer and Control workspace
 - [ ] Profile-driven Features panel
-- [ ] Dimmer controls
-- [ ] Color controls and favorites
-- [ ] Pan/tilt XY controls
-- [ ] Gobo, Beam, Focus and Other controls
+- [ ] Dimmer, color, pan/tilt, gobo, beam and focus controls
 - [ ] Raw DMX faders
 - [ ] Channel OFF versus explicit zero
 - [ ] Programmer/contribution layers
-- [ ] Beam On, Beam Off and Centre actions
-- [ ] Linear Fan
-- [ ] Scene banks
-- [ ] Scene create, rename, duplicate, delete and reorder
+- [ ] Beam On, Beam Off, Centre and Linear Fan
+- [ ] Scene banks and scene lifecycle
 - [ ] Trigger versus edit/select interaction
-- [ ] Scene priority and deterministic merge
-- [ ] Fade and transition engine
-- [ ] Edit mode
-- [ ] Blind Edit mode
-- [ ] Live override mode
-- [ ] Reset/release operations
-- [ ] Snapshot operations
+- [ ] Scene priority, deterministic merge and fades
+- [ ] Edit, Blind Edit and Live override modes
+- [ ] Reset/release and snapshot operations
 - [ ] Live Mixer per group and All Fixtures
 
 ## E. Scene types and effects
 - [ ] Static scenes
 - [ ] Steps scenes and per-step fade/hold
-- [ ] Colour FX
-- [ ] Chaser FX
-- [ ] Move FX and editable paths
-- [ ] Value FX
-- [ ] Curve FX
-- [ ] Mappings/spatial effects
-- [ ] Colour Mappings
-- [ ] Effect racks
-- [ ] Effect-to-fixture and feature assignment
-- [ ] Effect parameters and inspector
+- [ ] Colour, Chaser, Move, Value and Curve effects
+- [ ] Mappings/spatial effects and Colour Mappings
+- [ ] Effect racks, assignment and inspector
 - [ ] Fixture index-aware effect ordering
 - [ ] Scene properties and advanced playback options
 
 ## F. Timing and synchronization
-- [ ] BPM control and manual entry
-- [ ] Tap Tempo
-- [ ] Beat divisions and BeatGO
+- [ ] BPM, Tap Tempo, beat divisions and BeatGO
 - [ ] Audio input and pulse threshold
 - [ ] MIDI Clock synchronization
 - [ ] Ableton Link synchronization
@@ -102,25 +90,16 @@ This tracker turns the reference manual into trackable product work. The initial
 - [ ] Deterministic timing tests
 
 ## G. Super Scenes / timeline
-- [ ] Multitrack timeline
-- [ ] Scene tracks and blocks
-- [ ] Audio tracks and blocks
-- [ ] Timeline zoom, scroll and snapping
-- [ ] Block move, resize, loop and truncate
-- [ ] Fade in/out
-- [ ] Track lock/hide
-- [ ] No-overlap validation where required
-- [ ] Audio import and waveform
-- [ ] Audio playback, volume and fades
+- [ ] Multitrack timeline, scene/audio blocks
+- [ ] Timeline zoom, scroll, snapping and editing
+- [ ] Fade in/out, track lock/hide and loop
+- [ ] Audio import, waveform and playback
 - [ ] Dimmer/phasing/volume automation
-- [ ] Timeline markers, transport and loop end
-- [ ] Save/reload timeline state
+- [ ] Timeline markers, transport and save/reload
 
 ## H. External control and mappings
 - [ ] Keyboard mapping
-- [ ] MIDI input/output selection
-- [ ] MIDI mapping inspector
-- [ ] MIDI feedback where supported
+- [ ] MIDI input/output, mapping inspector and feedback
 - [ ] MIDI Watcher
 - [ ] OSC over UDP
 - [ ] Art-Net input mapping
@@ -129,47 +108,34 @@ This tracker turns the reference manual into trackable product work. The initial
 - [ ] External input connection/fault indicators
 
 ## I. Touch and remote operation
-- [ ] Touch page model
-- [ ] Touch grid editor
-- [ ] Label control
-- [ ] Image control
-- [ ] Push/Toggle button control
-- [ ] Fader control
-- [ ] Dial control
-- [ ] Incremental Wheel control
-- [ ] Colour Wheel control
-- [ ] XY Grid control
-- [ ] Touch assignment/mapping
+- [ ] Touch page model and editor
+- [ ] Label, image, push/toggle, fader and dial controls
+- [ ] Incremental Wheel, Colour Wheel and XY Grid controls
 - [ ] Responsive phone/tablet operator UI
 - [ ] Authenticated local-network pairing/discovery
-- [ ] Reconnect and state resynchronization
-- [ ] Operator permissions
+- [ ] Reconnect, state resynchronization and operator permissions
 
 ## J. Advanced/professional features
-- [ ] 3D visualizer
-- [ ] 3D model/fixture import
+- [ ] 3D visualizer and 3D model/fixture import
 - [ ] DMX level monitor
 - [ ] Standalone programming (compatible hardware only)
 - [ ] Standalone zones and playback
 - [ ] Standalone contact/calendar triggers (where supported)
-- [ ] Firmware management (vendor-supported only)
+- [ ] Vendor-supported firmware management
 - [ ] CPU/output/input activity indicators
 - [ ] Workspace lock/password
-- [ ] Project import tools
-- [ ] Missing media/file checker
+- [ ] Project import tools and missing media checker
 
 ## K. Quality, security and release
 - [ ] Unit tests for project model and DMX engine
-- [ ] Integration tests for output drivers
+- [ ] Protocol conformance tests for Art-Net and sACN
+- [ ] USB driver tests with recorded protocol fixtures
 - [ ] Hardware-in-the-loop tests
-- [ ] UI workflow tests
-- [ ] Performance/load tests
-- [ ] Project migration tests
-- [ ] Crash/recovery tests
+- [ ] Cross-platform UI workflow tests
+- [ ] Performance/load, migration and crash/recovery tests
 - [ ] Dependency/security review
 - [ ] Installer/package and update strategy
-- [ ] User documentation and quick start
-- [ ] Release checklist
+- [ ] User documentation and release checklist
 
 ## Completion policy
 
