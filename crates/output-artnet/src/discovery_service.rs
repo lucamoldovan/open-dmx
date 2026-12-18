@@ -12,9 +12,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{
-    encode_artpoll, parse_artpoll_reply, ArtNetDiscoveryError, ArtNetNode, ARTNET_PORT,
-};
+use crate::{encode_artpoll, parse_artpoll_reply, ArtNetNode};
+use crate::discovery::ARTNET_PORT;
 
 const MAX_POLL_TIMEOUT: Duration = Duration::from_secs(5);
 const MIN_POLL_TIMEOUT: Duration = Duration::from_millis(100);
