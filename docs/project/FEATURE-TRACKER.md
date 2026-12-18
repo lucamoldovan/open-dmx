@@ -34,7 +34,8 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller supplies interface/broadcast IPv4; service/Tauri tests await CI |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
 | Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, optional explicit IPv4 interface binding, persistent CID and network-output arming; CI/interoperability pending |
-| Output | USB buffered serial | In progress | ENTTEC DMX USB Pro single-port widget protocol encoder and serial driver added; no physical hardware verification yet |\n| Output | USB serial port enumeration | In progress | Native command lists available serial ports; serialport 4.7.3 built without default libudev feature; CI pending |
+| Output | USB buffered serial | In progress | ENTTEC DMX USB Pro single-port widget protocol encoder and serial driver added; no physical hardware verification yet |
+| Output | USB serial port enumeration | In progress | Native command lists available serial ports; serialport 4.7.3 built without default libudev feature; CI pending |
 | Output | USB host-timed OpenDMX | Not started | Dedicated timing/driver validation required |
 | Output | Device-specific USB/libusb | Not started | Model-specific drivers only |
 | Output | DMX input | Deferred | Not in first-release scope |
