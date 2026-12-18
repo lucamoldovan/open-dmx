@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, io::Cursor, net::{Ipv4Addr, SocketAddr}, path::Path, sync::Mutex};
+use std::{collections::BTreeMap, fs, io::{Cursor, Write}, net::{Ipv4Addr, SocketAddr}, path::Path, sync::Mutex};
 
 use open_dmx_domain::{DmxFrame, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
 use open_dmx_engine::{compile_universe_frames, FixtureControl};
@@ -9,7 +9,8 @@ use open_dmx_output_sacn::{SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{Manager, State};
+use uuid::Uuid;
 
 #[derive(Default)]
 struct AppState { output: Mutex<Option<ActiveOutput>> }
@@ -153,8 +154,34 @@ fn start_artnet_output(
     install_output(&state, driver, "artnet-unicast")
 }
 
+
+fn load_or_create_sacn_cid(config_dir: &Path) -> Result<Uuid, String> {
+    fs::create_dir_all(config_dir)
+        .map_err(|error| format!("Could not create application config directory: {error}"))?;
+    let path = config_dir.join("sacn-cid.txt");
+
+    match fs::read_to_string(&path) {
+        Ok(value) => Uuid::parse_str(value.trim())
+            .map_err(|error| format!("Stored sACN source CID is invalid at {}: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let cid = Uuid::new_v4();
+            let mut temporary = tempfile::NamedTempFile::new_in(config_dir)
+                .map_err(|error| format!("Could not create temporary sACN identity file: {error}"))?;
+            temporary.write_all(cid.to_string().as_bytes())
+                .map_err(|error| format!("Could not write sACN source CID: {error}"))?;
+            temporary.as_file().sync_all()
+                .map_err(|error| format!("Could not sync sACN source CID: {error}"))?;
+            temporary.persist_noclobber(&path)
+                .map_err(|error| format!("Could not persist sACN source CID: {}", error.error))?;
+            Ok(cid)
+        }
+        Err(error) => Err(format!("Could not read sACN source CID at {}: {error}", path.display())),
+    }
+}
+
 #[tauri::command]
 fn start_sacn_output(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     source_name: String,
     interface_ip: Option<String>,
@@ -169,8 +196,10 @@ fn start_sacn_output(
     let interface_ip = interface_ip.map(|value| value.parse::<Ipv4Addr>()
         .map_err(|error| format!("Invalid sACN interface IPv4 address: {error}")))
         .transpose()?;
+    let cid = load_or_create_sacn_cid(&app.path().app_config_dir()
+        .map_err(|error| format!("Could not resolve application config directory: {error}"))?)?;
     let config = SacnConfig {
-        source_name, interface_ip, universe_map: build_universe_map(mappings)?,
+        source_name, cid, interface_ip, universe_map: build_universe_map(mappings)?,
         priority, preview_data,
     };
     let driver = SacnOutput::new(config).map_err(|error| format!("Invalid sACN configuration: {error}"))?;
