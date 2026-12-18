@@ -102,9 +102,9 @@ For each decision record: ID and date; status; context/problem; decision; altern
 
 ## D-013 — GDTF parser is an isolated dependency candidate
 - **Date:** 2026-12-18
-- **Status:** Prototype dependency selected; release adoption not approved
+- **Status:** First-pass converter implemented; release adoption not approved
 - **Context:** GDTF parsing must remain separate from the canonical runtime profile model.
-- **Decision:** Prototype the `gdtf` 0.3 parser behind `crates/fixture-import`. The current slice inspects packages and reports fixture/mode/channel counts only.
+- **Decision:** Prototype the `gdtf` 0.3 parser behind `crates/fixture-import`. The current slice converts single-break 8/16-bit channel layouts, logical channels, defaults and DMX function ranges into canonical profiles; unsupported structures are reported as warnings.
 - **Alternatives:** Implement XML/ZIP parsing from scratch; couple runtime profiles directly to GDTF structures.
 - **Rationale:** A dedicated parser boundary reduces format coupling and lets the project evaluate parser coverage independently.
 - **Trade-offs:** The crate describes its parser as fairly lax; license, security, supported versions and real-world corpus coverage still need audit.

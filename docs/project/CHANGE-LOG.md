@@ -69,3 +69,9 @@
 - Added display-only telemetry polling; the UI does not schedule DMX frames.
 - The UI labels this as virtual/test output and explicitly states that no physical DMX signal or network packets are sent.
 - Native desktop runtime verification is pending CI and local application testing.
+
+## 2026-12-18 — First-pass GDTF profile conversion
+- Extended the GDTF importer from package inspection to canonical profile conversion for single-break 8/16-bit channel layouts.
+- Preserved multiple logical channels per physical channel, defaults and function ranges.
+- Added explicit warnings/skips for unsupported breaks, widths, geometry/resource metadata, channel sets, relations, macros and snap/fade metadata.
+- Full GDTF coverage and fixture-corpus validation remain open.

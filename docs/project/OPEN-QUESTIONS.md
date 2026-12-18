@@ -36,7 +36,8 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 
 ## Fixture model and GDTF
 - [x] Canonical internal fixture model with 8/16-bit channel slot support.
-- [ ] Complete GDTF-to-canonical mapping for channel functions, channel sets, multiple DMX breaks, geometry and multi-beam fixtures.
+- [x] First-pass GDTF mapping for single-break 8/16-bit channels, multiple logical channels, defaults and function ranges.
+- [ ] Complete GDTF mapping for channel sets, multiple DMX breaks, geometry, multi-beam fixtures, wheels, physical descriptions, relations and macros.
 - [ ] Audit `gdtf` 0.3 parser license, security, supported versions and fixture corpus coverage.
 - [ ] Which GDTF version/features are mandatory for the first usable import?
 

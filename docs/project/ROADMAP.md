@@ -25,7 +25,8 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Versioned project document and patch overlap validation.
 - [x] JSON development codec and schema 0-to-1 migration.
 - [x] Same-directory temporary-file atomic-save prototype.
-- [ ] Finalize GDTF-to-canonical mapping and unsupported-feature report.
+- [x] First-pass GDTF conversion for single-break 8/16-bit channels, multiple logical channels and DMX function ranges, with explicit warnings.
+- [ ] Extend GDTF mapping for multiple breaks, channel sets/sub-channel sets, geometry tree, wheels, physical descriptions, relations and macros.
 - [ ] Validate atomic replacement and recovery behavior on all target OSes.
 - [ ] Decide final project container and asset packaging.
 

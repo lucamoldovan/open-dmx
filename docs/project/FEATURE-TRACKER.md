@@ -16,7 +16,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Domain | Canonical fixture profile model | In progress | 8/16-bit physical channels, multiple logical channels, modes and functions added; CI pending |
 | Domain | Fixture profile validation | In progress | Footprint, offsets, overlaps, default/function ranges |
 | Domain | Fixture patch overlap validation | In progress | Project-level same-universe overlap checks added |
-| Import | GDTF parser boundary | In progress | gdtf 0.3 parser inspection report; full canonical mapping not implemented |
+| Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |
 | Persistence | Versioned project document | In progress | Schema 1 and schema 0 migration prototype |
 | Persistence | Atomic project save | In progress | tempfile same-directory persist; cross-platform replacement tests pending |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |

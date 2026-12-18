@@ -58,7 +58,7 @@ A profile has manufacturer/model identity and one or more modes. A mode has a fo
 Validation rejects invalid footprints, duplicate mode names, overlapping physical channel slots, invalid resolution layouts, out-of-range defaults and invalid function ranges. More advanced GDTF concepts such as multiple DMX breaks, channel sets, virtual channels, geometry-linked emitters, relations and complex sub-fixtures are not yet represented.
 
 ## GDTF importer boundary
-The importer currently parses GDTF archives with the `gdtf` crate and reports fixture type/mode/channel counts. It does not yet convert the parsed structures into canonical profiles. Conversion must be explicit and produce warnings for unsupported content; no unsupported feature may be silently dropped. The parser dependency is a candidate requiring license, version, security and corpus-coverage review before release.
+The importer parses GDTF archives with the `gdtf` crate and performs a first-pass conversion into canonical profiles for single-break 8/16-bit DMX channels. It maps physical offsets, multiple logical channels, default values and DMX function ranges. It rejects unsupported channel widths/breaks and reports warnings for geometry/resource metadata, channel sets, relations, macros, snap/fade timing and other features not represented yet. No unsupported feature may be silently treated as imported. The parser dependency still requires license, version, security and curated-corpus review before release.
 
 ## Project persistence
 The project crate currently has schema version 1, profile/patch validation, overlap detection, schema 0-to-1 migration, JSON encoding/decoding and a same-directory temporary-file atomic-save prototype.
