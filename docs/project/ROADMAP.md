@@ -57,7 +57,8 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Add subscription-aware routing and operator-facing node diagnostics.
 - [x] Verify ArtPoll/ArtPollReply packet codec tests in cross-platform CI (run 50263698948).
 - [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands in cross-platform CI run 50266959237.
-- [x] Optional explicit local IPv4 interface binding for sACN multicast output (CI pending).\n- [ ] Per-universe sACN unicast destinations and persistent source CID.
+- [x] Optional explicit local IPv4 interface binding for sACN multicast output (CI pending).
+- [ ] Per-universe sACN unicast destinations and persistent source CID.
 - [ ] Packet capture and interoperability tests with physical nodes/receivers.
 - [ ] Verify multi-universe refresh and timing under load.
 
