@@ -166,3 +166,12 @@ The following frontend surfaces are not yet implemented: project lifecycle, Setu
 - Added a full-frame overwrite warning and explicit acknowledgement; submission is disabled unless an output backend is active.
 - This is a direct single-universe manual surface, not a merge layer with fixture programmer or future playback sources. It can overwrite that universe's complete frame by design.
 - FE-03 remains Implemented — validation pending; FE-04–FE-09 remain planned.
+
+
+### FE-02 / FE-04 second implementation pass — 2026-12-19
+- Added a persisted `fixture_groups` collection to the project document. The field uses serde defaulting so existing schema-v1 project JSON without groups remains loadable.
+- Added Rust project validation for unique/non-empty group IDs, non-empty names, unique membership and references to existing fixture patch IDs. Added a round-trip/missing-member unit test.
+- Added Setup group creation from selected patched fixtures, membership editing, and deletion that preserves fixture patches.
+- Added Control workspace filtering by fixture group.
+- Added programmer selection for multiple logical attributes that share one physical DMX channel; values are now tracked per patch, physical channel and logical-channel index.
+- Validation remains pending: Rust tests, frontend build and native runtime have not been executed in this environment.
