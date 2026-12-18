@@ -26,7 +26,7 @@ const initialOutput: OutputStatus = {
 
 function parseMappings(value: string): UniverseMapping[] {
   const entries = value.split(",").map((entry) => entry.trim()).filter(Boolean);
-  if (entries.length === 0) throw new Error("Enter at least one universe mapping.");
+  if (!entries.length) throw new Error("Enter at least one universe mapping.");
   return entries.map((entry) => {
     const parts = entry.split("=");
     if (parts.length !== 2) throw new Error(`Invalid mapping "${entry}". Use appUniverse=protocolUniverse.`);
@@ -40,12 +40,11 @@ function parseMappings(value: string): UniverseMapping[] {
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
-    overview: "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z",
+    overview: "M3 4h18v16H3z M3 9h18 M9 9v11",
     setup: "M4 5h16M4 12h16M4 19h16 M8 2v6 M16 9v6 M8 16v6",
     control: "M4 19V5m0 14h16M8 15l3-4 3 2 5-7",
     show: "M5 4v16l14-8z",
     touch: "M8 11V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5c0 4-2 6-6 6h-2c-2 0-3-1-4-2l-4-4a2 2 0 0 1 3-3l1 1",
-    output: "M4 7h16M4 12h16M4 17h16 M8 4v6 M16 9v6",
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name] ?? paths.overview} /></svg>;
 }
@@ -127,106 +126,111 @@ export default function App() {
     return runCommand(() => invoke("submit_dmx_frame", { universe: 1, slots }));
   }
 
+  const outputIsVirtual = output.backend === "virtual" || output.backend === "virtual-test";
+  const coreLabel = error ? "CORE ERROR" : runtime.outputReady ? "CORE READY" : "CORE STARTING";
+
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="brand-lockup">
-          <div className="brand-mark">OD</div>
-          <div className="brand-copy"><strong>OPEN DMX</strong><span>LIGHTING CONTROL</span></div>
+      <header className="app-toolbar">
+        <div className="brand">
+          <div className="brand-symbol">OD</div>
+          <div className="brand-name">OPEN DMX <span>LIGHTING CONTROL</span></div>
         </div>
-        <div className="project-context"><span className="context-label">PROJECT</span><strong>Untitled Show</strong><span className="unsaved-dot" title="Development project state" /></div>
-        <div className="topbar-right">
-          <div className="global-status"><span className={runtime.outputReady ? "status-led live" : "status-led"} />{runtime.outputReady ? "CORE READY" : "CORE CONNECTING"}</div>
-          <div className={output.running ? "output-indicator active" : "output-indicator"}><span />{output.running ? `OUTPUT · ${output.backend.toUpperCase()}` : "OUTPUT STOPPED"}</div>
-          <span className="version">v{runtime.version}</span>
-        </div>
+        <div className="toolbar-divider" />
+        <div className="project-name"><span>PROJECT</span><strong>No project open</strong></div>
+        <div className="toolbar-spacer" />
+        <div className="toolbar-status"><i className={error ? "lamp fault" : runtime.outputReady ? "lamp ready" : "lamp"} />{coreLabel}</div>
+        <div className="toolbar-status"><i className={output.running ? "lamp ready" : "lamp"} />{output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
+        <div className="toolbar-version">v{runtime.version}</div>
       </header>
 
-      <div className="application-body">
-        <aside className="sidebar" aria-label="Main workspaces">
-          <div className="sidebar-group">
-            <span className="sidebar-heading">WORKSPACE</span>
-            <button className="side-item selected" type="button" aria-current="page"><Icon name="overview" /><span>Overview</span></button>
-            <button className="side-item unavailable" type="button" disabled title="Setup workspace is not implemented yet"><Icon name="setup" /><span>Setup</span><i>SOON</i></button>
-            <button className="side-item unavailable" type="button" disabled title="Control workspace is not implemented yet"><Icon name="control" /><span>Control</span><i>SOON</i></button>
-            <button className="side-item unavailable" type="button" disabled title="Show Builder is not implemented yet"><Icon name="show" /><span>Show Builder</span><i>SOON</i></button>
-            <button className="side-item unavailable" type="button" disabled title="Touch workspace is not implemented yet"><Icon name="touch" /><span>Touch</span><i>SOON</i></button>
+      <div className="app-body">
+        <nav className="workspace-nav" aria-label="Workspaces">
+          <div className="nav-caption">WORKSPACES</div>
+          <button className="nav-entry active" type="button" aria-current="page"><Icon name="overview" /><span>Overview</span></button>
+          <button className="nav-entry" type="button" disabled title="Setup is not implemented yet"><Icon name="setup" /><span>Setup</span></button>
+          <button className="nav-entry" type="button" disabled title="Control is not implemented yet"><Icon name="control" /><span>Control</span></button>
+          <button className="nav-entry" type="button" disabled title="Show Builder is not implemented yet"><Icon name="show" /><span>Show Builder</span></button>
+          <button className="nav-entry" type="button" disabled title="Touch is not implemented yet"><Icon name="touch" /><span>Touch</span></button>
+          <div className="nav-bottom">
+            <div className="nav-caption">SESSION</div>
+            <div className="session-state"><i className={error ? "lamp fault" : "lamp ready"} />{error ? "Needs attention" : "Local computer"}</div>
+            <span className="build-label">DEVELOPMENT BUILD</span>
           </div>
-          <div className="sidebar-bottom">
-            <span className="sidebar-heading">SYSTEM</span>
-            <div className="side-system"><span className={error ? "system-led error" : "system-led"} />{error ? "Attention required" : "Local session"}</div>
-            <span className="sidebar-build">DEVELOPMENT BUILD</span>
-          </div>
-        </aside>
+        </nav>
 
-        <main className="main-workspace">
-          <div className="workspace-heading">
-            <div><div className="eyebrow">OPEN DMX / WORKSPACE</div><h1>Overview</h1><p>Project health, output routing and system diagnostics.</p></div>
-            <div className="heading-meta"><span className="live-clock-dot" />LOCAL SESSION<span className="meta-divider" />{runtime.phase}</div>
+        <main className="work-area">
+          <div className="page-toolbar">
+            <div className="page-title"><span>OPEN DMX</span><b>/</b><strong>OVERVIEW</strong></div>
+            <div className="page-actions"><span className="connection-copy">{runtime.phase}</span><button className="small-button" type="button" onClick={() => runCommand(refreshStatus)} disabled={busy}>Refresh status</button></div>
           </div>
 
-          <section className="overview-strip" aria-label="System summary">
-            <div className="summary-cell"><span>NATIVE CORE</span><strong className={error ? "text-warning" : "text-good"}>{error ? "Attention" : "Connected"}</strong><small>{runtime.phase}</small></div>
-            <div className="summary-cell"><span>OUTPUT ENGINE</span><strong>{output.running ? "Running" : "Stopped"}</strong><small>{output.running ? output.backend : "No active output backend"}</small></div>
-            <div className="summary-cell"><span>ACTIVE UNIVERSES</span><strong>{output.activeUniverses}<em> / 64</em></strong><small>Current scheduler resource cap</small></div>
-            <div className="summary-cell"><span>OUTPUT ERRORS</span><strong className={output.sendErrors > 0 ? "text-warning" : ""}>{output.sendErrors.toLocaleString()}</strong><small>Since current output session</small></div>
-          </section>
-
-          <section className="panel output-panel">
-            <div className="panel-header">
-              <div><div className="section-kicker">OUTPUT / ROUTING</div><h2>Output engine</h2><p>Configure a backend and inspect its live delivery health.</p></div>
-              <span className={output.running ? "state-chip running" : "state-chip"}><span />{output.running ? "RUNNING" : "STOPPED"}</span>
-            </div>
-
-            <div className="backend-config">
-              <label className="field backend-field"><span>OUTPUT BACKEND</span><select value={backend} disabled={busy || output.running} onChange={(event) => { setBackend(event.target.value as Backend); setNetworkArmed(false); }}>
-                <option value="virtual">Virtual test output</option><option value="artnet">Art-Net 4 · unicast</option><option value="sacn">sACN · E1.31</option>
-              </select></label>
-              {backend === "artnet" && <div className="config-grid">
-                <label className="field"><span>NODE TARGET · IP:PORT</span><input value={artnetTarget} disabled={busy || output.running} onChange={(event) => setArtnetTarget(event.target.value)} placeholder="192.168.1.50:6454" /></label>
-                <label className="field"><span>UNIVERSE MAP · APP=PORT-ADDRESS</span><input value={artnetMappings} disabled={busy || output.running} onChange={(event) => setArtnetMappings(event.target.value)} placeholder="1=0, 2=1, 3=2" /></label>
-              </div>}
-              {backend === "sacn" && <div className="config-grid">
-                <label className="field"><span>SOURCE NAME</span><input value={sacnSource} disabled={busy || output.running} onChange={(event) => setSacnSource(event.target.value)} /></label>
-                <label className="field"><span>UNIVERSE MAP · APP=E1.31</span><input value={sacnMappings} disabled={busy || output.running} onChange={(event) => setSacnMappings(event.target.value)} placeholder="1=1, 2=2, 3=3" /></label>
-                <label className="field"><span>sACN PRIORITY · 0–200</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(event) => setSacnPriority(event.target.value)} /></label>
-              </div>}
-              {backend !== "virtual" && <>
-                <div className="network-warning">{backend === "artnet" ? "ArtDmx packets are sent by unicast to the configured target on UDP 6454. Node discovery and subscription checks are not implemented yet." : "This starts an sACN source using the configured source identity. Confirm the network/interface before enabling it."}</div>
-                <label className="arm-check"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(event) => setNetworkArmed(event.target.checked)} /><span>I understand that starting this backend transmits live DMX data on the network.</span></label>
-              </>}
-            </div>
-
-            <div className="panel-actions-row">
-              <p className="panel-description">Virtual mode stores frames in memory only. Network modes transmit real packets; verify the destination and universe mapping before starting.</p>
-              <div className="control-actions">
-                <button type="button" className="button primary" onClick={startSelectedOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "Working…" : "Start output"}</button>
-                <button type="button" className="button" onClick={sendTestFrame} disabled={busy || !output.running}>Send test frame · U1</button>
-                <button type="button" className="button danger" onClick={stopOutput} disabled={busy || !output.running}>Stop output</button>
+          <div className="console-layout">
+            <section className="main-console">
+              <div className="section-heading">
+                <div><span className="section-label">OUTPUT SYSTEM</span><h1>DMX output</h1></div>
+                <div className={output.running ? "running-label is-running" : "running-label"}><i />{output.running ? "RUNNING" : "STOPPED"}</div>
               </div>
-            </div>
 
-            <div className="telemetry-grid">
-              <div className="telemetry-item"><span>FRAMES SENT</span><strong>{output.framesSent.toLocaleString()}</strong></div>
-              <div className="telemetry-item"><span>FRAMES RECEIVED</span><strong>{output.framesReceived.toLocaleString()}</strong></div>
-              <div className="telemetry-item"><span>COALESCED</span><strong>{output.framesCoalesced.toLocaleString()}</strong></div>
-              <div className="telemetry-item"><span>REJECTED</span><strong>{output.framesRejected.toLocaleString()}</strong></div>
-              <div className="telemetry-item"><span>SCHEDULER TICKS</span><strong>{output.ticks.toLocaleString()}</strong></div>
-              <div className="telemetry-item"><span>OUTPUT MODE</span><strong className="mode-value">{output.backend}</strong></div>
-            </div>
-            {output.perUniverse.length > 0 && <div className="universe-health">
-              <div className="section-kicker">PER-UNIVERSE OUTPUT HEALTH</div>
-              <div className="universe-table-head"><span>UNIVERSE</span><span>SUCCESSFUL SUBMISSIONS</span><span>ERRORS</span></div>
-              {output.perUniverse.map((item) => <div className="universe-row" key={item.universe}>
-                <strong>APP U{item.universe}</strong><span>{item.framesSent.toLocaleString()}</span><span className={item.sendErrors > 0 ? "universe-errors has-errors" : "universe-errors"}>{item.sendErrors}</span>
-                {item.lastError && <span className="universe-error-detail">{item.lastError}</span>}
-              </div>)}
-            </div>}
-            {output.lastError && <div className="inline-warning">Output warning: {output.lastError}</div>}
-            {error && <div className="inline-warning">Application error: {error}</div>}
+              <div className="output-selector">
+                <span className="form-caption">OUTPUT DRIVER</span>
+                <div className="driver-options" role="group" aria-label="Output driver">
+                  <button type="button" className={backend === "virtual" ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend("virtual"); setNetworkArmed(false); }}>Virtual</button>
+                  <button type="button" className={backend === "artnet" ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend("artnet"); setNetworkArmed(false); }}>Art-Net</button>
+                  <button type="button" className={backend === "sacn" ? "driver-option selected" : "driver-option"} disabled={busy || output.running} onClick={() => { setBackend("sacn"); setNetworkArmed(false); }}>sACN</button>
+                </div>
+              </div>
+
+              <div className="configuration">
+                <div className="configuration-heading"><span>CONFIGURATION</span><span>{backend === "virtual" ? "NO NETWORK TRANSMISSION" : backend === "artnet" ? "ART-NET · UDP 6454" : "E1.31 · sACN"}</span></div>
+                {backend === "virtual" && <div className="info-row"><span className="info-mark">i</span><p>Virtual output keeps submitted DMX frames in memory. It does not transmit to physical fixtures.</p></div>}
+                {backend === "artnet" && <>
+                  <label className="form-row"><span>Target address</span><input value={artnetTarget} disabled={busy || output.running} onChange={(event) => setArtnetTarget(event.target.value)} placeholder="192.168.1.50:6454" /></label>
+                  <label className="form-row"><span>Universe mapping</span><input value={artnetMappings} disabled={busy || output.running} onChange={(event) => setArtnetMappings(event.target.value)} placeholder="1=0, 2=1, 3=2" /></label>
+                  <div className="mapping-hint">Application universe = Art-Net Port-Address. Example: 1=0 maps application universe 1 to Port-Address 0.</div>
+                  <div className="warning-row"><strong>NETWORK OUTPUT</strong><span>ArtDmx data will be sent by unicast to the configured target. Discovery and subscription checks are not implemented.</span></div>
+                  <label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(event) => setNetworkArmed(event.target.checked)} /><span>I have checked the target and universe mapping.</span></label>
+                </>}
+                {backend === "sacn" && <>
+                  <label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(event) => setSacnSource(event.target.value)} /></label>
+                  <label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(event) => setSacnMappings(event.target.value)} placeholder="1=1, 2=2, 3=3" /></label>
+                  <label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(event) => setSacnPriority(event.target.value)} /></label>
+                  <div className="mapping-hint">Application universe = E1.31 universe (1–63999).</div>
+                  <div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div>
+                  <label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(event) => setNetworkArmed(event.target.checked)} /><span>I have checked the source and universe mapping.</span></label>
+                </>}
+              </div>
+
+              <div className="output-controls">
+                <button className="action-button start" type="button" onClick={startSelectedOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button>
+                <button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running}>SEND TEST FRAME · U1</button>
+                <button className="action-button stop" type="button" onClick={stopOutput} disabled={busy || !output.running}>STOP OUTPUT</button>
+              </div>
+              {error && <div className="error-message"><strong>Application error</strong><span>{error}</span></div>}
+              {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
+            </section>
+
+            <aside className="monitor-panel">
+              <div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
+              <div className="monitor-state"><span>Output state</span><strong className={output.running ? "state-on" : ""}>{output.running ? "Active" : "Stopped"}</strong></div>
+              <div className="monitor-state"><span>Driver</span><strong>{output.running ? output.backend : "—"}</strong></div>
+              <div className="monitor-state"><span>Active universes</span><strong>{output.activeUniverses}</strong></div>
+              <div className="monitor-state"><span>Scheduler ticks</span><strong>{output.ticks.toLocaleString()}</strong></div>
+              <div className="monitor-state"><span>Frames submitted</span><strong>{output.framesSent.toLocaleString()}</strong></div>
+              <div className="monitor-state"><span>Frames received</span><strong>{output.framesReceived.toLocaleString()}</strong></div>
+              <div className="monitor-state"><span>Coalesced</span><strong>{output.framesCoalesced.toLocaleString()}</strong></div>
+              <div className="monitor-state"><span>Rejected</span><strong>{output.framesRejected.toLocaleString()}</strong></div>
+              <div className="monitor-state"><span>Send errors</span><strong className={output.sendErrors ? "state-error" : ""}>{output.sendErrors.toLocaleString()}</strong></div>
+              <div className="monitor-footnote">Counters describe scheduler/driver submissions, not independently verified light output.</div>
+            </aside>
+          </div>
+
+          <section className="universe-section">
+            <div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>
+            {output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}
           </section>
 
-          <footer className="workspace-footer"><span>OPEN DMX · NATIVE LIGHTING ENGINE</span><span>{output.running && output.backend !== "virtual-test" ? "LIVE NETWORK OUTPUT ENABLED" : "VIRTUAL OUTPUT DOES NOT SEND PHYSICAL DMX"}</span><span>v{runtime.version}</span></footer>
+          <footer className="status-bar"><span><i className={runtime.outputReady ? "lamp ready" : "lamp"} />{runtime.outputReady ? "NATIVE CORE CONNECTED" : "NATIVE CORE NOT READY"}</span><span>{output.running ? `OUTPUT ACTIVE · ${output.backend.toUpperCase()}` : "OUTPUT INACTIVE"}</span><span>{outputIsVirtual && output.running ? "VIRTUAL SESSION" : output.running ? "NETWORK / DEVICE SESSION" : "READY"}</span></footer>
         </main>
       </div>
     </div>
