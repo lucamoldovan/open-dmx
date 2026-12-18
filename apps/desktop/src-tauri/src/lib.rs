@@ -424,7 +424,7 @@ pub fn run() {
             get_runtime_status, start_virtual_output, start_artnet_output,
             start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
-            get_output_status, stop_output
+            list_serial_ports, start_enttec_pro_output, get_output_status, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");
