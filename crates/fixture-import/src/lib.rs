@@ -4,7 +4,8 @@
 //! Unsupported GDTF structures are reported as warnings rather than silently
 //! treated as if they were fully imported.
 
-use std::io::{Read, Seek};
+use std::io::{Cursor, Read, Seek};
+use serde::Serialize;
 
 use gdtf::{dmx_mode::DmxBreak, GdtfFile};
 use open_dmx_domain::{
@@ -12,27 +13,27 @@ use open_dmx_domain::{
     FixtureMode, FixtureProfile, ProfileSource, ProfileSourceFormat,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GdtfModeSummary {
     pub name: String,
     pub dmx_channel_count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GdtfFixtureSummary {
     pub manufacturer: String,
     pub model: String,
     pub modes: Vec<GdtfModeSummary>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GdtfImportReport {
     pub data_version: String,
     pub fixture_types: Vec<GdtfFixtureSummary>,
     pub warnings: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GdtfImportResult {
     pub data_version: String,
     pub profiles: Vec<FixtureProfile>,
