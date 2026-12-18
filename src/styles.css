@@ -101,3 +101,57 @@ td.last-error { white-space:normal; min-width:180px; }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
 }
+
+
+/* Functional workspaces: setup, patching and profile-driven programming. */
+.global-message{display:flex;align-items:flex-start;gap:12px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--console-border);font-size:10px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.global-message>span{flex:1}.global-message>strong{font:8px "Consolas",monospace;letter-spacing:.7px;white-space:nowrap}.global-message>button{margin-left:auto;border:0;background:transparent;color:inherit;font-size:17px;cursor:pointer}
+.global-message.is-error{border-color:#765655;border-left:2px solid var(--console-fault);background:#2b2222;color:#d7b1ae}
+.global-message.is-notice{border-color:#50665a;border-left:2px solid var(--console-good);background:#222a25;color:#b9d0bf}
+.setup-workspace,.control-workspace{display:flex;flex-direction:column;gap:13px;margin-top:15px;min-width:0}
+.console-panel{min-width:0;padding:15px 16px;border:1px solid var(--console-border);background:var(--console-panel)}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:11px;margin-bottom:12px;border-bottom:1px solid var(--console-border)}
+.panel-title h1,.panel-title h2{margin:4px 0 0;color:var(--console-text);font-size:15px;font-weight:550}
+.panel-title>span{color:#7d898e;font:8px "Consolas",monospace;letter-spacing:.65px;white-space:nowrap}
+.dirty-indicator{color:#d0ad78!important}.clean-indicator{color:#91b49b!important}
+.inline-form{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(280px,1.4fr);gap:12px}
+.inline-form label,.patch-form label{display:flex;flex-direction:column;gap:6px;color:#aab4b8;font-size:9px}
+.inline-form input,.patch-form input,.patch-form select,.hardware-grid select,.form-row select{width:100%;height:29px;padding:0 8px;border:1px solid #465056;background:#1e2427;color:#e0e5e7;font-size:10px;min-width:0}
+.button-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.subtle-copy{margin:10px 0 0;color:#7f8c91;font-size:9px;line-height:1.6}
+.file-button{position:relative;display:inline-flex;align-items:center;justify-content:center;height:29px;padding:0 12px;border:1px solid #668092;background:#3b4c55;color:#e5ecef;font:8px "Consolas",monospace;letter-spacing:.45px;cursor:pointer}
+.file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.profile-table,.console-panel table{overflow-x:auto}
+.selected-row{background:#303a3f}
+.console-panel tbody tr{cursor:pointer}
+.console-panel tbody tr:hover{background:#2c3438}
+.json-inspector{max-height:260px;overflow:auto;margin:12px 0 0;padding:10px;border:1px solid #3a4145;background:#1d2225;color:#aebdc3;font:9px/1.5 "Consolas",monospace}
+.patch-form{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(140px,1fr) 100px 110px auto;align-items:end;gap:9px;margin-bottom:12px}
+.text-button{border:0;background:transparent;color:#9daab0;font-size:9px;cursor:pointer}.text-button.danger{color:#d19a94}
+.hardware-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.hardware-grid h3,.fixture-list h3{margin:0 0 9px;color:#8f9ca2;font:8px "Consolas",monospace;letter-spacing:.7px}
+.hardware-grid select{margin-bottom:8px}
+.device-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #353d41;color:#aeb9bd;font-size:9px}
+.device-row strong{font:9px "Consolas",monospace;color:#d4dcdf}.device-row span{color:#829096;text-align:right}
+.control-layout{display:grid;grid-template-columns:205px minmax(0,1fr);min-height:360px}
+.fixture-list{padding-right:12px;border-right:1px solid var(--console-border)}
+.fixture-entry{display:flex;flex-direction:column;gap:4px;width:100%;padding:9px;border:0;border-left:2px solid transparent;background:transparent;color:#bdc7cb;text-align:left;cursor:pointer}
+.fixture-entry strong{font-size:10px;font-weight:550}.fixture-entry span{color:#839097;font:8px "Consolas",monospace}
+.fixture-entry:hover{background:#2a3236}.fixture-entry.selected{border-left-color:var(--console-focus);background:#303a3f;color:#e2e8ea}
+.programmer-area{min-width:0;padding-left:15px}
+.programmer-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--console-border)}
+.programmer-heading h2{margin:4px 0 0;font-size:14px;font-weight:550}.programmer-heading>span{color:#78868c;font:8px "Consolas",monospace}
+.channel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px;padding:12px 0}
+.channel-control{padding:10px;border:1px solid #3a4347;background:#22282b;min-width:0}
+.channel-top,.channel-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.channel-top strong{color:#d7dfe2;font-size:10px;font-weight:550}.channel-top span{color:#82949e;font:8px "Consolas",monospace}
+.channel-control input[type=range]{width:100%;margin:12px 0;accent-color:#91a9b5;cursor:pointer}
+.channel-bottom span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#87959b;font-size:8px}
+.channel-bottom input{width:72px;height:24px;padding:0 5px;border:1px solid #465056;background:#1b2124;color:#e1e6e8;text-align:right;font:10px "Consolas",monospace}
+.channel-offset{margin-top:7px;color:#6f7d83;font:8px "Consolas",monospace}
+.programmer-actions{padding-top:10px;border-top:1px solid var(--console-border)}
+.preview-output{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding:10px;border:1px solid #52675a;background:#202923;color:#a9c5b2;font:9px/1.6 "Consolas",monospace;overflow-wrap:anywhere}
+.preview-output strong{font-size:8px;letter-spacing:.7px}
+@media(max-width:1050px){.patch-form{grid-template-columns:repeat(2,minmax(0,1fr))}.patch-form .action-button{align-self:end}.inline-form{grid-template-columns:1fr 1.4fr}}
+@media(max-width:850px){.control-layout{grid-template-columns:155px minmax(0,1fr)}.hardware-grid{gap:12px}.inline-form{grid-template-columns:1fr}.programmer-area{padding-left:10px}}
+@media(max-width:620px){.control-layout{grid-template-columns:1fr}.fixture-list{display:flex;gap:5px;overflow-x:auto;padding:0 0 9px;border-right:0;border-bottom:1px solid var(--console-border)}.fixture-list h3{display:none}.fixture-entry{min-width:130px}.programmer-area{padding:12px 0 0}.patch-form{grid-template-columns:1fr 1fr}.hardware-grid{grid-template-columns:1fr}.panel-title{align-items:flex-start}}
