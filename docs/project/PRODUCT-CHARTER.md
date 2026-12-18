@@ -15,7 +15,7 @@ The project should reproduce functional capabilities and useful workflows, while
 - Organize fixtures into groups and spatial layouts.
 - Program and combine scenes predictably.
 - Create reusable effects and chases.
-- Output stable DMX data through explicitly supported hardware and network protocols.
+- Output stable DMX data through common USB interfaces and network protocols.
 - Operate shows live without accidentally damaging stored programming.
 - Synchronize playback to tempo, audio or supported external clocks.
 - Build timeline-based shows.
@@ -40,37 +40,52 @@ The project should reproduce functional capabilities and useful workflows, while
 
 The primary functional reference is [the Daslight 5 Functional Specification](../DASLIGHT-5-FUNCTIONAL-SPECIFICATION.md), based on the 77-page user manual reviewed for this project.
 
-The reference covers Setup, Control, Touch, fixtures, patching, scenes, effects, Super Scenes, synchronization, external mappings, visualizer, hardware management, standalone operation and project settings.
-
 The functional reference is not proof of proprietary implementation details. Where the manual is silent, behavior must be discussed, tested or explicitly marked as an Open DMX design decision.
 
 ## 5. Confirmed platform requirement
 
-The product is intended to support **Windows, macOS and Linux**. Cross-platform support is a product requirement, not merely a future possibility. The implementation and release process must include platform-specific packaging, testing and hardware compatibility validation.
+The product is intended to support Windows, macOS and Linux. Cross-platform support is a product requirement, not merely a future possibility.
 
 ## 6. Approved application architecture direction
 
-The approved technology stack is:
-
-- **React + TypeScript** for the user interface and interactive workspaces.
-- **Tauri 2** for packaging the desktop application on Windows, macOS and Linux.
+- **React + TypeScript** for the UI.
+- **Tauri 2** for the desktop application on Windows, macOS and Linux.
 - **Rust** for the native lighting engine, deterministic timing, project services and hardware/protocol integration.
 
-The main operator application is a desktop application, not a browser-only website. Its core lighting and DMX output functionality must work locally without requiring an internet connection.
+The main operator application is a desktop application and must work locally without requiring an internet connection. A browser-based Touch client is planned as an option for phones and tablets; its deployment, pairing and permission model remain open.
 
-A browser-based Touch client is planned as an option for phones and tablets. Its deployment model, pairing flow and permissions still need to be designed. It must connect securely to the same authoritative lighting engine.
+## 7. Confirmed DMX output scope
 
-The approved stack is a product-level decision; implementation details and hardware compatibility still require a repository audit and proof-of-concept validation.
+Open DMX must aim for broad support of common/basic USB-DMX interface families, not one vendor or one device. The initial compatibility targets include:
 
-## 7. Success criteria
+- ENTTEC DMX USB Pro and Pro Mk2 family.
+- ENTTEC Open DMX USB and compatible host-timed interfaces.
+- DMXKing interfaces where the exact model uses a supported/verified protocol.
+- Common FTDI serial devices where protocol compatibility is confirmed.
+- Additional known USB/libusb devices through dedicated drivers.
+
+Network output targets include **Art-Net 4** and **sACN / ANSI E1.31**.
+
+This does not promise compatibility with every anonymous USB-DMX clone. Device transport, firmware, timing, operating-system permissions and capabilities differ. Every advertised device must be tested and listed by exact model and supported OS. DMX input and RDM are separate capabilities and are not implied by output support.
+
+## 8. Success criteria
 
 A first usable release should allow an operator to:
 - Create and save a project.
 - Add fixture profiles and patch fixtures without address collisions.
 - Organize fixtures into groups.
 - Preview channel levels without physical hardware.
-- Output a programmed scene to a verified supported interface.
+- Output a programmed scene to virtual output and at least one verified real output path.
 - Create and trigger scenes with predictable merge/fade behavior.
 - Recover a saved project after closing and reopening the app.
 
-Later releases can add advanced effects, timeline programming, synchronization, external mappings, Touch and visualizer functionality.
+## 9. Research references
+
+- ENTTEC product documentation for [Open DMX USB](https://www.enttec.com/product/dmx-usb-interfaces/open-dmx-usb/) and [DMX USB Pro](https://www.enttec.com/product/dmx-usb-interfaces/dmx-usb-pro-professional-1u-usb-to-dmx512-converter/).
+- [ENTTEC USB interface input/output distinctions](https://support.enttec.com/dmx/usbdmx/usbdmx-input-output).
+- [Art-Net 4 background and specification](https://art-net.org.uk/background/).
+- [ANSI E1.31 / sACN standard](https://tsp.esta.org/tsp/documents/docs/ANSI_E1-31-2018.pdf).
+- [Open Lighting Architecture supported protocols and USB devices](https://docs.openlighting.org/ola/doc/latest/).
+- [OLA USB serial device support](https://docs.openlighting.org/ola/conf/ola-usbserial.conf.html).
+
+These sources inform the product requirements; they do not establish that Open DMX has implemented or tested the listed integrations.
