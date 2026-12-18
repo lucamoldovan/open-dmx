@@ -264,6 +264,7 @@ fn resolve_artnet_broadcast(
         .find(|interface| {
             interface.is_up
                 && !interface.is_loopback
+                && !interface.is_point_to_point
                 && interface.ipv4_addresses.iter().any(|address| address.ip == interface_ip)
         })
         .ok_or_else(|| format!("IPv4 address {interface_ip} is not assigned to an active non-loopback interface"))?;
@@ -304,7 +305,7 @@ fn validate_artnet_discovery_interface(
     let address = selected.ipv4_addresses.iter()
         .find(|address| address.ip == interface_ip)
         .ok_or_else(|| format!("IPv4 address {interface_ip} disappeared from the selected interface"))?;
-    if broadcast_ip != Ipv4Addr::BROADCAST && address.broadcast != Some(broadcast_ip) {
+    if address.broadcast != Some(broadcast_ip) {
         return Err(format!(
             "Broadcast address {broadcast_ip} does not match the OS-reported broadcast for {interface_ip}"
         ));
@@ -323,7 +324,6 @@ fn discover_artnet(
         .map_err(|error| format!("Invalid interface IPv4 address: {error}"))?;
     let interfaces = list_local_network_interfaces()?;
     let broadcast_ip = resolve_artnet_broadcast(interface_ip, broadcast_ip.as_deref(), &interfaces)?;
-    let interfaces = list_local_network_interfaces()?;
     validate_artnet_discovery_interface(interface_ip, broadcast_ip, &interfaces)?;
     let config = ArtNetDiscoveryConfig {
         interface_ip,
