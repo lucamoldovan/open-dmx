@@ -6,6 +6,37 @@ use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputD
 use sacn::source::SacnSource;
 use uuid::Uuid;
 
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalNetworkInterface {
+    pub name: String,
+    pub index: Option<u32>,
+    pub ipv4_addresses: Vec<Ipv4Addr>,
+    pub is_loopback: bool,
+}
+
+/// Enumerate host interfaces with IPv4 addresses for explicit operator selection.
+pub fn list_local_network_interfaces() -> Result<Vec<LocalNetworkInterface>, String> {
+    let interfaces = sacn::interface::network_interfaces()
+        .map_err(|error| format!("Could not enumerate network interfaces: {error:?}"))?;
+    Ok(interfaces.into_iter().filter_map(|interface| {
+        let ipv4_addresses = interface.addrs.into_iter().filter_map(|address| match address {
+            IpAddr::V4(ip) => Some(ip),
+            IpAddr::V6(_) => None,
+        }).collect::<Vec<_>>();
+        if ipv4_addresses.is_empty() {
+            return None;
+        }
+        let is_loopback = ipv4_addresses.iter().all(Ipv4Addr::is_loopback);
+        Some(LocalNetworkInterface {
+            name: interface.name,
+            index: interface.index,
+            ipv4_addresses,
+            is_loopback,
+        })
+    }).collect())
+}
+
 pub const SACN_MIN_UNIVERSE: u16 = 1;
 pub const SACN_MAX_UNIVERSE: u16 = 63_999;
 
