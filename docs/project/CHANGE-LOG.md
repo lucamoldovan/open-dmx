@@ -163,3 +163,13 @@
 - Art-Net output now rejects empty universe mappings.
 - Exposed the optional sACN interface IPv4 through the Tauri start command. Existing callers can omit it to retain the default interface selection.
 - Latest changes are awaiting cross-platform CI run [50266959237](https://github.com/lucamoldovan/open-dmx/actions/runs/50266959237). No real sACN receiver interoperability is claimed.
+
+
+## 2026-12-18 — Backend project, import and fixture-preview services
+- Added native Tauri commands to validate, load and atomically save project documents using the versioned project crate.
+- Added native GDTF archive import from bytes, returning canonical fixture profiles and importer warnings.
+- Added a side-effect-free fixture render preview command that returns complete 512-slot universe frames without an active output backend; the existing render-and-submit path continues to use atomic multi-universe queue insertion.
+- Hardened persisted project validation against universe 0 and schema-version integer overflow, with regression tests.
+- Added a stable sACN CID stored in the application config directory with an atomic first-write and reused through `SacnSource::with_cid_v4` / `with_cid_ip`; tests cover reuse and invalid stored identity handling.
+- sACN interface selection remains explicit; per-universe unicast routing is still open.
+- Cross-platform CI run [50267549744](https://github.com/lucamoldovan/open-dmx/actions/runs/50267549744) is pending; none of these latest changes are marked Tested until it passes.
