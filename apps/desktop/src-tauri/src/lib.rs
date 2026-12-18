@@ -1,7 +1,9 @@
-use std::{collections::BTreeMap, net::{Ipv4Addr, SocketAddr}, sync::Mutex};
+use std::{collections::BTreeMap, io::Cursor, net::{Ipv4Addr, SocketAddr}, path::Path, sync::Mutex};
 
 use open_dmx_domain::{DmxFrame, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
 use open_dmx_engine::{compile_universe_frames, FixtureControl};
+use open_dmx_project::{load_project, save_project_atomic, ProjectDocument};
+use open_dmx_fixture_import::{import_gdtf, GdtfImportResult};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
 use open_dmx_output_sacn::{SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
@@ -225,6 +227,39 @@ fn render_and_submit_fixture_controls(
     Ok(universes)
 }
 
+
+
+#[tauri::command]
+fn validate_project_document(document: ProjectDocument) -> Result<(), String> {
+    document.validate().map_err(|error| format!("Project validation failed: {error:?}"))
+}
+
+#[tauri::command]
+fn load_project_document(path: String) -> Result<ProjectDocument, String> {
+    if path.trim().is_empty() {
+        return Err("Project path must not be empty".into());
+    }
+    load_project(Path::new(&path)).map_err(|error| format!("Could not load project: {error:?}"))
+}
+
+#[tauri::command]
+fn save_project_document(path: String, document: ProjectDocument) -> Result<(), String> {
+    if path.trim().is_empty() {
+        return Err("Project path must not be empty".into());
+    }
+    save_project_atomic(Path::new(&path), &document)
+        .map_err(|error| format!("Could not save project: {error:?}"))
+}
+
+#[tauri::command]
+fn import_gdtf_archive(bytes: Vec<u8>, file_name: Option<String>) -> Result<GdtfImportResult, String> {
+    if bytes.is_empty() {
+        return Err("GDTF archive is empty".into());
+    }
+    import_gdtf(Cursor::new(bytes), file_name.as_deref())
+        .map_err(|error| format!("GDTF import failed: {}", error.0))
+}
+
 #[tauri::command]
 fn get_output_status(state: State<'_, AppState>) -> OutputStatus {
     state.output.lock().ok()
@@ -247,7 +282,9 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, discover_artnet, submit_dmx_frame, render_and_submit_fixture_controls, get_output_status, stop_output
+            start_sacn_output, discover_artnet, submit_dmx_frame, render_and_submit_fixture_controls,
+            validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
+            get_output_status, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");
