@@ -93,3 +93,8 @@
 ## 2026-12-18 — Art-Net target validation
 - Restricted the current Art-Net UDP adapter to IPv4 targets because its socket binds to an IPv4 local endpoint.
 - Added validation for IPv6 target rejection; Art-Net target remains unicast UDP/6454.
+
+## 2026-12-18 — CI dependency correction
+- The first GDTF conversion build exposed a missing local dependency declaration from `fixture-import` to the canonical domain crate; added it explicitly.
+- Removed an unused legacy-schema struct field after schema-version dispatch had already validated the version.
+- Re-running the full cross-platform workspace checks; additional compiler feedback is still pending.

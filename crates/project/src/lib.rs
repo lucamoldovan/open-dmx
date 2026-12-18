@@ -97,7 +97,6 @@ impl ProjectDocument {
 
 #[derive(Deserialize)]
 struct ProjectV0 {
-    schema_version: u32,
     project_id: String,
     name: String,
     #[serde(default)]
