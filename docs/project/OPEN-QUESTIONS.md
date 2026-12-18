@@ -25,7 +25,8 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] Explicit protocol universe mapping; Art-Net ArtDmx configured unicast.
 - [x] Implement bounded ArtPoll polling and response collection on an explicitly selected interface/broadcast address; Tauri command added, CI pending.
 - [x] Add native local IPv4 interface inventory; frontend selection remains pending.
-- [ ] Calculate directed-broadcast addresses from interface netmasks and validate live node lifecycle on real Art-Net hardware.
+- [x] Include OS-reported IPv4 netmask and broadcast metadata in the native interface inventory.
+- [ ] Wire interface selection into the UI and validate live node lifecycle on real Art-Net hardware.
 - [ ] Implement Art-Net subscription-aware routing and diagnostics.
 - [ ] Validate directed-broadcast address selection and UDP/6454 socket binding across Windows, macOS and Linux; the API currently requires caller-supplied IPv4 addresses.
 - [x] Add optional explicit IPv4 interface binding for sACN multicast output; cross-platform CI and real network tests pending.
