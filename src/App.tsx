@@ -155,9 +155,28 @@ export default function App() {
     invoke("validate_project_document", { document: next }).then(() => { updateProject(next); setSelectedPatch(nextPatch.id); setFixtureName(`${profile.model} ${next.patches.length}`); }).catch((e: unknown) => setError(errorText(e)));
   }
   function removePatch(id: string) {
-    if (!project || !window.confirm("Remove this fixture patch?")) return;
-    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id) });
+    if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
+    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })) });
     if (selectedPatch === id) setSelectedPatch("");
+    setGroupMembers((members) => members.filter((patchId) => patchId !== id));
+  }
+  function createFixtureGroup() {
+    if (!project) { setError("Create or open a project first."); return; }
+    const name = groupName.trim();
+    if (!name) { setError("Enter a name for the fixture group."); return; }
+    if (!groupMembers.length) { setError("Select at least one patched fixture for this group."); return; }
+    const group: FixtureGroup = { id: crypto.randomUUID(), name, patch_ids: [...new Set(groupMembers)] };
+    updateProject({ ...project, fixture_groups: [...project.fixture_groups, group] });
+    setSelectedGroup(group.id); setGroupName("New group"); setGroupMembers([]);
+  }
+  function updateGroupMembers(groupId: string, patchId: string, checked: boolean) {
+    if (!project) return;
+    updateProject({ ...project, fixture_groups: project.fixture_groups.map((g) => g.id !== groupId ? g : { ...g, patch_ids: checked ? [...new Set([...g.patch_ids, patchId])] : g.patch_ids.filter((id) => id !== patchId) }) });
+  }
+  function removeFixtureGroup(groupId: string) {
+    if (!project || !window.confirm("Delete this fixture group? Fixtures themselves will remain patched.")) return;
+    updateProject({ ...project, fixture_groups: project.fixture_groups.filter((g) => g.id !== groupId) });
+    if (selectedGroup === groupId) setSelectedGroup("");
   }
   const selectedPatchData = project?.patches.find((p) => p.id === selectedPatch);
   const selectedProfile = project?.fixture_profiles.find((p) => p.id === selectedPatchData?.profile_id);
