@@ -31,7 +31,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | Scheduler failure isolation and diagnostics | Tested | Fault-injection tests pass; per-universe counters exposed through native status and Overview UI (latest UI CI pending) |
 | Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation passed in run 50260506383; network interoperability remains pending |
 | Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |
-| Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller supplies interface/broadcast IPv4; service/Tauri tests await CI |
+| Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller selects interface IPv4; Tauri resolves OS-reported broadcast metadata and rejects mismatched overrides; new tests await CI |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
 | Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, optional explicit IPv4 interface binding, persistent CID and network-output arming; CI/interoperability pending |
 | Output | USB buffered serial | In progress | ENTTEC DMX USB Pro single-port widget protocol encoder and serial driver added; no physical hardware verification yet |
