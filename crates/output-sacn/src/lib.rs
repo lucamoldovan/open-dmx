@@ -5,7 +5,6 @@ use open_dmx_domain::{DmxFrame, UniverseId};
 use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit};
 use sacn::source::SacnSource;
 use uuid::Uuid;
-use uuid::Uuid;
 
 pub const SACN_MIN_UNIVERSE: u16 = 1;
 pub const SACN_MAX_UNIVERSE: u16 = 63_999;
