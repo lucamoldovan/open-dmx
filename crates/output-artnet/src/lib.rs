@@ -41,7 +41,10 @@ impl ArtNetConfig {
             return Err("at least one Art-Net universe mapping is required".into());
         }
         let mut seen = BTreeSet::new();
-        for address in self.universe_map.values() {
+        for (application_universe, address) in &self.universe_map {
+            if application_universe.0 == 0 {
+                return Err("application universe IDs start at 1".into());
+            }
             if *address > 0x7fff { return Err(format!("Art-Net Port-Address {address} exceeds 15 bits")); }
             if !seen.insert(*address) { return Err(format!("duplicate Art-Net Port-Address {address}")); }
         }
@@ -103,7 +106,11 @@ impl OutputDriver for ArtNetOutput {
         let packet = encode_artdmx(address, sequence, self.config.physical, &frame).map_err(OutputError::DriverFault)?;
         let socket = self.socket.as_ref().ok_or(OutputError::NotRunning)?;
         match socket.send_to(&packet, self.config.target) {
-            Ok(bytes) if bytes == packet.len() => Ok(()),
+            Ok(bytes) if bytes == packet.len() => {
+                self.state = DriverState::Running;
+                self.last_error = None;
+                Ok(())
+            },
             Ok(bytes) => {
                 let message = format!("incomplete Art-Net datagram: sent {bytes} of {} bytes", packet.len());
                 self.last_error = Some(message.clone());
@@ -152,6 +159,13 @@ mod tests {
         assert!(unspecified.validate().unwrap_err().contains("unicast"));
         let multicast = ArtNetConfig { target: "239.1.2.3:6454".parse().unwrap(), universe_map: BTreeMap::from([(UniverseId(1), 0)]), physical: 0, use_sequence: false };
         assert!(multicast.validate().unwrap_err().contains("unicast"));
+        let zero_app_universe = ArtNetConfig {
+            target: "127.0.0.1:6454".parse().unwrap(),
+            universe_map: BTreeMap::from([(UniverseId(0), 0)]),
+            physical: 0,
+            use_sequence: false,
+        };
+        assert!(zero_app_universe.validate().unwrap_err().contains("start at 1"));
         let ipv6 = ArtNetConfig { target: "[::1]:6454".parse().unwrap(), universe_map: BTreeMap::new(), physical: 0, use_sequence: false };
         assert!(ipv6.validate().unwrap_err().contains("IPv4"));
         assert!(encode_artdmx(0x8000, 0, 0, &DmxFrame::new()).is_err());
