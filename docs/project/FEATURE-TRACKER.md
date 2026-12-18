@@ -92,3 +92,6 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - No frontend build or native runtime validation is claimed yet: assistant-side clone/build was blocked by unavailable DNS/network access; GitHub Actions run status must be checked. FE-03–FE-09 remain unimplemented.
 
 - FE-03 Manual DMX surface first pass: Implemented, validation pending. Added 16 paged banks of 32 channels with 8-bit slider/numeric editing, local staging and explicit full-512-slot submission to an active output backend. UI warns that this full frame can overwrite fixture-programmer values in the selected universe. No merge/mixer semantics are claimed.
+
+- FE-02 follow-up: added selection of multiple logical GDTF attributes on a shared physical channel; each logical value is tracked independently in the programmer model. Validation pending.
+- FE-04 first pass: fixture groups are persisted in project JSON, validated in Rust, editable in Setup and selectable as programmer filters. Validation pending.
