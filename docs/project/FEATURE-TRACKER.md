@@ -19,13 +19,15 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |
 | Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; frontend file selection and latest cross-platform CI pending |
 | Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |
-| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; UI file-dialog integration and latest cross-platform CI pending |\n| Persistence | Project input hardening | In progress | Rejects universe 0 and schema-version integer overflow; new tests await CI |
+| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; UI file-dialog integration and latest cross-platform CI pending |
+| Persistence | Project input hardening | In progress | Rejects universe 0 and schema-version integer overflow; new tests await CI |
 | Persistence | Atomic project save | Tested | Same-directory tempfile save and replacement test passed on Linux, Windows and macOS CI |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
 | Output | Virtual backend | Tested | In-memory backend and Tauri Overview bridge compile/tests pass; local desktop runtime still pending |
 | Output | Output scheduler | Tested | Dedicated thread, monotonic ticks, coalescing, universe cap, per-universe counters and failure-isolation tests pass on all CI platforms |
 | Output | Atomic multi-universe batch submission | In progress | Whole-batch capacity preflight and all-or-nothing pending-frame updates added; tests await CI |
-| Engine | Fixture-to-DMX frame compiler | In progress | Profile validation, patch overlap checks, explicit logical-channel controls, 8/16-bit MSB-first encoding and universe isolation; tests await CI |\n| Engine | Offline fixture-frame preview command | In progress | Returns complete rendered 512-slot frames without requiring an active output backend; CI pending |
+| Engine | Fixture-to-DMX frame compiler | In progress | Profile validation, patch overlap checks, explicit logical-channel controls, 8/16-bit MSB-first encoding and universe isolation; tests await CI |
+| Engine | Offline fixture-frame preview command | In progress | Returns complete rendered 512-slot frames without requiring an active output backend; CI pending |
 | Output | Scheduler failure isolation and diagnostics | Tested | Fault-injection tests pass; per-universe counters exposed through native status and Overview UI (latest UI CI pending) |
 | Output | Art-Net ArtDmx packet encoding | Tested | 512-slot packet encoder and protocol field tests pass; IPv4/unicast validation passed in run 50260506383; network interoperability remains pending |
 | Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |
