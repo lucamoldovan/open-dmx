@@ -23,7 +23,7 @@
 - `crates/output-virtual`: in-memory output backend.
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
 - `crates/output-artnet`: ArtDmx packet encoder, unicast UDP output adapter, ArtPoll/ArtPollReply codec and bounded explicit-interface discovery service.
-- `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
+- `crates/output-sacn`: ANSI E1.31-2018 sender adapter.\n- `crates/network-interfaces`: protocol-neutral OS interface inventory, IPv4/netmask/broadcast metadata and link state.
 - `crates/output-enttec-pro`: single-universe buffered ENTTEC DMX USB Pro serial-widget output driver.
 - `apps/desktop/src-tauri`: desktop bridge for output lifecycle, Art-Net discovery, local interface inventory, fixture rendering, project validation/load/atomic-save and GDTF archive import. It also persists the stable sACN source CID. The UI/file-dialog integration is still pending. The native bridge exposes a side-effect-free fixture-frame preview command, returning complete 512-slot frames without requiring an active output backend.
 
