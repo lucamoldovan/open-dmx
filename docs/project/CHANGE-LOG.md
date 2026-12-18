@@ -148,4 +148,10 @@
 - Added an atomic multi-universe scheduler submission API. Capacity is preflighted for the complete batch before any pending frame is changed, preventing partial queue insertion on capacity rejection.
 - Added a Tauri command to render fixture controls and submit all resulting universe frames through the batch API.
 - Added unit tests for discovery configuration bounds, fixture rendering, address/value validation and atomic scheduler batch behavior. These latest changes have not yet passed CI; do not treat them as verified until the new cross-platform run completes.
-\n\n## 2026-12-18 — Native project and GDTF backend boundary\n- Added Tauri commands to validate project documents, load projects through the versioned decoder and save projects through the existing atomic-write path.\n- Added a native GDTF import command accepting archive bytes and returning canonical fixture profiles plus warnings. Import result structures now derive serialization for the Tauri boundary.\n- Kept file-dialog/UI integration out of this backend slice; the JSON project codec remains a development format, not a finalized public container.\n- Cross-platform CI run [50266413599](https://github.com/lucamoldovan/open-dmx/actions/runs/50266413599) was triggered for the native integration changes; results are pending.\n
+
+
+## 2026-12-18 — Native project and GDTF backend boundary
+- Added Tauri commands to validate project documents, load projects through the versioned decoder and save projects through the existing atomic-write path.
+- Added a native GDTF import command accepting archive bytes and returning canonical fixture profiles plus warnings. Import result structures now derive serialization for the Tauri boundary.
+- Kept file-dialog/UI integration out of this backend slice; the JSON project codec remains a development format, not a finalized public container.
+- Cross-platform CI run [50266413599](https://github.com/lucamoldovan/open-dmx/actions/runs/50266413599) was triggered for the native integration changes; results are pending.
