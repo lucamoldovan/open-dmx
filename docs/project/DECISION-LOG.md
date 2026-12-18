@@ -119,3 +119,11 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Rationale:** Preserves the physical-versus-logical distinction needed for faithful GDTF conversion and fixture personality behavior.
 - **Trade-offs:** Programmer resolution and active logical-channel selection semantics still need to be designed.
 - **Consequences:** GDTF mapping must retain all logical channels and report any physical-channel resolutions or relationships not represented by the current 8/16-bit model.
+
+
+## D-015 — Hybrid frontend workspace shell
+- **Date:** 2026-12-18
+- **Status:** Accepted — approved by project owner
+- **Decision:** Use a hybrid console layout: compact global top bar, persistent left workspace rail and flexible central work area.
+- **Rationale:** Keeps project/output context available while giving task workspaces enough room for dense professional controls.
+- **Consequences:** Workspace switching must not stop playback/output. Only implemented workflows may be interactive; planned workspaces remain clearly unavailable. Use the accepted visual language in `docs/project/FRONTEND-UX-DESIGN.md`.
