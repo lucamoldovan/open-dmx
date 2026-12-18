@@ -235,3 +235,13 @@
 - Refined operational hover/focus/active states, numeric telemetry alignment, warning/fault cues and the narrow-window layout.
 - Kept the existing native output commands and honest capability boundaries unchanged. Setup, Control, Show Builder and Touch remain unavailable until their workflows are implemented.
 - Frontend build and cross-platform desktop validation are pending CI for this commit.
+
+
+## 2026-12-18 — Cross-platform interface and output fault audit
+- Replaced unsupported `if-addrs` metadata calls with the `netdev` interface provider, preserving link state, interface index, point-to-point detection and MAC metadata needed by Art-Net discovery.
+- Hardened Art-Net unicast destination validation and application-universe mapping; transport send failures now transition the driver to Faulted.
+- Hardened sACN application-universe validation and fault reporting; successful transport sends restore the driver to Running.
+- ENTTEC USB Pro serial write failures now fault and release the serial handle instead of appearing healthy; stopped/faulted drivers no longer report unchanged frames as successful writes.
+- Scheduler status now follows driver recovery, and the native bridge distinguishes a connected core from an active output session.
+- The Overview test-frame action now targets the first configured application universe rather than always assuming universe 1.
+- Cross-platform CI is required before this audit increment can be marked tested. No physical fixture or network interoperability is claimed.
