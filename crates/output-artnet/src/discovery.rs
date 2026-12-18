@@ -5,6 +5,7 @@
 //! live endpoint selection belong to the discovery service/UI integration.
 
 use std::net::Ipv4Addr;
+use serde::Serialize;
 
 pub const ARTPOLL_PACKET_LENGTH: usize = 14;
 pub const ARTPOLL_REPLY_MIN_LENGTH: usize = 207;
@@ -27,7 +28,7 @@ pub fn encode_artpoll() -> [u8; ARTPOLL_PACKET_LENGTH] {
 
 /// A decoded ArtPollReply. Output Port-Addresses are derived from the node's
 /// NetSwitch, SubSwitch and SwOut fields; input ports are intentionally omitted.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ArtNetNode {
     /// Node IP reported in the packet, falling back to the UDP source IP when
     /// the reported address is 0.0.0.0.
