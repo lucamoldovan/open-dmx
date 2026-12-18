@@ -195,3 +195,14 @@ td.last-error { white-space:normal; min-width:180px; }
 @media(max-width:850px){.fixture-group-row{grid-template-columns:1fr auto}.fixture-group-row .group-edit-members{grid-column:1/-1;grid-row:2}}
 
 .logical-channel-select{width:100%;height:24px;margin-top:8px;padding:0 6px;border:1px solid #465056;background:#1e2427;color:#bdc9ce;font-size:8px}
+
+
+.scene-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.scene-toolbar label{display:flex;flex-direction:column;gap:5px;color:#aab4b8;font-size:9px}
+.scene-toolbar input,.scene-toolbar select{height:29px;min-width:145px;padding:0 8px;border:1px solid #465056;background:#1e2427;color:#e0e5e7;font-size:10px}
+.scene-list{display:flex;flex-direction:column;margin-top:12px}
+.scene-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #353d41}
+.scene-row.selected{background:#293236}
+.scene-row>button:first-child{display:flex;flex:1;flex-direction:column;gap:4px;padding:9px;border:0;background:transparent;color:#d4dde0;text-align:left;cursor:pointer}
+.scene-row strong{font-size:10px;font-weight:550}.scene-row span{color:#7f8e94;font:8px "Consolas",monospace}
+.scene-row>.text-button{margin-right:10px}
