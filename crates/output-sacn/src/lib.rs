@@ -5,36 +5,61 @@ use open_dmx_domain::{DmxFrame, UniverseId};
 use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit};
 use sacn::source::SacnSource;
 use uuid::Uuid;
+use if_addrs::{IfAddr, IfOperStatus};
 
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalIpv4Address {
+    pub ip: Ipv4Addr,
+    pub netmask: Ipv4Addr,
+    pub broadcast: Option<Ipv4Addr>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalNetworkInterface {
     pub name: String,
     pub index: Option<u32>,
-    pub ipv4_addresses: Vec<Ipv4Addr>,
+    pub ipv4_addresses: Vec<LocalIpv4Address>,
     pub is_loopback: bool,
+    pub is_up: bool,
+    pub is_point_to_point: bool,
+    pub mac_address: Option<String>,
 }
 
-/// Enumerate host interfaces with IPv4 addresses for explicit operator selection.
+/// Enumerate host interfaces with IPv4 addresses, including their subnet masks
+/// and directed-broadcast addresses for explicit Art-Net interface selection.
 pub fn list_local_network_interfaces() -> Result<Vec<LocalNetworkInterface>, String> {
-    let interfaces = sacn::interface::network_interfaces()
-        .map_err(|error| format!("Could not enumerate network interfaces: {error:?}"))?;
-    Ok(interfaces.into_iter().filter_map(|interface| {
-        let ipv4_addresses = interface.addrs.into_iter().filter_map(|address| match address {
-            IpAddr::V4(ip) => Some(ip),
-            IpAddr::V6(_) => None,
-        }).collect::<Vec<_>>();
-        if ipv4_addresses.is_empty() {
-            return None;
+    let interfaces = if_addrs::get_if_addrs()
+        .map_err(|error| format!("Could not enumerate network interfaces: {error}"))?;
+    let mut grouped: BTreeMap<String, LocalNetworkInterface> = BTreeMap::new();
+
+    for interface in interfaces {
+        let is_loopback = interface.is_loopback();
+        let is_up = interface.oper_status == IfOperStatus::Up;
+        let is_point_to_point = interface.is_p2p();
+        let index = interface.index;
+        let mac_address = interface.mac_addr().map(|address| address.to_string());
+        let name = interface.name;
+
+        if let IfAddr::V4(address) = interface.addr {
+            let entry = grouped.entry(name.clone()).or_insert_with(|| LocalNetworkInterface {
+                name,
+                index,
+                ipv4_addresses: Vec::new(),
+                is_loopback,
+                is_up,
+                is_point_to_point,
+                mac_address,
+            });
+            entry.ipv4_addresses.push(LocalIpv4Address {
+                ip: address.ip,
+                netmask: address.netmask,
+                broadcast: address.broadcast,
+            });
         }
-        let is_loopback = ipv4_addresses.iter().all(Ipv4Addr::is_loopback);
-        Some(LocalNetworkInterface {
-            name: interface.name,
-            index: interface.index,
-            ipv4_addresses,
-            is_loopback,
-        })
-    }).collect())
+    }
+
+    Ok(grouped.into_values().collect())
 }
 
 pub const SACN_MIN_UNIVERSE: u16 = 1;
