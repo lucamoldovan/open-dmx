@@ -62,3 +62,10 @@
 ## 2026-12-18 — Failure isolation and persistence replacement tests
 - Added scheduler fault-injection coverage proving a failing universe is reported while another universe continues to be sent.
 - Added a project persistence test that creates a file and atomically replaces an existing project file. Cross-platform CI will validate OS-specific behavior.
+
+## 2026-12-18 — Virtual output connected to desktop
+- Added Tauri commands to start/stop the virtual output scheduler, submit a complete 512-slot frame and retrieve scheduler diagnostics.
+- Connected the Overview workspace to those commands with explicit Start, Send Test Frame and Stop actions.
+- Added display-only telemetry polling; the UI does not schedule DMX frames.
+- The UI labels this as virtual/test output and explicitly states that no physical DMX signal or network packets are sent.
+- Native desktop runtime verification is pending CI and local application testing.

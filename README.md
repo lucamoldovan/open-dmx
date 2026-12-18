@@ -10,9 +10,9 @@ Open DMX is a cross-platform DMX lighting-control application inspired by the fu
 The application is local-first and must work offline. The UI never owns DMX timing or writes directly to hardware.
 
 ## Current development state
-The `feat/desktop-foundation` branch contains the initial frontend/Tauri shell, Rust domain and project model, output scheduler, virtual backend, Art-Net ArtDmx adapter, sACN adapter and GDTF inspection boundary.
+The `feat/desktop-foundation` branch contains the initial frontend/Tauri shell, Rust domain and project model, output scheduler, virtual backend, Art-Net ArtDmx adapter, sACN adapter and GDTF inspection boundary. The Overview workspace can start the virtual backend, submit a test frame and inspect scheduler telemetry.
 
-These are active prototypes awaiting CI and interoperability validation. Art-Net discovery, full GDTF-to-canonical mapping, USB drivers, operator workspaces and physical hardware support are not complete.
+These are active prototypes awaiting CI and interoperability validation. The virtual backend is software-only and never emits a physical DMX signal. Art-Net discovery, full GDTF-to-canonical mapping, USB drivers, operator workspaces and physical hardware support are not complete.
 
 ## Run locally
 Prerequisites: Node.js 22+, Rust 1.88+, and platform-specific Tauri 2 development dependencies.

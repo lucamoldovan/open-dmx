@@ -20,7 +20,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Persistence | Versioned project document | In progress | Schema 1 and schema 0 migration prototype |
 | Persistence | Atomic project save | In progress | tempfile same-directory persist; cross-platform replacement tests pending |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
-| Output | Virtual backend | In progress | In-memory backend; CI pending |
+| Output | Virtual backend | In progress | In-memory backend connected to Tauri Overview; native runtime test pending |
 | Output | Output scheduler | In progress | Dedicated thread, monotonic ticks, coalescing, universe cap and diagnostics |
 | Output | Scheduler failure isolation | In progress | Per-universe error recording; fault injection tests pending |
 | Output | Art-Net ArtDmx packet encoding | In progress | 512-slot packet encoder and protocol field tests |

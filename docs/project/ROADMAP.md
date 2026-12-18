@@ -14,6 +14,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Cross-platform CI workflow.
 - [ ] Validate latest full workspace on Windows, macOS and Linux.
 - [ ] Validate native Tauri launch and frontend-to-Rust bridge.
+- [x] Connect the Overview workspace to safe virtual-output start, frame submit, status and stop commands.
 - [ ] Commit reproducible npm/Cargo lockfiles.
 - [ ] Decide repository license before public distribution.
 

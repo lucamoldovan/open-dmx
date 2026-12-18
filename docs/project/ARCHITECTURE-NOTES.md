@@ -23,7 +23,7 @@
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
 - `crates/output-artnet`: ArtDmx packet encoder and unicast UDP output adapter.
 - `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
-- `apps/desktop/src-tauri`: desktop bridge and native app shell.
+- `apps/desktop/src-tauri`: desktop bridge, native app shell and safe virtual-output commands for start/submit/status/stop.
 
 ## Output scheduler contract
 The scheduler owns its driver on a dedicated Rust thread. Producers submit complete 512-slot frames keyed by application `UniverseId`.

@@ -16,6 +16,7 @@ impl Default for DmxFrame {
 
 impl DmxFrame {
     pub fn new() -> Self { Self::default() }
+    pub fn from_slots(slots: [u8; DMX_SLOTS_PER_UNIVERSE]) -> Self { Self(slots) }
     pub fn slots(&self) -> &[u8; DMX_SLOTS_PER_UNIVERSE] { &self.0 }
     pub fn get(&self, address: u16) -> Option<u8> {
         address.checked_sub(1).map(usize::from).and_then(|index| self.0.get(index).copied())
@@ -30,10 +31,7 @@ impl DmxFrame {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PatchAddress {
-    start: u16,
-    footprint: u16,
-}
+pub struct PatchAddress { start: u16, footprint: u16 }
 
 impl PatchAddress {
     pub fn new(start: u16, footprint: u16) -> Result<Self, AddressError> {
@@ -64,14 +62,8 @@ impl ChannelResolution {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ChannelFunction {
-    pub name: String,
-    pub dmx_min: u16,
-    pub dmx_max: u16,
-}
+pub struct ChannelFunction { pub name: String, pub dmx_min: u16, pub dmx_max: u16 }
 
-/// A semantic/logical attribute carried by a physical DMX channel.
-/// Multiple logical channels can share one physical DMX channel and are mutually exclusive.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureLogicalChannel {
     pub attribute: String,
@@ -79,7 +71,6 @@ pub struct FixtureLogicalChannel {
     pub functions: Vec<ChannelFunction>,
 }
 
-/// One physical DMX channel. Offsets are zero-based and ordered from coarse/MSB to fine/LSB.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureChannel {
     pub name: String,
@@ -89,22 +80,14 @@ pub struct FixtureChannel {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FixtureMode {
-    pub name: String,
-    pub footprint: u16,
-    pub channels: Vec<FixtureChannel>,
-}
+pub struct FixtureMode { pub name: String, pub footprint: u16, pub channels: Vec<FixtureChannel> }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProfileSourceFormat { Gdtf, Native }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProfileSource {
-    pub format: ProfileSourceFormat,
-    pub file_name: Option<String>,
-    pub data_version: Option<String>,
-}
+pub struct ProfileSource { pub format: ProfileSourceFormat, pub file_name: Option<String>, pub data_version: Option<String> }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureProfile {
@@ -126,20 +109,10 @@ pub struct FixturePatch {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProfileValidationError {
-    MissingProfileId,
-    MissingManufacturer,
-    MissingModel,
-    NoModes,
-    MissingModeName,
-    DuplicateModeName(String),
-    InvalidFootprint(String),
-    MissingChannelName(String),
-    InvalidChannelOffsets(String),
-    DuplicateChannelSlot(u16),
-    MissingLogicalChannels(String),
-    MissingChannelAttribute(String),
-    DefaultOutOfRange(String),
-    InvalidFunctionRange(String),
+    MissingProfileId, MissingManufacturer, MissingModel, NoModes, MissingModeName,
+    DuplicateModeName(String), InvalidFootprint(String), MissingChannelName(String),
+    InvalidChannelOffsets(String), DuplicateChannelSlot(u16), MissingLogicalChannels(String),
+    MissingChannelAttribute(String), DefaultOutOfRange(String), InvalidFunctionRange(String),
 }
 
 impl FixtureProfile {
@@ -152,43 +125,23 @@ impl FixtureProfile {
         let mut mode_names = std::collections::BTreeSet::new();
         for mode in &self.modes {
             if mode.name.trim().is_empty() { return Err(ProfileValidationError::MissingModeName); }
-            if !mode_names.insert(mode.name.to_lowercase()) {
-                return Err(ProfileValidationError::DuplicateModeName(mode.name.clone()));
-            }
-            if mode.footprint == 0 || mode.footprint > 512 {
-                return Err(ProfileValidationError::InvalidFootprint(mode.name.clone()));
-            }
+            if !mode_names.insert(mode.name.to_lowercase()) { return Err(ProfileValidationError::DuplicateModeName(mode.name.clone())); }
+            if mode.footprint == 0 || mode.footprint > 512 { return Err(ProfileValidationError::InvalidFootprint(mode.name.clone())); }
 
             let mut used_slots = std::collections::BTreeSet::new();
             for channel in &mode.channels {
-                if channel.name.trim().is_empty() {
-                    return Err(ProfileValidationError::MissingChannelName(mode.name.clone()));
-                }
-                if channel.offsets.len() != channel.resolution.byte_count() {
-                    return Err(ProfileValidationError::InvalidChannelOffsets(channel.name.clone()));
-                }
+                if channel.name.trim().is_empty() { return Err(ProfileValidationError::MissingChannelName(mode.name.clone())); }
+                if channel.offsets.len() != channel.resolution.byte_count() { return Err(ProfileValidationError::InvalidChannelOffsets(channel.name.clone())); }
                 for offset in &channel.offsets {
-                    if *offset >= mode.footprint {
-                        return Err(ProfileValidationError::InvalidChannelOffsets(channel.name.clone()));
-                    }
-                    if !used_slots.insert(*offset) {
-                        return Err(ProfileValidationError::DuplicateChannelSlot(*offset));
-                    }
+                    if *offset >= mode.footprint { return Err(ProfileValidationError::InvalidChannelOffsets(channel.name.clone())); }
+                    if !used_slots.insert(*offset) { return Err(ProfileValidationError::DuplicateChannelSlot(*offset)); }
                 }
-                if channel.logical_channels.is_empty() {
-                    return Err(ProfileValidationError::MissingLogicalChannels(channel.name.clone()));
-                }
+                if channel.logical_channels.is_empty() { return Err(ProfileValidationError::MissingLogicalChannels(channel.name.clone())); }
                 for logical in &channel.logical_channels {
-                    if logical.attribute.trim().is_empty() {
-                        return Err(ProfileValidationError::MissingChannelAttribute(channel.name.clone()));
-                    }
-                    if logical.default_value > channel.resolution.maximum() {
-                        return Err(ProfileValidationError::DefaultOutOfRange(channel.name.clone()));
-                    }
+                    if logical.attribute.trim().is_empty() { return Err(ProfileValidationError::MissingChannelAttribute(channel.name.clone())); }
+                    if logical.default_value > channel.resolution.maximum() { return Err(ProfileValidationError::DefaultOutOfRange(channel.name.clone())); }
                     for function in &logical.functions {
-                        if function.dmx_min > function.dmx_max
-                            || function.dmx_max > channel.resolution.maximum()
-                        {
+                        if function.dmx_min > function.dmx_max || function.dmx_max > channel.resolution.maximum() {
                             return Err(ProfileValidationError::InvalidFunctionRange(channel.name.clone()));
                         }
                     }
@@ -202,52 +155,35 @@ impl FixtureProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     fn profile() -> FixtureProfile {
         FixtureProfile {
-            id: "acme-wash".into(),
-            manufacturer: "ACME".into(),
-            model: "Wash 100".into(),
-            source: None,
-            modes: vec![FixtureMode {
-                name: "16-channel".into(),
-                footprint: 4,
-                channels: vec![
-                    FixtureChannel {
-                        name: "Dimmer".into(), offsets: vec![0], resolution: ChannelResolution::EightBit,
-                        logical_channels: vec![FixtureLogicalChannel {
-                            attribute: "Dimmer".into(), default_value: 0, functions: vec![],
-                        }],
-                    },
-                    FixtureChannel {
-                        name: "Pan".into(), offsets: vec![1, 2], resolution: ChannelResolution::SixteenBit,
-                        logical_channels: vec![
-                            FixtureLogicalChannel { attribute: "Pan".into(), default_value: 32768, functions: vec![] },
-                            FixtureLogicalChannel { attribute: "PanFineControl".into(), default_value: 0, functions: vec![] },
-                        ],
-                    },
-                ],
-            }],
+            id: "acme-wash".into(), manufacturer: "ACME".into(), model: "Wash 100".into(), source: None,
+            modes: vec![FixtureMode { name: "16-channel".into(), footprint: 4, channels: vec![
+                FixtureChannel { name: "Dimmer".into(), offsets: vec![0], resolution: ChannelResolution::EightBit,
+                    logical_channels: vec![FixtureLogicalChannel { attribute: "Dimmer".into(), default_value: 0, functions: vec![] }] },
+                FixtureChannel { name: "Pan".into(), offsets: vec![1, 2], resolution: ChannelResolution::SixteenBit,
+                    logical_channels: vec![
+                        FixtureLogicalChannel { attribute: "Pan".into(), default_value: 32768, functions: vec![] },
+                        FixtureLogicalChannel { attribute: "PanFineControl".into(), default_value: 0, functions: vec![] },
+                    ] },
+            ] }],
         }
     }
-
-    #[test]
-    fn validates_eight_and_sixteen_bit_channel_layouts_and_multiple_logical_channels() {
+    #[test] fn validates_eight_sixteen_bit_and_multiple_logical_channels() {
         assert!(profile().validate().is_ok());
         assert_eq!(profile().modes[0].channels[1].logical_channels.len(), 2);
     }
-
-    #[test]
-    fn rejects_overlapping_physical_channel_slots() {
-        let mut item = profile();
-        item.modes[0].channels[1].offsets[0] = 0;
+    #[test] fn rejects_overlapping_physical_channel_slots() {
+        let mut item = profile(); item.modes[0].channels[1].offsets[0] = 0;
         assert!(matches!(item.validate(), Err(ProfileValidationError::DuplicateChannelSlot(0))));
     }
-
-    #[test]
-    fn rejects_16_bit_channel_with_only_one_offset() {
-        let mut item = profile();
-        item.modes[0].channels[1].offsets = vec![1];
+    #[test] fn rejects_16_bit_channel_with_one_offset() {
+        let mut item = profile(); item.modes[0].channels[1].offsets = vec![1];
         assert!(matches!(item.validate(), Err(ProfileValidationError::InvalidChannelOffsets(_))));
+    }
+    #[test] fn frame_can_be_created_from_complete_slot_array() {
+        let mut slots = [0u8; DMX_SLOTS_PER_UNIVERSE]; slots[0] = 42; slots[511] = 255;
+        let frame = DmxFrame::from_slots(slots);
+        assert_eq!(frame.get(1), Some(42)); assert_eq!(frame.get(512), Some(255));
     }
 }

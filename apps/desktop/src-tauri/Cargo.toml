@@ -13,5 +13,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 open-dmx-domain = { path = "../../../crates/domain" }
+open-dmx-output-scheduler = { path = "../../../crates/output-scheduler" }
+open-dmx-output-virtual = { path = "../../../crates/output-virtual" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
