@@ -25,3 +25,4 @@ open-dmx-project = { path = "../../../crates/project" }
 open-dmx-fixture-import = { path = "../../../crates/fixture-import" }
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
+open-dmx-output-enttec-pro = { path = "../../../crates/output-enttec-pro" }
