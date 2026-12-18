@@ -6,12 +6,19 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 
 ## Product and platform
 
-- [ ] Which operating systems must the first release support?
-- [ ] Is the primary app a native desktop app, a web app wrapped as desktop, or something else?
-- [ ] Is a close visual recreation of Daslight important, or is workflow/functional fidelity the priority?
+- [x] Windows, macOS and Linux are target platforms.
+- [x] The primary product is a desktop application built with web UI technology and a native backend.
+- [ ] Is close visual recreation of Daslight important, or is workflow/functional fidelity the priority?
 - [ ] Which Daslight features are mandatory for the first usable release?
 - [ ] Which features can be deferred to later releases?
 - [ ] Is the application intended for one operator/computer, or should multi-computer show control be supported?
+
+## Approved technology direction
+
+- [x] React + TypeScript for the interface, Tauri 2 for the desktop shell and Rust for the native core.
+- [ ] Validate Tauri webview rendering consistency on Windows, macOS and Linux with a small UI prototype.
+- [ ] Validate Rust access to the first target DMX interface(s) on each intended OS.
+- [ ] Decide whether the Touch client should be served by the desktop app or run as a separately deployed web client.
 
 ## DMX hardware and protocols
 
@@ -28,7 +35,6 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [ ] Should the initial Control workspace prioritize scene banks, programmer controls or both?
 - [ ] Which scene types are required for the first usable show?
 - [ ] How close should scene trigger/edit interactions follow Daslight?
-- [ ] Should Touch be a separate web client or an embedded/responsive part of the application?
 - [ ] Is a 3D visualizer a required long-term goal or optional?
 
 ## Engineering and release
@@ -46,15 +52,3 @@ When a question is answered:
 2. Update the product charter, roadmap or architecture notes if affected.
 3. Update the feature tracker where scope/status changes.
 4. Record the change in [Change Log](CHANGE-LOG.md).
-
-
-## Resolved product requirements
-
-- [x] Windows, macOS and Linux are all target platforms.
-
-## Stack proposal awaiting approval
-
-- [ ] Approve or reject React + TypeScript for the interface, Tauri 2 for the desktop shell and Rust for the native core.
-- [ ] Decide whether the Touch client should be served by the desktop app or run as a separately deployed web client.
-- [ ] Validate Tauri webview rendering consistency on Windows, macOS and Linux with a small UI prototype.
-- [ ] Validate Rust access to the first target DMX interface(s) on each intended OS.
