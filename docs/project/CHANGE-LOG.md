@@ -173,3 +173,11 @@
 - Added a stable sACN CID stored in the application config directory with an atomic first-write and reused through `SacnSource::with_cid_v4` / `with_cid_ip`; tests cover reuse and invalid stored identity handling.
 - sACN interface selection remains explicit; per-universe unicast routing is still open.
 - Cross-platform CI run [50267549744](https://github.com/lucamoldovan/open-dmx/actions/runs/50267549744) is pending; none of these latest changes are marked Tested until it passes.
+
+
+## 2026-12-18 — Network inventory and stable sACN identity
+- Added a native local-network inventory API exposing interface name, OS index, IPv4 addresses and loopback status, using the network-interface support already present in the sACN dependency.
+- Added a Tauri command for the future interface selector. The UI is intentionally unchanged.
+- Added stable sACN CID persistence in the desktop app config directory. The identity is created once, written through a synced temporary file with no-clobber semantics, validated on later starts and passed into the sACN source constructor. Invalid stored IDs produce an explicit error instead of silently creating a new identity.
+- sACN output now uses the same persisted CID whether it binds to the OS-selected interface or a specifically selected local IPv4 address.
+- Latest native changes are awaiting cross-platform CI; no live network interoperability is claimed.
