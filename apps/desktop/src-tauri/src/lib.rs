@@ -8,6 +8,7 @@ use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscover
 use open_dmx_output_sacn::{list_local_network_interfaces, SacnConfig, SacnOutput};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
+use open_dmx_output_enttec_pro::{EnttecProConfig, EnttecProOutput};
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
 use uuid::Uuid;
