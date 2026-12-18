@@ -217,11 +217,22 @@ fn start_sacn_output(
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct NetworkIpv4AddressResponse {
+    ip: String,
+    netmask: String,
+    broadcast: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct NetworkInterfaceResponse {
     name: String,
     index: Option<u32>,
-    ipv4_addresses: Vec<String>,
+    ipv4_addresses: Vec<NetworkIpv4AddressResponse>,
     is_loopback: bool,
+    is_up: bool,
+    is_point_to_point: bool,
+    mac_address: Option<String>,
 }
 
 #[tauri::command]
@@ -230,8 +241,15 @@ fn list_network_interfaces() -> Result<Vec<NetworkInterfaceResponse>, String> {
         .map(|interfaces| interfaces.into_iter().map(|interface| NetworkInterfaceResponse {
             name: interface.name,
             index: interface.index,
-            ipv4_addresses: interface.ipv4_addresses.into_iter().map(|ip| ip.to_string()).collect(),
+            ipv4_addresses: interface.ipv4_addresses.into_iter().map(|address| NetworkIpv4AddressResponse {
+                ip: address.ip.to_string(),
+                netmask: address.netmask.to_string(),
+                broadcast: address.broadcast.map(|value| value.to_string()),
+            }).collect(),
             is_loopback: interface.is_loopback,
+            is_up: interface.is_up,
+            is_point_to_point: interface.is_point_to_point,
+            mac_address: interface.mac_address,
         }).collect())
 }
 
