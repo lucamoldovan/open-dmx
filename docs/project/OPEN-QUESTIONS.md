@@ -27,7 +27,7 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [ ] Add OS network-interface enumeration/selection and validate live node lifecycle on real Art-Net hardware.
 - [ ] Implement Art-Net subscription-aware routing and diagnostics.
 - [ ] Validate directed-broadcast address selection and UDP/6454 socket binding across Windows, macOS and Linux; the API currently requires caller-supplied IPv4 addresses.
-- [ ] Validate sACN multicast, unicast, interface binding, CID persistence and keep-alive behavior.
+- [x] Add optional explicit IPv4 interface binding for sACN multicast output; cross-platform CI and real network tests pending.\n- [ ] Validate per-universe sACN unicast destinations, persistent source CID and keep-alive behavior.
 - [ ] What universe-count/frame-rate combination can be guaranteed after benchmarks?
 - [ ] Which output error conditions should fault the entire endpoint versus only one universe?
 - [ ] What operator confirmation and recovery workflow should be used after endpoint loss?
