@@ -23,7 +23,7 @@
 - `crates/output-virtual`: in-memory output backend.
 - `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
 - `crates/output-artnet`: ArtDmx packet encoder, unicast UDP output adapter, ArtPoll/ArtPollReply codec and bounded explicit-interface discovery service.
-- `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
+- `crates/output-sacn`: ANSI E1.31-2018 sender adapter.\n- `crates/output-enttec-pro`: single-universe buffered ENTTEC DMX USB Pro serial-widget output driver.
 - `apps/desktop/src-tauri`: desktop bridge for output lifecycle, Art-Net discovery, local interface inventory, fixture rendering, project validation/load/atomic-save and GDTF archive import. It also persists the stable sACN source CID. The UI/file-dialog integration is still pending. The native bridge exposes a side-effect-free fixture-frame preview command, returning complete 512-slot frames without requiring an active output backend.
 
 ## Output scheduler contract
@@ -116,6 +116,14 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - Project JSON remains the development codec and the final public project container/extension is still undecided. The UI/file-dialog integration is deliberately deferred to the frontend phase.
 - The new Tauri commands and serialization boundary are awaiting cross-platform CI; successful compilation does not establish native desktop runtime or real fixture-corpus compatibility.
 
+
+
+### USB — ENTTEC DMX USB Pro (first buffered serial prototype)
+The first USB adapter is deliberately narrow: one configured serial port mapped to one application universe, targeting the ENTTEC DMX USB Pro 70304 buffered widget protocol. The driver opens the selected serial port at the documented virtual-COM setting, sends Label 0x06 messages with a 513-byte payload (Null START Code plus 512 slots), and closes the serial handle on stop. It does not claim support for ENTTEC Open DMX USB, Pro Mk2 dual-port mode, or generic FTDI devices.
+
+The native bridge exposes serial-port enumeration and a physical-output start command with a second native-side confirmation. The driver does not inject a blackout on stop; the correct hold/blackout behavior is still an explicit rig-policy question. The serial-port library is configured without its default libudev feature to avoid adding a runtime libudev dependency, though Linux port-enumeration metadata may be reduced. Packet codec tests do not establish device compatibility; hardware tests across all three desktop OSes remain required.
+
+References: [ENTTEC DMX USB Pro API specification](https://cdn.enttec.com/pdf/assets/70304/70304_DMX_USB_PRO_API.pdf), [ENTTEC DMX USB Pro product specifications](https://www.enttec.com/product/dmx-usb-interfaces/dmx-usb-pro-professional-1u-usb-to-dmx512-converter/), [serialport 4.7.3 documentation](https://docs.rs/serialport/4.7.3/serialport/).
 
 ## Project persistence hardening
 - Project validation rejects application universe ID 0, even when a patch has been deserialized from JSON.
