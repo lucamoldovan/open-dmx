@@ -253,3 +253,12 @@
 - Added a sequenced frontend completion plan with explicit acceptance criteria and an implementation/audit gate for every vertical slice.
 - Confirmed FE-01 as the first implementation slice: project lifecycle, fixture profile library, GDTF import, fixture patching, network interface/discovery UI and USB port selection.
 - This commit is documentation and workstream setup only; no frontend feature is claimed as implemented by it.
+
+
+## 2026-12-19 — Functional frontend implementation pass
+- Added active Setup and Control workspaces, replacing disabled navigation entries for those implemented slices.
+- Wired project lifecycle, validation, GDTF import, fixture patching, hardware inventory and Art-Net discovery to existing native Tauri commands.
+- Wired profile-driven fixture controls to offline rendering and explicit live submission.
+- Added ENTTEC DMX USB Pro output selection and a clear protocol distinction from unsupported ENTTEC Open DMX USB.
+- Added UI states for unsaved project changes, importer warnings, output confirmation, preview-only rendering and backend errors.
+- Validation remains pending; no build/test pass is claimed until CI or local execution confirms it.
