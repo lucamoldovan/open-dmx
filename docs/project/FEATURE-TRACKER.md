@@ -8,7 +8,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 |---|---|---|---|
 | Foundation | React + TypeScript frontend | In progress | Frontend CI build passed in earlier run |
 | Foundation | Tauri 2 shell / Rust bridge | In progress | Virtual-output bridge compiled/tested on all CI platforms; network commands in current CI; local desktop launch/runtime pending |
-| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; run 50266024834 passed frontend plus Linux/Windows; macOS queued. Latest sACN interface binding, native project/GDTF commands and ENTTEC USB Pro driver await run 50268762298 |
+| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; run 50266024834 passed frontend plus Linux/Windows; macOS queued. Latest network inventory, stable sACN CID, project/GDTF commands and ENTTEC USB Pro driver await run 50269629049 |
 | Foundation | Reproducible lockfiles | Implemented | `package-lock.json` and `Cargo.lock` generated/committed; CI uses npm ci and cargo --locked |
 | Foundation | Repository license | Blocked | Owner decision required |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
