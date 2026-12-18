@@ -8,10 +8,10 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 
 - [x] Windows, macOS and Linux are target platforms.
 - [x] The primary product is a desktop application built with web UI technology and a native backend.
-- [ ] Is close visual recreation of Daslight important, or is workflow/functional fidelity the priority?
+- [x] Functional/workflow fidelity takes priority over pixel-identical visual recreation.
 - [ ] Which Daslight features are mandatory for the first usable release?
 - [ ] Which features can be deferred to later releases?
-- [ ] Is the application intended for one operator/computer, or should multi-computer show control be supported?
+- [x] First release is single-computer / single-operator; multi-computer show control is deferred.
 
 ## Approved technology direction
 
@@ -28,10 +28,10 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [ ] Which exact USB-DMX adapter models can we physically test first?
 - [ ] Which models should be in the first public compatibility list?
 - [ ] Which USB/libusb devices beyond the common serial families are worth implementing?
-- [ ] Is DMX input required in the first release, and through which hardware?
-- [ ] Is RDM required in the first release, and through which hardware?
+- [x] First release prioritizes DMX output; input is deferred.
+- [x] RDM is deferred from the first release.
 - [ ] What should output do on device disconnect or application crash?
-- [ ] What is the desired initial universe-count/performance target?
+- [ ] What exact universe-count and frame-rate target above four universes should be guaranteed and benchmarked?
 
 ## Workflow and user experience
 
@@ -44,7 +44,8 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 ## Engineering and release
 
 - [ ] What project file format should Open DMX use?
-- [ ] Which fixture profile sources/formats should be supported?
+- [x] Use an internal canonical fixture-profile model and support GDTF import.
+- [ ] Which GDTF version/features and external fixture-profile sources should be supported first?
 - [ ] What is the preferred installer/update experience?
 - [ ] What level of automated test and hardware-in-the-loop coverage is expected?
 - [ ] What performance/latency targets should be measured and published?
@@ -56,3 +57,11 @@ When a question is answered:
 2. Update the product charter, roadmap or architecture notes if affected.
 3. Update the feature tracker where scope/status changes.
 4. Record the change in [Change Log](CHANGE-LOG.md).
+
+## Newly resolved first-release decisions
+
+- [x] Prioritize functional/workflow fidelity over exact visual recreation.
+- [x] Single-computer / single-operator first release; defer multi-computer show control.
+- [x] DMX output first; defer DMX input and RDM.
+- [x] Internal canonical fixture-profile model with GDTF import.
+- [x] Support more than four universes from the initial architecture; exact guaranteed count/performance target remains open for benchmarking.
