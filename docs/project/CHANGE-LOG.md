@@ -75,3 +75,6 @@
 - Preserved multiple logical channels per physical channel, defaults and function ranges.
 - Added explicit warnings/skips for unsupported breaks, widths, geometry/resource metadata, channel sets, relations, macros and snap/fade metadata.
 - Full GDTF coverage and fixture-corpus validation remain open.
+
+## 2026-12-18 — GDTF importer warning completeness
+- Added explicit warnings for mode geometry selection and DMX channel initial-function selection, which the current canonical model does not preserve.

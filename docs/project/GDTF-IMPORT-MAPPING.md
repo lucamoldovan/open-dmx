@@ -14,6 +14,7 @@ The importer lives in `crates/fixture-import` and uses the `gdtf` 0.3 parser beh
 | DataVersion | ProfileSource data version | Recorded as parser-formatted version string |
 | DMXMode | FixtureMode | Name retained |
 | DMXChannel with DMXBreak 1 | FixtureChannel | Other breaks and Overwrite are skipped with warnings |
+| DMXChannel Name | FixtureChannel name | Geometry/attribute name is retained as a flattened channel name |
 | DMXChannel Offset | FixtureChannel offsets | One-based GDTF relative addresses become zero-based canonical offsets |
 | 1 offset / 2 offsets | 8-bit / 16-bit resolution | Other widths are skipped with warnings |
 | LogicalChannel Attribute | FixtureLogicalChannel attribute | Multiple logical channels on one physical channel are retained |
@@ -36,7 +37,7 @@ The importer emits warnings for:
 - Channel-function custom names, physical resources, wheels, emitters, filters, color spaces, gamuts, DMX profiles and mode masters.
 - Fixture thumbnails, models, physical descriptions and other GDTF package resources.
 
-Unsupported content must never be silently represented as complete. A profile that fails canonical validation is skipped and reported.
+Explicit initial-function selection is also warned because the current canonical model does not yet retain it. Unsupported content must never be silently represented as complete. A profile that fails canonical validation is skipped and reported.
 
 ## Import acceptance tests still required
 - A curated fixture corpus from multiple manufacturers and fixture categories.

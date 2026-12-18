@@ -123,6 +123,12 @@ fn convert_fixture_type(
         let mut channels = Vec::new();
         let mut footprint = 0u16;
 
+        if source_mode.geometry.is_some() {
+            warnings.push(format!(
+                "{} / {}: mode-level geometry selection is not represented yet.",
+                fixture.short_name, mode_name
+            ));
+        }
         if !source_mode.relations.is_empty() || !source_mode.ft_macros.is_empty() {
             warnings.push(format!(
                 "{} / {}: GDTF relations or fixture macros are not represented yet.",
@@ -239,6 +245,12 @@ fn convert_fixture_type(
             }
 
             let channel_name = source_channel.name().to_string();
+            if source_channel.initial_function.is_some() {
+                warnings.push(format!(
+                    "{} / {} / {}: explicit initial-function selection is not preserved yet.",
+                    fixture.short_name, mode_name, channel_name
+                ));
+            }
             footprint = footprint.max(offsets.iter().copied().max().unwrap_or(0) + 1);
             channels.push(FixtureChannel {
                 name: channel_name,
