@@ -184,3 +184,12 @@ The following frontend surfaces are not yet implemented: project lifecycle, Setu
 - Control supports capturing current programmer state, recalling snapshots into the programmer (no transmission), deleting snapshots, and then using the existing explicit preview/live-submit actions.
 - This is scene storage and programmer recall only. Timed playback, fade, priority and HTP/LTP merge semantics are **not implemented** because no native playback engine exists yet.
 - Added Rust round-trip and invalid-reference tests for groups and scenes. These tests are written but not executed in this environment.
+
+
+### FE-07 / FE-08 first implementation pass — 2026-12-19
+- Added persistent show cues referencing saved scene snapshots, with order, duration and fade values. Rust validation checks cue IDs, scene references and timing bounds; a round-trip/invalid-timing test was added.
+- Added a Show Builder UI for adding cues, renaming, reordering, adjusting duration/fade and removing cues. This is a saved sequence editor only; timed cue playback is not available until the native playback engine is implemented.
+- Added local Touch pages with scene buttons, page/button editing and a large touch-friendly trigger grid. Pages and button-to-scene references are persisted and validated in Rust.
+- Touch triggers default to programmer recall only. Immediate live triggering requires a separate explicit arm confirmation and an active healthy output backend. Remote Touch networking is not implemented.
+- Audit correction: the native FixtureControl contract uses camelCase serde names. The frontend now sends `patchId`, `channelIndex` and `logicalChannelIndex` for render/submit calls; saved project snapshots continue using the project's snake_case JSON fields.
+- Validation remains pending. CI is queued for commit `663f8cd940763e4362e692cd78c1bbb2fd8ef4ec`; no build/test result is claimed until it completes.
