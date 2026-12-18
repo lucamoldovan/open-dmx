@@ -158,3 +158,11 @@ The following frontend surfaces are not yet implemented: project lifecycle, Setu
 - Project JSON structs use the existing Rust serde shape; native round-trip testing is still required on Windows/macOS/Linux.
 - The current programmer exposes the first logical channel per physical channel. Multi-logical-channel selector UI and more complete attribute editing are still required.
 - Fixture groups, programmer clear/capture semantics, scene model, playback priorities/fades, effect engine, timeline persistence and Touch page model are not yet present in the backend and remain explicit blockers for their respective stages.
+
+
+### FE-03 first implementation pass — 2026-12-19
+- Added a paged 512-slot manual DMX surface (16 banks of 32 channels) with slider and numeric entry.
+- Values remain local until the operator explicitly submits the complete 512-slot frame.
+- Added a full-frame overwrite warning and explicit acknowledgement; submission is disabled unless an output backend is active.
+- This is a direct single-universe manual surface, not a merge layer with fixture programmer or future playback sources. It can overwrite that universe's complete frame by design.
+- FE-03 remains Implemented — validation pending; FE-04–FE-09 remain planned.
