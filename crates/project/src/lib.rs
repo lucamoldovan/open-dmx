@@ -64,6 +64,12 @@ impl ProjectDocument {
             if patch.id.trim().is_empty() || !patch_ids.insert(patch.id.as_str()) {
                 return Err(ProjectError::InvalidProject(format!("missing or duplicate fixture patch ID: {}", patch.id)));
             }
+            if patch.universe.0 == 0 {
+                return Err(ProjectError::InvalidProject(format!(
+                    "patch {} uses universe 0; application universe IDs start at 1",
+                    patch.id
+                )));
+            }
             let profile = profiles.get(patch.profile_id.as_str())
                 .ok_or_else(|| ProjectError::InvalidProject(format!("patch {} references missing profile {}", patch.id, patch.profile_id)))?;
             let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name)
@@ -110,8 +116,10 @@ struct ProjectV0 {
 pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| ProjectError::Serialization(error.to_string()))?;
-    let version = value.get("schema_version").and_then(serde_json::Value::as_u64)
-        .ok_or_else(|| ProjectError::Serialization("missing numeric schema_version".into()))? as u32;
+    let raw_version = value.get("schema_version").and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| ProjectError::Serialization("missing numeric schema_version".into()))?;
+    let version = u32::try_from(raw_version)
+        .map_err(|_| ProjectError::Serialization("schema_version exceeds the supported integer range".into()))?;
 
     let document = match version {
         CURRENT_SCHEMA_VERSION => serde_json::from_value(value)
@@ -221,6 +229,26 @@ mod tests {
     fn rejects_unknown_future_schema() {
         let future = br#"{ "schema_version": 99 }"#;
         assert_eq!(decode_project(future), Err(ProjectError::UnsupportedSchemaVersion(99)));
+    }
+
+
+    #[test]
+    fn rejects_zero_based_universe_ids_in_persisted_projects() {
+        let mut document = sample();
+        document.patches[0].universe = UniverseId(0);
+        assert!(matches!(
+            document.validate(),
+            Err(ProjectError::InvalidProject(message)) if message.contains("universe 0")
+        ));
+    }
+
+    #[test]
+    fn rejects_schema_versions_that_overflow_the_supported_integer_type() {
+        let invalid = br#"{ "schema_version": 4294967296 }"#;
+        assert!(matches!(
+            decode_project(invalid),
+            Err(ProjectError::Serialization(message)) if message.contains("integer range")
+        ));
     }
 
     #[test]
