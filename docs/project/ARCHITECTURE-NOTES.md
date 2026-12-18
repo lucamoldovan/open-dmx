@@ -45,7 +45,7 @@ The in-memory backend stores the latest full frame per application universe. It 
 ### Art-Net 4
 The adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured IPv4 unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected.
 
-The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement enforced again by the native command. ArtPoll discovery, subscriptions and node management are not implemented. A configured target is not evidence that a node has subscribed or that a fixture received the data.
+The Overview workspace and Tauri bridge expose explicit target/mapping configuration and a mandatory network-output acknowledgement enforced again by the native command. The `discovery` module currently provides an ArtPoll packet encoder and ArtPollReply parser, including reported output Port-Addresses and node identity. It is a packet codec only: no socket lifecycle, interface selection, reply collection, subscription-aware routing or UI discovery workflow exists yet. A configured target is not evidence that a node has subscribed or that a fixture received the data.
 
 ### sACN / E1.31
 The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable.
@@ -92,7 +92,7 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - The frontend build and full Rust workspace tests/checks passed on Ubuntu, Windows and macOS in CI run [50258420826](https://github.com/lucamoldovan/open-dmx/actions/runs/50258420826).
 - Reproducible `package-lock.json` and `Cargo.lock` are now committed; the expanded CI workflow uses `npm ci` and `cargo --locked`.
 - That run verified the domain, project schema/migration/atomic replacement, scheduler coalescing/failure isolation, virtual backend and virtual-output Tauri bridge.
-- Later commits add GDTF profile conversion, Art-Net/sACN Tauri commands, native network confirmation and per-universe UI telemetry; those changes are awaiting a separate green CI run.
+- Expanded CI run [50260506383](https://github.com/lucamoldovan/open-dmx/actions/runs/50260506383) passed lockfile generation, frontend build, Rust workspace tests and Rust workspace checks on Ubuntu, Windows and macOS. This includes GDTF conversion, Art-Net/sACN Tauri commands, native network confirmation, per-universe telemetry and the ArtPoll packet codec.
 - Live Art-Net node and sACN receiver interoperability tests remain pending.
 - GDTF import corpus validation remains pending.
 - USB hardware/firmware/OS matrix and disconnect tests remain pending.
