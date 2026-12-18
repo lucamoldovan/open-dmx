@@ -17,13 +17,15 @@ Questions remain open until discussed, validated or tested. Do not silently assu
 - [x] React + TypeScript, Tauri 2 and Rust.
 - [ ] Validate Tauri webview rendering, native bridge and installers on all target OSes.
 - [ ] Decide repository license and release-signing policy.
-- [ ] Commit reproducible npm and Cargo lockfiles.
+- [x] Commit reproducible npm and Cargo lockfiles; CI consumes them with `npm ci` and `cargo --locked`.
 
 ## Output and performance
 - [x] Output-first; DMX input and RDM deferred.
 - [x] Art-Net 4 and sACN/E1.31 are product targets.
 - [x] Explicit protocol universe mapping; Art-Net ArtDmx configured unicast.
-- [ ] Complete ArtPoll discovery and Art-Net subscription-aware routing.
+- [ ] Implement interface-aware directed-broadcast ArtPoll polling, response collection and node lifecycle. The packet codec exists; live discovery is not yet implemented.
+- [ ] Implement Art-Net subscription-aware routing and diagnostics.
+- [ ] Select and validate Art-Net directed-broadcast address calculation and socket binding per network interface.
 - [ ] Validate sACN multicast, unicast, interface binding, CID persistence and keep-alive behavior.
 - [ ] What universe-count/frame-rate combination can be guaranteed after benchmarks?
 - [ ] Which output error conditions should fault the entire endpoint versus only one universe?
