@@ -507,6 +507,14 @@ mod tests {
             resolve_artnet_broadcast(Ipv4Addr::new(192, 168, 1, 10), None, &interfaces).unwrap(),
             Ipv4Addr::new(192, 168, 1, 255)
         );
+        assert_eq!(
+            resolve_artnet_broadcast(
+                Ipv4Addr::new(192, 168, 1, 10),
+                Some("255.255.255.255"),
+                &interfaces,
+            ).unwrap(),
+            Ipv4Addr::BROADCAST
+        );
     }
 
     #[test]
