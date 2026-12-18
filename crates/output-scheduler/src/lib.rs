@@ -246,6 +246,13 @@ fn run_worker<D: OutputDriver>(driver: &mut D, shared: &Shared, frame_interval: 
                 Ok(()) => {
                     let mut state = shared.lock();
                     state.stats.frames_sent = state.stats.frames_sent.saturating_add(1);
+                    let health = driver.health();
+                    if health.state == DriverState::Running {
+                        state.stats.driver_state = DriverState::Running;
+                        if health.last_error.is_none() {
+                            state.stats.last_error = None;
+                        }
+                    }
                     let item = state.stats.per_universe.entry(universe).or_default();
                     item.frames_sent = item.frames_sent.saturating_add(1);
                     item.last_error = None;
