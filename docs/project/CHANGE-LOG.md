@@ -117,3 +117,8 @@
 ## 2026-12-18 — Art-Net IPv4 validation CI fix
 - Cross-platform CI caught that the IPv6 rejection test had been added before the corresponding validation branch was committed.
 - Added the missing IPv4-only validation to ArtNetConfig; the Windows failure is fixed in source and the cross-platform suite is being rerun.
+
+## 2026-12-18 — Reproducible dependency lockfile workflow
+- Added a CI lockfile-preparation job that generates npm/Cargo lockfiles when absent or stale, uploads them for the same workflow run and commits updated lockfiles to feature branches.
+- Frontend and Rust CI jobs now consume the generated lockfiles and use `npm ci` / `cargo --locked`.
+- This removes the need for a local package-registry connection to produce the initial lockfiles.
