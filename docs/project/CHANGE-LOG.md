@@ -269,3 +269,7 @@
 - Added logical-attribute selection for fixture channels with multiple GDTF logical channels.
 
 - Added persistent, validated scene snapshots with capture/recall/delete workflows. Recalling a scene restores programmer values only; no timed playback engine is implied.
+
+- Added Show Builder cue sequence editor with persistent order, scene references, duration and fade metadata. Timed playback is explicitly not connected.
+- Added local Touch page builder and touch-friendly scene trigger surface with explicit live-output arming. Remote Touch control remains unavailable.
+- Corrected fixture programmer/Touch command payload serialization to match the native engine's camelCase FixtureControl contract.
