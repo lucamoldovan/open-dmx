@@ -267,3 +267,5 @@
 
 - Added persisted fixture groups with native project validation, membership editing and Control workspace filtering.
 - Added logical-attribute selection for fixture channels with multiple GDTF logical channels.
+
+- Added persistent, validated scene snapshots with capture/recall/delete workflows. Recalling a scene restores programmer values only; no timed playback engine is implied.
