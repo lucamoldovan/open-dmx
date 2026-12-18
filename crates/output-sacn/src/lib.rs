@@ -4,6 +4,7 @@ use std::{collections::{BTreeMap, BTreeSet}, net::{IpAddr, Ipv4Addr, SocketAddr}
 use open_dmx_domain::{DmxFrame, UniverseId};
 use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit};
 use sacn::source::SacnSource;
+use uuid::Uuid;
 
 pub const SACN_MIN_UNIVERSE: u16 = 1;
 pub const SACN_MAX_UNIVERSE: u16 = 63_999;
@@ -11,6 +12,8 @@ pub const SACN_MAX_UNIVERSE: u16 = 63_999;
 #[derive(Debug, Clone)]
 pub struct SacnConfig {
     pub source_name: String,
+    /// Stable source identity persisted by the desktop application.
+    pub cid: Uuid,
     /// Optional local IPv4 interface used for multicast/unicast output.
     pub interface_ip: Option<Ipv4Addr>,
     pub universe_map: BTreeMap<UniverseId, u16>,
@@ -66,11 +69,12 @@ impl OutputDriver for SacnOutput {
     fn start(&mut self) -> Result<(), OutputError> {
         if self.source.is_some() { return Err(OutputError::AlreadyRunning); }
         let mut source = match self.config.interface_ip {
-            Some(ip) => SacnSource::with_ip(
+            Some(ip) => SacnSource::with_cid_ip(
                 &self.config.source_name,
+                self.config.cid,
                 SocketAddr::new(IpAddr::V4(ip), 0),
             ),
-            None => SacnSource::new_v4(&self.config.source_name),
+            None => SacnSource::with_cid_v4(&self.config.source_name, self.config.cid),
         }.map_err(|e| OutputError::DriverFault(e.to_string()))?;
         let universes = self.config.universe_map.values().copied().collect::<Vec<_>>();
         source.register_universes(&universes).map_err(|e| OutputError::DriverFault(e.to_string()))?;
@@ -111,7 +115,7 @@ mod tests {
     fn validates_sacn_universe_range_and_unique_mapping() {
         let mut map = BTreeMap::new();
         map.insert(UniverseId(1), 0);
-        let invalid = SacnConfig { source_name: "Open DMX".into(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
+        let invalid = SacnConfig { source_name: "Open DMX".into(), cid: Uuid::nil(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
         assert!(invalid.validate().unwrap_err().contains("outside"));
 
         let mut duplicate = BTreeMap::new();
@@ -125,6 +129,7 @@ mod tests {
     fn rejects_empty_or_overlong_source_names_and_empty_universe_map() {
         let empty = SacnConfig {
             source_name: "Open DMX".into(),
+            cid: Uuid::nil(),
             interface_ip: None,
             universe_map: BTreeMap::new(),
             priority: 100,
@@ -134,6 +139,7 @@ mod tests {
 
         let overlong = SacnConfig {
             source_name: "x".repeat(64),
+            cid: Uuid::nil(),
             interface_ip: None,
             universe_map: BTreeMap::from([(UniverseId(1), 1)]),
             priority: 100,
@@ -146,6 +152,7 @@ mod tests {
     fn validates_optional_interface_address() {
         let config = SacnConfig {
             source_name: "Open DMX".into(),
+            cid: Uuid::nil(),
             interface_ip: Some(Ipv4Addr::new(192, 168, 1, 20)),
             universe_map: BTreeMap::from([(UniverseId(1), 1)]),
             priority: 100,
@@ -165,7 +172,7 @@ mod tests {
         let mut map = BTreeMap::new();
         map.insert(UniverseId(12), 1);
         map.insert(UniverseId(99), 63_999);
-        let config = SacnConfig { source_name: "Open DMX".into(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
+        let config = SacnConfig { source_name: "Open DMX".into(), cid: Uuid::nil(), interface_ip: None, universe_map: map, priority: 100, preview_data: false };
         assert!(config.validate().is_ok());
     }
 
