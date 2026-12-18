@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 type Backend = "virtual" | "artnet" | "sacn" | "enttec";
-type Page = "overview" | "setup" | "control" | "show";
+type Page = "overview" | "setup" | "control" | "show" | "touch";
 type RuntimeStatus = { application: string; version: string; phase: string; coreReady: boolean; outputReady: boolean; outputMode: string; universes: number };
 type OutputStatus = { running: boolean; driverState: string; backend: string; framesReceived: number; framesCoalesced: number; framesRejected: number; framesSent: number; sendErrors: number; ticks: number; activeUniverses: number; lastError: string | null; perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[] };
 type UniverseMapping = { applicationUniverse: number; protocolUniverse: number };
@@ -13,7 +13,9 @@ type Patch = { id: string; profile_id: string; mode_name: string; universe: numb
 type FixtureGroup = { id: string; name: string; patch_ids: string[] };
 type FixtureScene = { id: string; name: string; values: { patch_id: string; channel_index: number; logical_channel_index: number; value: number }[] };
 type ShowCue = { id: string; name: string; scene_id: string; duration_ms: number; fade_ms: number };
-type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[]; show_cues: ShowCue[] };
+type TouchButton = { id: string; label: string; scene_id: string };
+type TouchPage = { id: string; name: string; buttons: TouchButton[] };
+type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[]; show_cues: ShowCue[]; touch_pages: TouchPage[] };
 type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
 type SerialPort = { portName: string; portType: string };
 type RenderedFrame = { universe: number; slots: number[] };
@@ -21,7 +23,7 @@ type ControlValue = { patch_id: string; channel_index: number; logical_channel_i
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_groups: [], scenes: [], show_cues: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 
 function parseMappings(value: string): UniverseMapping[] {
@@ -90,6 +92,10 @@ export default function App() {
   const [selectedScene, setSelectedScene] = useState("");
   const [cueName, setCueName] = useState("Cue 1");
   const [cueScene, setCueScene] = useState("");
+  const [touchPageName, setTouchPageName] = useState("Main");
+  const [selectedTouchPage, setSelectedTouchPage] = useState("");
+  const [touchScene, setTouchScene] = useState("");
+  const [touchLiveArmed, setTouchLiveArmed] = useState(false);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -113,7 +119,7 @@ export default function App() {
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
@@ -302,7 +308,7 @@ export default function App() {
   }
 
   const outputFaulted = output.driverState === "faulted";
-  const pageTitle = page === "overview" ? "OVERVIEW" : page === "setup" ? "SETUP" : page === "control" ? "CONTROL" : "SHOW BUILDER";
+  const pageTitle = page === "overview" ? "OVERVIEW" : page === "setup" ? "SETUP" : page === "control" ? "CONTROL" : page === "show" ? "SHOW BUILDER" : "TOUCH";
   const projectLabel = project ? project.metadata.name : "No project open";
 
   return <div className="app-shell">
@@ -320,7 +326,7 @@ export default function App() {
         <div className="nav-caption">WORKSPACES</div>
         {(["overview","setup","control"] as Page[]).map((item) => <button key={item} className={page === item ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}><Icon name={item} /><span>{item === "overview" ? "Overview" : item === "setup" ? "Setup" : "Control"}</span></button>)}
         <button className={page === "show" ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === "show" ? "page" : undefined} onClick={() => setPage("show")}><Icon name="show" /><span>Show Builder</span></button>
-        <button className="nav-entry" type="button" disabled title="Touch workflow is planned for a later implementation stage"><Icon name="touch" /><span>Touch</span></button>
+        <button className={page === "touch" ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === "touch" ? "page" : undefined} onClick={() => setPage("touch")}><Icon name="touch" /><span>Touch</span></button>
         <div className="nav-bottom"><div className="nav-caption">SESSION</div><div className="session-state"><i className={error ? "lamp fault" : "lamp ready"} />{error ? "Needs attention" : "Local computer"}</div><span className="build-label">DEVELOPMENT BUILD</span></div>
       </nav>
       <main className="work-area">
