@@ -54,3 +54,11 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Frontend CI run [50276099856](https://github.com/lucamoldovan/open-dmx/actions/runs/50276099856): lockfile generation and `npm ci` / `npm run build` passed. Rust workspace tests/checks in that run were still in progress at the time of this tracker update.
 - Setup, Control, Show Builder and Touch remain unimplemented and disabled. No fixture programming or project file-dialog workflow is claimed.
 - Local native Tauri launch and hardware/network interoperability remain unverified.
+
+
+## Frontend visual redesign — 2026-12-18
+- Owner requested a closer, simpler lighting-console feel: fewer cards, no purple accent and less generic/AI-dashboard styling.
+- Created `feat/daslight-inspired-ui-redesign` from `feat/frontend-hybrid-shell`.
+- Reworked Overview into a compact output-console layout with neutral graphite surfaces, restrained steel-blue selection, a contextual monitor and table-based universe diagnostics.
+- The redesign improves visual/workflow direction but is not full Daslight 5 layout parity: fixture groups, scene banks, programmer, live mixer, faders, FX and timeline remain unimplemented.
+- Frontend CI run for redesign commit `bd08c72655da964349e9f995a291ad7f61b1e00b` was pending at the last check; do not mark the redesign tested until the workflow completes.
