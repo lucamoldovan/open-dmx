@@ -95,3 +95,6 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 
 - FE-02 follow-up: added selection of multiple logical GDTF attributes on a shared physical channel; each logical value is tracked independently in the programmer model. Validation pending.
 - FE-04 first pass: fixture groups are persisted in project JSON, validated in Rust, editable in Setup and selectable as programmer filters. Validation pending.
+
+- FE-04 first pass: persistent fixture groups, native validation, membership editor and programmer filtering implemented; validation pending.
+- FE-05 first pass: persistent scene snapshots with validated fixture/channel references; capture, programmer recall without transmission, and deletion implemented. Timed playback, fade/priority and HTP/LTP mixing remain unimplemented pending native engine design; validation pending.
