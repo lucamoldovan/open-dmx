@@ -29,12 +29,13 @@ The 64-universe default scheduler cap is a configurable resource guard only. No 
 - UI responsiveness while the output worker is saturated.
 
 ## Failure injection
-- One universe returns errors while other universes continue.
+- One universe returns errors while other universes continue (automated fault-injection test added).
 - Driver startup fails.
 - Driver stops unexpectedly or reports Faulted.
 - Output queue reaches configured universe capacity.
 - Producer submits faster than output cadence.
 - Shutdown occurs with pending frames.
+- Existing project file is atomically replaced on Windows, macOS and Linux (automated replacement test added).
 - Network destination disappears and returns.
 - USB device disconnects and reconnects (when USB drivers exist).
 

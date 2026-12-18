@@ -223,4 +223,18 @@ mod tests {
         let future = br#"{ "schema_version": 99 }"#;
         assert_eq!(decode_project(future), Err(ProjectError::UnsupportedSchemaVersion(99)));
     }
+
+    #[test]
+    fn atomic_save_creates_and_replaces_existing_project() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("show.open-dmx-project.json");
+        let mut document = sample();
+
+        save_project_atomic(&path, &document).unwrap();
+        assert_eq!(load_project(&path).unwrap(), document);
+
+        document.metadata.name = "Updated show".into();
+        save_project_atomic(&path, &document).unwrap();
+        assert_eq!(load_project(&path).unwrap().metadata.name, "Updated show");
+    }
 }

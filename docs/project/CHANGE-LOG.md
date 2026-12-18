@@ -58,3 +58,7 @@
 ## 2026-12-18 — Protocol references and fixture model decision
 - Added direct Art-Net 4, sACN crate and GDTF parser references to the architecture record.
 - Recorded the distinction between physical DMX channels and multiple logical fixture attributes as D-014.
+
+## 2026-12-18 — Failure isolation and persistence replacement tests
+- Added scheduler fault-injection coverage proving a failing universe is reported while another universe continues to be sent.
+- Added a project persistence test that creates a file and atomically replaces an existing project file. Cross-platform CI will validate OS-specific behavior.

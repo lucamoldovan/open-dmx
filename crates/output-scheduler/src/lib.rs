@@ -302,4 +302,36 @@ mod tests {
         assert_eq!(observed.len(), 8);
         scheduler.shutdown().unwrap();
     }
+
+    struct OneUniverseFails;
+    impl OutputDriver for OneUniverseFails {
+        fn capabilities(&self) -> DriverCapabilities {
+            DriverCapabilities { output: true, input: false, rdm: false, universe_limit: UniverseLimit::Unbounded }
+        }
+        fn start(&mut self) -> Result<(), OutputError> { Ok(()) }
+        fn submit_frame(&mut self, universe: UniverseId, _frame: DmxFrame) -> Result<(), OutputError> {
+            if universe == UniverseId(2) { Err(OutputError::DriverFault("injected failure".into())) } else { Ok(()) }
+        }
+        fn health(&self) -> DriverHealth {
+            DriverHealth { state: DriverState::Running, last_error: None }
+        }
+        fn stop(&mut self) -> Result<(), OutputError> { Ok(()) }
+    }
+
+    #[test]
+    fn one_universe_failure_does_not_block_other_universes() {
+        let scheduler = OutputScheduler::start(
+            OneUniverseFails,
+            SchedulerConfig { frame_interval: Duration::from_millis(23), max_universes: 2 },
+        ).unwrap();
+        let handle = scheduler.handle();
+        handle.submit_frame(UniverseId(1), DmxFrame::new()).unwrap();
+        handle.submit_frame(UniverseId(2), DmxFrame::new()).unwrap();
+
+        thread::sleep(Duration::from_millis(70));
+        let stats = handle.stats();
+        assert!(stats.per_universe.get(&UniverseId(1)).unwrap().frames_sent > 0);
+        assert!(stats.per_universe.get(&UniverseId(2)).unwrap().send_errors > 0);
+        scheduler.shutdown().unwrap();
+    }
 }
