@@ -89,8 +89,9 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - The Overview test-frame action sends live data when a network backend is active; operators must verify destination and universe mapping first.
 
 ## Validation status
-- The frontend build has passed on CI.
-- The full Rust workspace, scheduler failure-isolation test, project atomic-replacement test and Tauri bridge are being validated across Windows, macOS and Linux.
+- The frontend build and full Rust workspace tests/checks passed on Ubuntu, Windows and macOS in CI run [50258420826](https://github.com/lucamoldovan/open-dmx/actions/runs/50258420826).
+- That run verified the domain, project schema/migration/atomic replacement, scheduler coalescing/failure isolation, virtual backend and virtual-output Tauri bridge.
+- Later commits add GDTF profile conversion, Art-Net/sACN Tauri commands, native network confirmation and per-universe UI telemetry; those changes are awaiting a separate green CI run.
 - Live Art-Net node and sACN receiver interoperability tests remain pending.
 - GDTF import corpus validation remains pending.
 - USB hardware/firmware/OS matrix and disconnect tests remain pending.

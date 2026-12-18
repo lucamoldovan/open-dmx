@@ -107,3 +107,9 @@
 
 ## 2026-12-18 — Re-arm network output after stop
 - The Overview workspace now clears the network-output acknowledgement when an output backend is stopped, requiring a fresh confirmation before the next network start.
+
+## 2026-12-18 — Cross-platform foundation CI verified
+- GitHub Actions run [50258420826](https://github.com/lucamoldovan/open-dmx/actions/runs/50258420826) completed successfully.
+- Frontend build, full Rust workspace tests and full Rust workspace checks passed on Ubuntu, Windows and macOS.
+- This run covered the 512-slot domain, fixture model, project schema/migration/atomic replacement tests, scheduler coalescing/failure isolation, virtual output and the virtual-output Tauri bridge.
+- Later commits add the GDTF first-pass converter, network Tauri commands, native network confirmation and per-universe UI telemetry; those later changes require their own green CI run.
