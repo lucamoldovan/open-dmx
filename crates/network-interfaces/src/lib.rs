@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn handles_a_zero_prefix_without_overflowing() {
         let address: Ipv4Net = "10.20.30.40/0".parse().unwrap();
-        let metadata = local_ipv4_address(address);
+        let metadata = local_ipv4_address(address, true);
 
         assert_eq!(metadata.netmask, Ipv4Addr::UNSPECIFIED);
         assert_eq!(metadata.broadcast, Some(Ipv4Addr::BROADCAST));
