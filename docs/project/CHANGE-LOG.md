@@ -212,3 +212,10 @@
 - The shared crate exposes interface name/index, operational state, loopback and point-to-point flags, MAC address, and each IPv4 address with netmask and OS-reported broadcast metadata.
 - Tauri Art-Net discovery uses the same inventory snapshot to resolve and validate the selected interface's directed broadcast; sACN can continue to bind by a selected local IPv4 address.
 - The shared crate and the latest network-discovery refactor await cross-platform CI; no network hardware interoperability is claimed.
+
+
+## 2026-12-18 — Hybrid frontend shell direction accepted
+- Owner selected the hybrid console layout: global top bar, persistent left workspace rail and flexible central workspace.
+- Added `docs/project/FRONTEND-UX-DESIGN.md` and decision D-015.
+- Began applying the visual system to the existing Overview/output vertical slice. Setup, Control, Show Builder and Touch remain disabled until their workflows are implemented.
+- This UI change does not alter Rust output timing or backend contracts. Verification is pending the next CI run.
