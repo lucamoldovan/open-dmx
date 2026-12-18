@@ -1,30 +1,22 @@
 # Open DMX — Project Change Log
 
-This log records meaningful product, documentation, architecture and implementation changes.
-
 ## 2026-12-18 — Project documentation foundation
+- Created the `docs/project/` documentation area and the product charter, feature tracker, roadmap, architecture notes, decision log and open questions.
+- Established the Daslight 5 manual functional specification as the feature reference.
+- No application implementation or hardware compatibility was claimed.
 
-- Created the `docs/project/` documentation area.
-- Added product charter with initial vision, principles and explicitly unconfirmed assumptions.
-- Added feature tracker covering application foundation, Setup, fixtures, output, Control, scenes, effects, synchronization, Super Scenes, mappings, Touch, advanced tools and quality/release.
-- Added discussion-driven roadmap with discovery, architecture, Setup, output, programming, effects, timeline, Touch and release milestones.
-- Added architecture notes separating confirmed product constraints from proposed logical layers and open technology choices.
-- Added decision log and open-question register.
-- Confirmed the Daslight 5 manual functional specification as the feature reference.
-- No application implementation or hardware compatibility is claimed by this documentation change.
+## 2026-12-18 — Cross-platform requirement and stack approved
+- Recorded Windows, macOS and Linux as target platforms.
+- Owner approved React + TypeScript, Tauri 2 and Rust.
+- Documented the native lighting engine boundary and optional browser Touch direction.
 
-## 2026-12-18 — Cross-platform requirement and stack proposal
-
-- Recorded Windows, macOS and Linux as confirmed target platforms.
-- Proposed React + TypeScript, Tauri 2 and Rust.
-- Documented the separation between the web-based presentation layer and native DMX timing/hardware engine.
-- Added cross-platform hardware validation and webview consistency as explicit engineering requirements.
-
-## 2026-12-18 — Technology stack approved
-
-- Project owner approved React + TypeScript for the UI, Tauri 2 for the desktop shell and Rust for the native lighting engine.
-- Updated the decision log to mark D-004 Accepted.
-- Updated the product charter, roadmap and architecture notes to reflect the approved direction.
-- Clarified that the optional browser-based Touch client is planned, while deployment and authentication details remain open.
-- Set the next technical work sequence: repository audit, target hardware identification, first vertical-slice definition and cross-platform prototype.
-- No application code or hardware compatibility is claimed by this documentation update.
+## 2026-12-18 — DMX interface and network-output research
+- Owner confirmed broad support for common/basic USB-DMX interfaces and Art-Net.
+- Added sACN / ANSI E1.31 as a complementary network-output target.
+- Researched ENTTEC Open DMX USB versus buffered DMX USB Pro behavior; documented that they need different timing/driver approaches.
+- Added DMXKing-compatible Pro protocol devices, verified FTDI serial devices and device-specific USB/libusb adapters as compatibility targets.
+- Documented OLA's useful device/protocol coverage and its platform limitation: it is not a complete Windows/macOS/Linux backend strategy.
+- Added a modular output-driver architecture and explicit capability reporting.
+- Prioritized virtual output, Art-Net, sACN, buffered serial USB, host-timed USB and then device-specific USB drivers.
+- Added hardware-in-the-loop and per-model/per-OS compatibility requirements.
+- No hardware driver or protocol sender is claimed as implemented or tested.
