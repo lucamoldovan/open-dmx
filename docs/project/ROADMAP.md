@@ -12,7 +12,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] 512-slot DMX frame and patch-address primitives.
 - [x] Driver contract and virtual output backend.
 - [x] Cross-platform CI workflow.
-- [ ] Validate latest full workspace on Windows, macOS and Linux.
+- [x] Validate latest expanded full workspace on Windows, macOS and Linux (CI run 50260506383; the newly added ArtPoll codec tests are a subsequent change and require the next run).
 - [ ] Validate native Tauri launch and frontend-to-Rust bridge.
 - [x] Connect the Overview workspace to safe virtual-output start, frame submit, status and stop commands.
 - [x] Generate and commit `package-lock.json` and `Cargo.lock`; CI consumes them with `npm ci` and `cargo --locked`.
@@ -48,7 +48,9 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Explicit application-to-Art-Net Port-Address mapping validation.
 - [x] sACN/E1.31 source adapter with explicit universe mapping.
 - [x] Tauri commands and Overview controls for explicit Art-Net/sACN output arming and universe mapping.
-- [ ] ArtPoll discovery, subscription handling and node diagnostics.
+- [ ] Integrate interface-aware ArtPoll polling and node discovery lifecycle.
+- [ ] Add subscription-aware routing and operator-facing node diagnostics.
+- [ ] Verify the new ArtPoll/ArtPollReply codec tests in cross-platform CI.
 - [ ] Configurable network interface/unicast destinations and persistent sACN CID.
 - [ ] Packet capture and interoperability tests with physical nodes/receivers.
 - [ ] Verify multi-universe refresh and timing under load.
