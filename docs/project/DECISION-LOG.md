@@ -42,3 +42,25 @@ For each decision record:
 - **Decision:** Do not lock framework, language, driver or hardware support before discussing target requirements and inspecting the repository.
 - **Rationale:** These choices materially affect architecture and compatibility.
 - **Consequences:** Complete M0 discovery before committing to a production architecture.
+
+
+## D-003 — Cross-platform support is a product requirement
+
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Context:** The owner wants Open DMX to support all three major desktop operating-system families.
+- **Decision:** Windows, macOS and Linux are target platforms.
+- **Alternatives considered:** Windows-first with other platforms later; Windows and macOS only.
+- **Rationale:** The product should be designed and tested for all three rather than retrofitting portability after implementation.
+- **Consequences:** Core logic must be OS-independent where possible; packaging, device access and hardware compatibility require per-OS validation. This does not imply every DMX adapter works on every OS.
+
+## D-004 — Proposed web-technology UI with native desktop core
+
+- **Date:** 2026-12-18
+- **Status:** Proposed — awaiting owner approval
+- **Context:** The product needs a highly interactive, dense console UI and reliable native access to DMX hardware, MIDI, audio and network protocols.
+- **Decision:** Recommend React + TypeScript for the UI, Tauri 2 for desktop packaging, and Rust for the native lighting engine and device integration.
+- **Alternatives considered:** A browser-only website; Electron with a Node.js backend; a fully native Qt/C++ application.
+- **Rationale:** The proposed split combines web UI flexibility with a native, timing-independent engine and a cross-platform desktop shell.
+- **Trade-offs:** Rust has a learning curve; Tauri uses different platform webviews that require testing; hardware drivers still need OS-specific work. Electron may offer a more uniform Chromium rendering environment but has a larger runtime footprint. Qt/C++ is a strong fully-native alternative but uses a different UI development model.
+- **Consequences:** Do not begin irreversible framework-specific implementation until the owner approves and a small cross-platform/hardware proof of concept validates the approach.
