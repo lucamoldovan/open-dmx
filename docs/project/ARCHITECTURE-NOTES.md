@@ -1,35 +1,32 @@
 # Open DMX — Architecture Notes
 
-**Status:** Technology direction approved; detailed implementation architecture pending discovery and prototype  
+**Status:** Technology direction approved; detailed implementation architecture pending prototype  
 **Last updated:** 2026-12-18
 
 ## Confirmed product-level constraints
-
-These are architecture requirements, not framework choices:
 
 - One authoritative project model shared by all workspaces.
 - One authoritative lighting state and output-resolution pipeline.
 - UI rendering must not block DMX frame scheduling.
 - Hardware and protocol drivers must be isolated behind a stable interface.
 - Fixture profiles define semantic attributes and physical channel mappings.
-- A 512-slot universe model.
+- A 512-slot DMX universe model.
 - Channel inactivity must remain distinct from explicit DMX value zero.
 - Output merge/priority rules must be deterministic and testable.
 - Project files must be versioned, validated and recoverable.
 - Hardware-dependent features must be capability-gated.
 - A simulator must support development without physical hardware.
 - Windows, macOS and Linux are target platforms.
+- Common USB-DMX interface families, Art-Net 4 and sACN/E1.31 are product-level output targets.
 
 ## Approved technology direction
 
-- **UI:** React + TypeScript for the rich, component-based professional console interface.
-- **Desktop shell:** Tauri 2 to package the UI as a native desktop application on Windows, macOS and Linux.
-- **Native core:** Rust for the lighting engine, deterministic timing, project services and hardware/protocol drivers.
-- **Touch/remote:** optional responsive browser client using an authenticated connection to the same application engine. Deployment model remains open.
+- **UI:** React + TypeScript.
+- **Desktop shell:** Tauri 2.
+- **Native core:** Rust for the lighting engine, deterministic timing, project services and drivers.
+- **Touch/remote:** optional responsive browser client using an authenticated connection to the same application engine.
 
 ## Logical architecture
-
-These are conceptual boundaries. Exact process/thread boundaries and internal APIs remain to be designed.
 
 1. **Presentation:** Setup, Control, Touch editor, timeline, inspectors and diagnostics.
 2. **Application services:** project lifecycle, commands, undo/redo, import/export and settings.
@@ -39,37 +36,63 @@ These are conceptual boundaries. Exact process/thread boundaries and internal AP
 6. **Integration subsystem:** MIDI, OSC, audio, external clocks, remote clients and hardware capability discovery.
 7. **Persistence:** project serialization, schema migrations, autosave and recovery.
 
+## Output-driver architecture
+
+All output backends consume the same resolved universe-frame stream. The lighting engine must not know vendor-specific packet formats or USB details.
+
+Proposed driver families:
+
+1. **Virtual output:** in-memory output and deterministic recording/replay for tests and development.
+2. **Network output:**
+   - Art-Net 4 sender, including configurable network interface/bind address, broadcast/unicast destination, universe/Port-Address mapping and node discovery/diagnostics.
+   - sACN/E1.31 sender, including unicast/multicast, source identity, priority, universe discovery and synchronization where implemented.
+3. **Buffered serial USB:**
+   - ENTTEC DMX USB Pro protocol family.
+   - Compatible DMXKing models and other devices only when protocol compatibility is verified.
+   - Device enumeration, stable identity, port selection, firmware/capability reporting where available, and robust reconnect behavior.
+4. **Host-timed USB:**
+   - ENTTEC Open DMX USB and compatible interfaces.
+   - Requires a dedicated timing worker and careful OS-specific serial/USB scheduling. Must not be treated as an ordinary buffered Pro device.
+5. **Device-specific USB/libusb:**
+   - Separate drivers for known devices with documented or reverse-engineered lawful protocols and available hardware for validation.
+   - Never infer compatibility merely from connector shape, chipset name or product listing.
+
+Each driver reports capabilities separately: output/input, universe count, RDM support, buffering, refresh limits, isolation metadata if known, and supported operating systems. Unknown capability values must remain unknown rather than being guessed.
+
 ## Proposed runtime flow
 
 React UI → Tauri command/event boundary → Rust application services and lighting engine → output scheduler and drivers → physical DMX hardware or network lighting nodes.
 
-External inputs, Touch, timeline and the desktop programmer submit commands/contributions to the shared engine. The engine resolves contributions, applies fixture constraints and creates universe frames. Output drivers transmit the frames.
-
 No presentation component should write directly to a hardware device.
 
-## Critical semantics to specify and test
+## Critical output semantics
 
-- Inactive channel contribution versus explicit value zero.
-- Merge rules by attribute/channel type.
-- Priority and equal-priority tie-breaking.
-- Scene trigger, release and transition ordering.
-- Edit, Blind and Live override isolation.
-- Fixture profile changes and remapping of saved semantic values.
-- Fixture index ordering versus physical stage position.
-- Output behavior during disconnect, application exit and driver failure.
-- Clock source selection and timing drift.
-- Remote client authorization and reconnection.
+- A single owner for each output endpoint; prevent two processes or driver instances from fighting over one interface.
+- Bounded queues and latest-frame coalescing where appropriate; avoid unbounded stale-frame backlogs.
+- Per-universe frame scheduling and explicit rate limits based on driver capability.
+- Defined behavior for device disconnect, network loss, application exit and driver failure.
+- Safe output disable/release behavior and clear armed/active status.
+- Network interface selection must be explicit where multiple adapters exist.
+- Art-Net and sACN universe numbering must be mapped clearly to the app's internal universe IDs.
+- DMX input and RDM are separate capabilities; neither should be implied by DMX output support.
 
 ## Engineering constraints
 
 - Never schedule DMX output using JavaScript timers or UI animation frames.
 - Keep output timing and frame generation in the native Rust backend.
 - Define a typed, versioned command/event boundary between UI and backend.
-- Keep USB adapter support in dedicated driver modules; do not assume one generic USB implementation works for all adapters.
-- Keep Art-Net and sACN as explicit network output drivers if selected for implementation.
+- Keep USB adapter support in dedicated driver modules.
 - The desktop application must work locally without requiring an internet connection.
 - A remote Touch client must authenticate and must not expose unrestricted control on the LAN.
 - Test Tauri webview rendering, packaging, permissions and device access on each target OS.
+
+## Research notes and technical implications
+
+- ENTTEC documents Open DMX USB as output-only; it relies on host-side timing. Its DMX USB Pro has internal buffering and supports either DMX input or output at a time. Pro Mk2 has two independent DMX ports. These are materially different driver capabilities.
+- ENTTEC's Pro family uses an FTDI serial transport and a documented widget protocol. DMXKing lists compatibility for selected products, not a universal promise for every model.
+- OLA demonstrates the breadth of the USB ecosystem: serial USB, libusb and host-timed FTDI/OpenDMX are distinct device classes. OLA's documented platform support does not cover Windows, so it cannot be our only cross-platform hardware layer.
+- Art-Net transports DMX over UDP/IP and defines controller/node discovery plus ArtDmx data. Art-Net 4 is the intended target.
+- sACN/E1.31 is a separate standards-based network transport with multicast/unicast, source priority, synchronization and universe discovery.
 
 ## Still-open technical choices
 
@@ -78,11 +101,13 @@ No presentation component should write directly to a hardware device.
 | Exact process/thread and output worker model | Open |
 | Project serialization format and migrations | Open |
 | Fixture profile format/import strategy | Open |
-| USB adapter drivers and exact supported models | Open |
-| Art-Net and sACN release scope | Open |
+| Exact USB devices and OS-specific driver strategy | Open |
+| Art-Net discovery, broadcast and interface-selection behavior | Open |
+| sACN multicast, priority and synchronization behavior | Open |
+| DMX input and RDM release scope | Open |
 | Audio engine and synchronization approach | Open |
 | MIDI/OSC integration approach | Open |
 | Touch remote transport, hosting and authentication | Open |
 | Installer and update mechanism | Open |
 
-The approved stack is a starting point, not a claim that the proof of concept or hardware integrations have already been validated.
+This document records a target architecture, not proof that any particular device has already been implemented or tested.
