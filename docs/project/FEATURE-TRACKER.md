@@ -8,7 +8,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 |---|---|---|---|
 | Foundation | React + TypeScript frontend | In progress | Frontend CI build passed in earlier run |
 | Foundation | Tauri 2 shell / Rust bridge | In progress | Virtual-output bridge compiled/tested on all CI platforms; network commands in current CI; local desktop launch/runtime pending |
-| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; subsequent discovery, engine and project/import integration changes await CI |
+| Foundation | Cross-platform CI | Tested | Expanded frontend build, Rust tests and checks passed on Ubuntu, Windows and macOS in run 50260506383; ArtPoll codec tests passed in run 50263698948; run 50266024834 passed frontend plus Linux/Windows; macOS queued. Latest sACN interface binding and native project/GDTF commands await run 50266959237 |
 | Foundation | Reproducible lockfiles | Implemented | `package-lock.json` and `Cargo.lock` generated/committed; CI uses npm ci and cargo --locked |
 | Foundation | Repository license | Blocked | Owner decision required |
 | Domain | 512-slot DMX frame | Tested | Existing boundary tests |
@@ -17,9 +17,9 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Domain | Fixture profile validation | Tested | Footprint, offsets, overlaps, default/function ranges covered by tests |
 | Domain | Fixture patch overlap validation | Tested | Project-level same-universe overlap tests pass across CI platforms |
 | Import | GDTF-to-canonical first-pass conversion | In progress | Single-break 8/16-bit channels, logical channels, defaults and function ranges mapped; unsupported features generate warnings; corpus validation pending |
-| Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; serialization/build validation pending |
+| Import | Native GDTF import command | In progress | Tauri command accepts archive bytes and returns converted profiles plus warnings; frontend file selection and latest cross-platform CI pending |
 | Persistence | Versioned project document | Tested | Schema 1, schema 0 migration, validation and round-trip tests passed across CI platforms |
-| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; latest integration awaits cross-platform CI |
+| Persistence | Native project load/save/validation commands | In progress | Tauri commands expose validated load and atomic save; UI file-dialog integration and latest cross-platform CI pending |
 | Persistence | Atomic project save | Tested | Same-directory tempfile save and replacement test passed on Linux, Windows and macOS CI |
 | Output | Driver API and capabilities | Implemented | Shared lifecycle and capability contract |
 | Output | Virtual backend | Tested | In-memory backend and Tauri Overview bridge compile/tests pass; local desktop runtime still pending |
@@ -31,7 +31,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 | Output | ArtPoll / ArtPollReply packet codec | Tested | Encoder/parser unit tests passed cross-platform in CI run 50263698948 |
 | Output | Art-Net explicit-interface discovery service | In progress | Bounded UDP/6454 ArtPoll polling, response collection, malformed-packet filtering and MAC/BindIndex de-duplication; caller supplies interface/broadcast IPv4; service/Tauri tests await CI |
 | Output | Art-Net unicast UDP sender | In progress | Single configured target; discovery/subscriptions not implemented |
-| Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map configuration and UI arming; interface binding/interoperability pending |
+| Output | sACN/E1.31 sender and Tauri start command | In progress | sacn 0.12 adapter, source/priority/map, optional explicit IPv4 interface binding and network-output arming; CI/interoperability pending |
 | Output | USB buffered serial | Not started | Exact models and OS matrix required |
 | Output | USB host-timed OpenDMX | Not started | Dedicated timing/driver validation required |
 | Output | Device-specific USB/libusb | Not started | Model-specific drivers only |
