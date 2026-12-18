@@ -59,7 +59,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Add frontend interface selection, Art-Net directed-broadcast calculation and live ArtPoll discovery lifecycle validation.
 - [ ] Add subscription-aware routing and operator-facing node diagnostics.
 - [x] Verify ArtPoll/ArtPollReply packet codec tests in cross-platform CI (run 50263698948).
-- [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands in cross-platform CI run 50267549744.
+- [ ] Verify live discovery service, fixture-rendering engine, atomic batch queue, sACN interface binding and native project/GDTF commands in cross-platform CI run 50268762298.
 - [x] Optional explicit local IPv4 interface binding for sACN multicast output (CI pending).
 - [x] Persist a stable sACN source CID in the desktop app config directory and reuse it across starts (CI pending).
 - [ ] Per-universe sACN unicast destinations and synchronization groups.
@@ -67,12 +67,14 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Verify multi-universe refresh and timing under load.
 
 ## M4 — USB output
-**Status:** Not started
-- Build exact model/firmware/OS compatibility matrix.
-- Buffered FTDI serial backend.
-- Host-timed OpenDMX backend.
-- Individually selected USB/libusb adapters.
-- Disconnect/reconnect, safe-stop and hot-plug tests.
+**Status:** In progress
+- [x] Add a first buffered serial driver prototype for the single-universe ENTTEC DMX USB Pro widget protocol (packet tests and cross-platform CI pending).
+- [x] Expose serial-port enumeration and an explicitly confirmed native USB Pro start command (CI pending).
+- [ ] Validate exact ENTTEC DMX USB Pro hardware/firmware on Windows, macOS and Linux with a DMX analyzer or known-good receiver.
+- [ ] Define and test disconnect/reconnect, sleep/resume and safe-stop behavior; current stop releases the serial handle and does not inject a blackout.
+- [ ] Add host-timed OpenDMX USB as a separate timing-sensitive driver.
+- [ ] Add model-specific USB/libusb adapters only after their exact protocols and hardware are identified.
+- [ ] Evaluate Pro Mk2 dual-port support separately; the current driver is one port / one universe only.
 
 ## M5 — Setup workspace
 **Status:** Not started
