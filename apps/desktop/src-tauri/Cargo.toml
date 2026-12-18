@@ -1,0 +1,13 @@
+[package]
+name = "open-dmx-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+open-dmx-domain = { path = "../../../crates/domain" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }

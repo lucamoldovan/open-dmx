@@ -8,9 +8,10 @@ This folder is the persistent working record for product planning and developmen
 |---|---|
 | [Product Charter](PRODUCT-CHARTER.md) | Product vision, target users, principles and scope |
 | [Feature Tracker](FEATURE-TRACKER.md) | Feature inventory and implementation status |
-| [Roadmap](ROADMAP.md) | Phases, milestones, dependencies and exit criteria |
+| [Roadmap](ROADMAP.md) | Active phases, milestones, dependencies and exit criteria |
 | [Architecture Notes](ARCHITECTURE-NOTES.md) | Confirmed architecture, proposals and unresolved technical choices |
-| [Final Pre-Coding Architecture](FINAL-PRE-CODING-ARCHITECTURE.md) | Implementation baseline, module boundaries, data flow, contracts and validation gates |
+| [Final Pre-Coding Architecture](FINAL-PRE-CODING-ARCHITECTURE.md) | Implementation baseline and module boundaries |
+| [Repository Audit](REPOSITORY-AUDIT.md) | Verified initial GitHub tree, documentation analysis and implementation gaps |
 | [Decision Log](DECISION-LOG.md) | Important decisions, rationale, alternatives and consequences |
 | [Open Questions](OPEN-QUESTIONS.md) | Questions that need discussion or validation |
 | [Change Log](CHANGE-LOG.md) | Human-readable record of meaningful project changes |
@@ -24,13 +25,12 @@ This folder is the persistent working record for product planning and developmen
 5. A feature is not complete because a UI control exists. It needs implementation, tests and documented limitations.
 6. For each meaningful implementation change, update the relevant feature status, roadmap and change log.
 7. Record the reason for important decisions, alternatives considered, trade-offs and date.
-8. Keep this documentation accurate. If implementation disagrees with docs, identify and resolve the discrepancy.
+8. Keep documentation accurate. If implementation disagrees with docs, identify and resolve the discrepancy.
 9. Link to the functional reference and cite manual page ranges when a requirement comes from the Daslight 5 manual.
-10. Do not record private credentials, API keys, passwords or other secrets here.
+10. Never store credentials, API keys, passwords or other secrets in project documentation.
 
 ## Reference documents
-
 - [Daslight 5 Functional Specification](../DASLIGHT-5-FUNCTIONAL-SPECIFICATION.md)
 - [Initial Implementation Roadmap](../IMPLEMENTATION-ROADMAP.md)
 
-The functional specification describes the reference product. The documents in this folder track the decisions and actual state of **Open DMX**.
+The functional specification describes the reference product. These documents track the decisions and actual state of **Open DMX**.
