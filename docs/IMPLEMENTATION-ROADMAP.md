@@ -1,6 +1,6 @@
-# Open DMX — Implementation Roadmap
+# Open DMX — Initial Implementation Roadmap (Historical Planning Reference)
 
-This roadmap turns the Daslight 5 functional reference into a staged development plan. It is intentionally technology-agnostic until the repository's desired language, framework and hardware targets are confirmed.
+This document was written before the product owner approved React + TypeScript, Tauri 2 and Rust. It remains useful as a feature/workflow planning reference, but it is not the active milestone tracker. The current implementation status and sequencing are maintained in [docs/project/ROADMAP.md](project/ROADMAP.md), and the approved technical baseline is in [Final Pre-Coding Architecture](project/FINAL-PRE-CODING-ARCHITECTURE.md).
 
 ## 1. Product goals
 
