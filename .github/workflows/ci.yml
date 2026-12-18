@@ -8,10 +8,10 @@ on:
 permissions:
   contents: read
 
-# Serialize branch CI so concurrent lockfile jobs cannot race while pushing.
+# Serialize lockfile generation while allowing the newest branch commit to supersede stale CI.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   lockfiles:
