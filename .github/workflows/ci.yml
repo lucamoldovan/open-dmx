@@ -1,22 +1,72 @@
 name: CI
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: ["feat/**"]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+
 jobs:
-  frontend:
-    name: Frontend build
+  lockfiles:
+    name: Generate reproducible dependency lockfiles
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate npm and Cargo lockfiles
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if ! cargo metadata --locked --format-version 1 >/dev/null 2>&1; then
+            cargo generate-lockfile
+          fi
+      - name: Upload lockfiles for this workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: |
+            package-lock.json
+            Cargo.lock
+          if-no-files-found: error
+      - name: Commit lockfiles on the feature branch
+        if: github.event_name == 'push'
+        run: |
+          git add package-lock.json Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles are already up to date."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: generate reproducible dependency lockfiles"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+  frontend:
+    name: Frontend build
+    needs: lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
+
   rust:
     name: Rust workspace checks
+    needs: lockfiles
     strategy:
       fail-fast: false
       matrix:
@@ -24,11 +74,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: .
       - name: Install Linux Tauri dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --workspace
-      - run: cargo check --workspace
+      - run: cargo test --workspace --locked
+      - run: cargo check --workspace --locked
