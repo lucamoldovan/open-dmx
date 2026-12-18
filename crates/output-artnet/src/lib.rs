@@ -2,7 +2,11 @@
 //! ArtDmx is sent to a configured unicast destination; broadcast output is not used.
 
 pub mod discovery;
+pub mod discovery_service;
 pub use discovery::{encode_artpoll, parse_artpoll_reply, ArtNetDiscoveryError, ArtNetNode};
+pub use discovery_service::{
+    discover_artnet_nodes, ArtNetDiscoveryConfig, ArtNetDiscoveryServiceError,
+};
 
 use std::{collections::{BTreeMap, BTreeSet}, net::{SocketAddr, UdpSocket}};
 use open_dmx_domain::{DmxFrame, UniverseId};
