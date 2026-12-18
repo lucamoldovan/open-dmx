@@ -5,13 +5,14 @@ use open_dmx_domain::{DmxFrame, UniverseId};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DriverState { Stopped, Running, Faulted }
 
+impl Default for DriverState {
+    fn default() -> Self { Self::Stopped }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UniverseLimit {
-    /// The backend does not impose a fixed software universe limit.
     Unbounded,
-    /// The backend can output no more than this many universes.
     Limited(usize),
-    /// The backend limit has not been established.
     Unknown,
 }
 

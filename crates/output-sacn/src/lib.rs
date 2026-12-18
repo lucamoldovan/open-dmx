@@ -1,0 +1,120 @@
+//! ANSI E1.31-2018 (sACN) output adapter with explicit universe mapping.
+
+use std::collections::{BTreeMap, BTreeSet};
+use open_dmx_domain::{DmxFrame, UniverseId};
+use open_dmx_output_api::{DriverCapabilities, DriverHealth, DriverState, OutputDriver, OutputError, UniverseLimit};
+use sacn::source::SacnSource;
+
+pub const SACN_MIN_UNIVERSE: u16 = 1;
+pub const SACN_MAX_UNIVERSE: u16 = 63_999;
+
+#[derive(Debug, Clone)]
+pub struct SacnConfig {
+    pub source_name: String,
+    pub universe_map: BTreeMap<UniverseId, u16>,
+    pub priority: u8,
+    pub preview_data: bool,
+}
+
+impl SacnConfig {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.source_name.trim().is_empty() { return Err("sACN source name must not be empty".into()); }
+        if self.priority > 200 { return Err("sACN priority must be between 0 and 200".into()); }
+        let mut seen = BTreeSet::new();
+        for universe in self.universe_map.values() {
+            if !(SACN_MIN_UNIVERSE..=SACN_MAX_UNIVERSE).contains(universe) {
+                return Err(format!("sACN universe {universe} is outside 1..=63999"));
+            }
+            if !seen.insert(*universe) { return Err(format!("duplicate sACN universe {universe}")); }
+        }
+        Ok(())
+    }
+}
+
+pub struct SacnOutput {
+    config: SacnConfig,
+    source: Option<SacnSource>,
+    state: DriverState,
+    last_error: Option<String>,
+}
+
+impl SacnOutput {
+    pub fn new(config: SacnConfig) -> Result<Self, String> {
+        config.validate()?;
+        Ok(Self { config, source: None, state: DriverState::Stopped, last_error: None })
+    }
+}
+
+impl OutputDriver for SacnOutput {
+    fn capabilities(&self) -> DriverCapabilities {
+        DriverCapabilities { output: true, input: false, rdm: false, universe_limit: UniverseLimit::Limited(self.config.universe_map.len()) }
+    }
+
+    fn start(&mut self) -> Result<(), OutputError> {
+        if self.source.is_some() { return Err(OutputError::AlreadyRunning); }
+        let mut source = SacnSource::new_v4(&self.config.source_name)
+            .map_err(|e| OutputError::DriverFault(e.to_string()))?;
+        let universes = self.config.universe_map.values().copied().collect::<Vec<_>>();
+        source.register_universes(&universes).map_err(|e| OutputError::DriverFault(e.to_string()))?;
+        source.set_preview_mode(self.config.preview_data).map_err(|e| OutputError::DriverFault(e.to_string()))?;
+        self.source = Some(source);
+        self.state = DriverState::Running;
+        self.last_error = None;
+        Ok(())
+    }
+
+    fn submit_frame(&mut self, universe: UniverseId, frame: DmxFrame) -> Result<(), OutputError> {
+        let sacn_universe = *self.config.universe_map.get(&universe)
+            .ok_or_else(|| OutputError::DriverFault(format!("application universe {} has no sACN mapping", universe.0)))?;
+        let source = self.source.as_mut().ok_or(OutputError::NotRunning)?;
+        let mut data = [0u8; 513];
+        data[1..].copy_from_slice(frame.slots());
+        let sent = source.send(&[sacn_universe], &data, Some(self.config.priority), None, None);
+        if let Err(error) = sent {
+            self.last_error = Some(error.to_string());
+            return Err(OutputError::DriverFault(error.to_string()));
+        }
+        Ok(())
+    }
+
+    fn health(&self) -> DriverHealth { DriverHealth { state: self.state, last_error: self.last_error.clone() } }
+    fn stop(&mut self) -> Result<(), OutputError> {
+        self.source = None; // SacnSource Drop terminates registered streams.
+        self.state = DriverState::Stopped;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_sacn_universe_range_and_unique_mapping() {
+        let mut map = BTreeMap::new();
+        map.insert(UniverseId(1), 0);
+        let invalid = SacnConfig { source_name: "Open DMX".into(), universe_map: map, priority: 100, preview_data: false };
+        assert!(invalid.validate().unwrap_err().contains("outside"));
+
+        let mut duplicate = BTreeMap::new();
+        duplicate.insert(UniverseId(1), 1);
+        duplicate.insert(UniverseId(2), 1);
+        let invalid = SacnConfig { universe_map: duplicate, ..invalid };
+        assert!(invalid.validate().unwrap_err().contains("duplicate"));
+    }
+
+    #[test]
+    fn accepts_independent_application_ids_mapped_to_protocol_universes() {
+        let mut map = BTreeMap::new();
+        map.insert(UniverseId(12), 1);
+        map.insert(UniverseId(99), 63_999);
+        let config = SacnConfig { source_name: "Open DMX".into(), universe_map: map, priority: 100, preview_data: false };
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn rejects_priority_above_protocol_maximum() {
+        let config = SacnConfig { source_name: "Open DMX".into(), universe_map: BTreeMap::new(), priority: 201, preview_data: false };
+        assert!(config.validate().is_err());
+    }
+}

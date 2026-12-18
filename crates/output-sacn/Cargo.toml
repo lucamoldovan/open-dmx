@@ -1,0 +1,10 @@
+[package]
+name = "open-dmx-output-sacn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+open-dmx-domain = { path = "../domain" }
+open-dmx-output-api = { path = "../output-api" }
+sacn = "0.12"

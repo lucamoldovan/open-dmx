@@ -1,0 +1,8 @@
+[package]
+name = "open-dmx-fixture-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gdtf = "0.3"

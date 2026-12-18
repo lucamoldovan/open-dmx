@@ -2,75 +2,84 @@
 
 **Last updated:** 2026-12-18
 
-This is the active roadmap. The Daslight feature inventory is a long-term reference, not a promise that every feature ships in the first release.
+This is the active delivery roadmap. Daslight 5 functional inventory is a long-term reference, not a promise that every feature ships in the first release.
 
-## M0 — Repository and desktop foundation
+## M0 — Desktop and domain foundation
 **Status:** In progress
-- [x] Audit GitHub repository and documentation.
-- [x] Add React + TypeScript/Vite application shell.
-- [x] Add Tauri 2 shell and diagnostic Rust command.
-- [x] Add Rust workspace and 512-slot frame / patch-address primitives.
-- [x] Add output driver API and in-memory virtual output backend.
-- [x] Add a test for more than four universes (16 independent virtual universes).
-- [x] Add cross-platform CI workflow.
-- [ ] Validate latest frontend, Rust tests and Tauri native builds on Windows, macOS and Linux.
-- [ ] Validate frontend-to-Rust bridge in a running desktop app.
-- [ ] Add a deterministic output scheduler, monitor and diagnostics.
-- [ ] Add a committed npm lockfile and full developer setup.
+- [x] Repository and documentation audit.
+- [x] React + TypeScript/Vite application shell.
+- [x] Tauri 2 shell and diagnostic Rust command.
+- [x] 512-slot DMX frame and patch-address primitives.
+- [x] Driver contract and virtual output backend.
+- [x] Cross-platform CI workflow.
+- [ ] Validate latest full workspace on Windows, macOS and Linux.
+- [ ] Validate native Tauri launch and frontend-to-Rust bridge.
+- [ ] Commit reproducible npm/Cargo lockfiles.
 - [ ] Decide repository license before public distribution.
 
-**Exit criteria:** desktop shell launches on all target platforms; frontend invokes native Rust; domain and virtual-output tests pass; no physical output is advertised until a real backend is tested.
+## M1 — Fixture model and project persistence
+**Status:** In progress
+- [x] Canonical fixture profile/mode/channel model with 8/16-bit channel slots.
+- [x] Profile validation for footprints, offsets, slot collisions, defaults and function ranges.
+- [x] Versioned project document and patch overlap validation.
+- [x] JSON development codec and schema 0-to-1 migration.
+- [x] Same-directory temporary-file atomic-save prototype.
+- [ ] Finalize GDTF-to-canonical mapping and unsupported-feature report.
+- [ ] Validate atomic replacement and recovery behavior on all target OSes.
+- [ ] Decide final project container and asset packaging.
 
-## M1 — Domain model and project persistence
+## M2 — Deterministic output pipeline
+**Status:** In progress
+- [x] Dedicated Rust output worker.
+- [x] Monotonic fixed-cadence refresh.
+- [x] Bounded universe capacity and latest-frame coalescing.
+- [x] Per-universe send/error counters.
+- [ ] Verify deterministic scheduling and fault handling in CI.
+- [ ] Add frame recording/replay and operator-facing output monitor.
+- [ ] Benchmark 8/16/32 universes and 64-universe stress.
+
+## M3 — Network output
+**Status:** In progress
+- [x] Art-Net 4 ArtDmx encoder and configured unicast sender.
+- [x] Explicit application-to-Art-Net Port-Address mapping validation.
+- [x] sACN/E1.31 source adapter with explicit universe mapping.
+- [ ] ArtPoll discovery, subscription handling and node diagnostics.
+- [ ] Configurable network interface/unicast destinations and persistent sACN CID.
+- [ ] Packet capture and interoperability tests with physical nodes/receivers.
+- [ ] Verify multi-universe refresh and timing under load.
+
+## M4 — USB output
 **Status:** Not started
-- Canonical fixture profiles, personalities and channel functions.
-- Fixture patching and overlap validation.
-- Dynamic universe registry and protocol mapping.
-- Project schema, validation, versioning and migrations.
-- Atomic save, autosave and recovery.
+- Build exact model/firmware/OS compatibility matrix.
+- Buffered FTDI serial backend.
+- Host-timed OpenDMX backend.
+- Individually selected USB/libusb adapters.
+- Disconnect/reconnect, safe-stop and hot-plug tests.
 
-## M2 — Setup workspace
+## M5 — Setup workspace
 **Status:** Not started
 - Fixture library and profile inspector.
 - Patch grid/list and address validation.
 - Groups, selections and fixture stage layout.
 - Matrix/strip generator and fixture limitations.
 
-## M3 — Output scheduler and diagnostics
-**Status:** Not started
-- Bounded frame delivery and latest-frame coalescing policy.
-- Frame monitor, recording and replay.
-- Per-universe diagnostics and fault isolation.
-
-## M4 — Network output
-**Status:** Not started
-- Art-Net 4 output and node discovery.
-- sACN/E1.31 output.
-- Network interface selection, universe mapping and packet-level tests.
-
-## M5 — Programmer and scenes
+## M6 — Programmer and scenes
 **Status:** Not started
 - Profile-driven programmer controls.
 - Raw faders and explicit Off/zero semantics.
 - Scene banks, trigger/edit separation, fades and merge/priority.
 
-## M6 — Effects and live show operation
+## M7 — Effects and live show operation
 **Status:** Not started
 - Colour, chaser, move, value and curve effects.
 - Edit/Blind/Live modes, temporary overrides and snapshots.
 - BPM and supported synchronization.
 
-## M7 — Timeline and external mappings
+## M8 — Timeline, mappings and Touch
 **Status:** Not started
 - Super Scenes timeline.
 - MIDI, OSC and keyboard mappings.
-- MIDI Watcher and mapping diagnostics.
-
-## M8 — Touch and advanced tools
-**Status:** Not started
-- Touch editor and simplified operator surface.
-- Authenticated remote operation.
-- Visualizer, hardware manager and supported standalone features.
+- Touch editor and authenticated remote operation.
 
 ## Release principle
-A milestone is complete only when exit criteria are met and automated/manual test evidence is recorded. UI placeholders do not count as implemented features.
+A milestone is complete only when exit criteria are met and automated/manual test evidence is recorded. UI placeholders do not count as implemented features. Network packet encoding alone does not count as hardware interoperability.

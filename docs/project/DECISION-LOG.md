@@ -69,3 +69,43 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Rationale:** Smallest maintainable start that keeps core testable outside desktop shell.
 - **Trade-offs:** Lockfile and cross-platform Tauri validation remain required.
 - **Consequences:** First vertical slice is desktop shell and domain invariants; no output support is implied.
+
+## D-010 — Output scheduler frame delivery policy
+- **Date:** 2026-12-18
+- **Status:** Engineering baseline implemented in prototype; subject to automated and hardware/network validation
+- **Context:** Live control needs bounded memory, deterministic timing and no growing backlog of stale lighting states.
+- **Decision:** Use a dedicated Rust worker, monotonic fixed-cadence refresh, one pending latest frame per application universe, a configurable universe resource cap and per-universe diagnostics.
+- **Alternatives:** Unbounded FIFO frame queues; UI-driven timing; immediate send on every producer update.
+- **Rationale:** Live lighting state is latest-value oriented. Coalescing prevents stale frames accumulating while fixed cadence separates output timing from UI activity.
+- **Trade-offs:** Intermediate frames can be intentionally coalesced; the configured tick and universe cap need measurement on real hardware and networks.
+- **Consequences:** Scheduler benchmark and failure-injection plan is mandatory. The default 25 ms cadence and 64-universe resource cap are prototype defaults, not product guarantees.
+
+## D-011 — Network protocol universe mapping and Art-Net unicast
+- **Date:** 2026-12-18
+- **Status:** Engineering baseline implemented in prototype; subject to interoperability validation
+- **Context:** Application universe IDs must not be coupled to protocol-specific numbering.
+- **Decision:** Require explicit application-to-protocol universe maps. Art-Net ArtDmx uses a configured unicast target and 15-bit Port-Address; sACN uses universe numbers 1–63999.
+- **Alternatives:** Assume application IDs map directly; use Art-Net broadcast for initial convenience.
+- **Rationale:** Explicit mapping avoids hidden off-by-one/routing errors. The current Art-Net 4 specification defines ArtDmx unicast to subscribed nodes.
+- **Trade-offs:** Discovery/subscription handling and multi-target output remain follow-up work.
+- **Consequences:** Add packet-level and network interoperability tests; do not claim a target is a discovered or subscribed node.
+
+## D-012 — Project JSON is a development codec, not the final file format
+- **Date:** 2026-12-18
+- **Status:** Engineering baseline; final container decision remains open
+- **Context:** Project persistence needs schema versioning, validation, migration and safe writes before choosing an asset container.
+- **Decision:** Implement a versioned JSON codec and atomic-save prototype behind a project crate. Do not commit to a public extension/container or external compatibility yet.
+- **Alternatives:** Immediately standardize a zipped package; serialize domain structs directly from UI code.
+- **Rationale:** Separates persistence behavior from the eventual packaging decision.
+- **Trade-offs:** JSON does not yet package thumbnails, media or other assets.
+- **Consequences:** Validate cross-platform replacement/recovery, then decide whether a ZIP-based package or another container is appropriate.
+
+## D-013 — GDTF parser is an isolated dependency candidate
+- **Date:** 2026-12-18
+- **Status:** Prototype dependency selected; release adoption not approved
+- **Context:** GDTF parsing must remain separate from the canonical runtime profile model.
+- **Decision:** Prototype the `gdtf` 0.3 parser behind `crates/fixture-import`. The current slice inspects packages and reports fixture/mode/channel counts only.
+- **Alternatives:** Implement XML/ZIP parsing from scratch; couple runtime profiles directly to GDTF structures.
+- **Rationale:** A dedicated parser boundary reduces format coupling and lets the project evaluate parser coverage independently.
+- **Trade-offs:** The crate describes its parser as fairly lax; license, security, supported versions and real-world corpus coverage still need audit.
+- **Consequences:** Full mapping is not complete and no profile import claim should be made until unsupported features are reported and mapped data is validated.

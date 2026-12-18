@@ -1,0 +1,47 @@
+# Performance and Failure Test Plan
+
+**Last updated:** 2026-12-18  
+**Status:** Initial benchmark plan; targets are test points, not guaranteed product limits.
+
+## Scheduler behavior
+- Default scheduler interval: 25 ms (40 Hz).
+- Prototype rejects intervals below 23 ms.
+- The worker uses monotonic time and avoids catch-up bursts.
+- Every active universe is refreshed every tick.
+- One latest pending frame per universe; repeated submissions coalesce.
+
+## Universe-count test matrix
+| Test point | Universes | Frame interval | Approx. output frames/sec |
+|---|---:|---:|---:|
+| Minimum multi-universe | 8 | 25 ms | 320 |
+| Initial scale | 16 | 25 ms | 640 |
+| Extended scale | 32 | 25 ms | 1,280 |
+| Stress point | 64 | 25 ms | 2,560 |
+
+The 64-universe default scheduler cap is a configurable resource guard only. No universe-count guarantee is made by this test plan.
+
+## Measurements
+- Tick interval mean, p95, p99 and maximum.
+- Per-universe output age and send latency.
+- Frame submissions, coalesced updates, rejected submissions and driver errors.
+- CPU and memory usage.
+- Network packet rate, loss and jitter for Art-Net/sACN.
+- UI responsiveness while the output worker is saturated.
+
+## Failure injection
+- One universe returns errors while other universes continue.
+- Driver startup fails.
+- Driver stops unexpectedly or reports Faulted.
+- Output queue reaches configured universe capacity.
+- Producer submits faster than output cadence.
+- Shutdown occurs with pending frames.
+- Network destination disappears and returns.
+- USB device disconnects and reconnects (when USB drivers exist).
+
+## Pass criteria to define from evidence
+- No unbounded queue growth.
+- No stale-frame backlog after a burst; newest pending value wins.
+- No scheduler drift accumulation after a slow tick.
+- A single universe error does not corrupt other universe frames.
+- Errors are visible in diagnostics with endpoint/universe context.
+- Safe stop behavior is documented and tested for each driver.

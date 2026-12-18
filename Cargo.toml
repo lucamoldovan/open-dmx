@@ -3,11 +3,16 @@ resolver = "2"
 members = [
   "apps/desktop/src-tauri",
   "crates/domain",
+  "crates/project",
+  "crates/fixture-import",
   "crates/output-api",
   "crates/output-virtual",
+  "crates/output-scheduler",
+  "crates/output-artnet",
+  "crates/output-sacn",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.88"

@@ -29,3 +29,13 @@
 - Initial full Rust workspace checks exposed a missing Tauri icon asset; added the application icon and corrected the Tauri library target name.
 - Clarified that the original top-level implementation roadmap is a historical planning reference; the active milestone tracker is `docs/project/ROADMAP.md`.
 - Re-ran cross-platform CI against the corrected foundation. Final results are pending.
+
+## 2026-12-18 — Scheduler, network output, fixture and project vertical slices
+- Added a dedicated Rust output worker with monotonic fixed-cadence refresh, bounded universe count, latest-frame coalescing, shutdown and per-universe diagnostics.
+- Added Art-Net 4 ArtDmx packet encoding and a configured unicast UDP adapter with explicit 15-bit Port-Address mapping.
+- Added an ANSI E1.31-2018 sACN sender adapter with explicit universe mapping, priority and preview mode.
+- Added canonical fixture profile/mode/channel types with 8/16-bit channel slots and validation.
+- Added project schema v1, schema 0-to-1 migration, patch overlap validation, JSON development codec and atomic-save prototype.
+- Added isolated GDTF package inspection using the `gdtf` crate. Full canonical profile conversion is not yet implemented.
+- Added USB compatibility and performance/failure test plans. No USB hardware support is implemented.
+- All new code awaits CI verification; network and physical hardware interoperability are not yet established.

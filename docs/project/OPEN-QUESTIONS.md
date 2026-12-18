@@ -4,44 +4,54 @@
 
 Questions remain open until discussed, validated or tested. Do not silently assume an answer.
 
-## Product and platform
+## Product and first usable release
+- [x] Functional/workflow fidelity over pixel-identical visuals.
+- [x] Single-computer / single-operator first release.
+- [ ] Which Daslight workflows are mandatory for the first usable release?
+- [ ] Which Setup/Control interactions must be in the first operator-ready slice?
+- [ ] Which advanced features can be deferred?
+
+## Platform and packaging
 - [x] Windows, macOS and Linux are target platforms.
-- [x] Primary product is a desktop app with web UI and native backend.
-- [x] Functional/workflow fidelity takes priority over pixel-identical recreation.
-- [x] First release is single-computer / single-operator.
-- [ ] Which Daslight features are mandatory for the first usable release?
-- [ ] Which features can be deferred to later releases?
-
-## Approved technology
 - [x] React + TypeScript, Tauri 2 and Rust.
-- [ ] Validate Tauri webview rendering on Windows, macOS and Linux.
-- [ ] Validate native bridge and packaging on all target operating systems.
-- [ ] Decide whether Touch is served by desktop app or separately deployed.
+- [ ] Validate Tauri webview rendering, native bridge and installers on all target OSes.
+- [ ] Decide repository license and release-signing policy.
+- [ ] Commit reproducible npm and Cargo lockfiles.
 
-## DMX hardware and protocols
-- [x] Broad common/basic USB-DMX interface support is a product requirement.
-- [x] Art-Net 4 and sACN/E1.31 output are product targets.
-- [x] DMX input and RDM deferred from first release.
-- [ ] Which exact USB-DMX adapters can be tested first?
-- [ ] What should output do on device disconnect, application crash and shutdown?
-- [ ] What universe-count/frame-rate target above four should be guaranteed?
+## Output and performance
+- [x] Output-first; DMX input and RDM deferred.
+- [x] Art-Net 4 and sACN/E1.31 are product targets.
+- [x] Explicit protocol universe mapping; Art-Net ArtDmx configured unicast.
+- [ ] Complete ArtPoll discovery and Art-Net subscription-aware routing.
+- [ ] Validate sACN multicast, unicast, interface binding, CID persistence and keep-alive behavior.
+- [ ] What universe-count/frame-rate combination can be guaranteed after benchmarks?
+- [ ] Which output error conditions should fault the entire endpoint versus only one universe?
+- [ ] What operator confirmation and recovery workflow should be used after endpoint loss?
 
-## Workflow and user experience
-- [ ] Which Setup workflow is most important: patch grid, list, fixture stage, or all?
-- [ ] Should initial Control prioritize scene banks, programmer controls or both?
-- [ ] Which scene types are required for first usable show?
-- [ ] Which Daslight interactions are essential for the first vertical slice?
-- [ ] Is a 3D visualizer required long-term or optional?
+## USB hardware
+- [x] USB device families are separated into buffered serial, host-timed and device-specific USB/libusb.
+- [ ] Which exact USB interfaces, revisions and firmware can be tested first?
+- [ ] Complete Windows/macOS/Linux model compatibility matrix.
+- [ ] Define and test hot-unplug, reconnect, sleep/resume and safe-stop behavior per device.
 
-## Engineering and release
-- [x] Internal canonical fixture model with GDTF import.
-- [ ] Which GDTF version/features and parser should be supported first?
-- [ ] What project file format should Open DMX use?
-- [ ] Which installer/update experience is preferred?
-- [ ] What test/hardware-in-the-loop coverage is expected?
-- [ ] What license should the public repository use?
-- [ ] Which OS and hardware combinations are available for initial testing?
-- [ ] What dependency and supply-chain policy should be used?
+## Fixture model and GDTF
+- [x] Canonical internal fixture model with 8/16-bit channel slot support.
+- [ ] Complete GDTF-to-canonical mapping for channel functions, channel sets, multiple DMX breaks, geometry and multi-beam fixtures.
+- [ ] Audit `gdtf` 0.3 parser license, security, supported versions and fixture corpus coverage.
+- [ ] Which GDTF version/features are mandatory for the first usable import?
+
+## Project persistence
+- [x] Versioned schema and project validation prototype.
+- [x] Schema 0-to-1 migration test.
+- [x] Atomic-save prototype.
+- [ ] Decide final public project file container, extension and asset packaging.
+- [ ] Validate replacement and crash recovery on Windows, macOS and Linux.
+- [ ] Define backup/recovery UX and forward/backward compatibility policy.
+
+## Workflow and engine
+- [ ] Define scene contribution, priority, HTP/LTP and fade interruption semantics from the functional reference.
+- [ ] Define first-release scene types and programmer controls.
+- [ ] Decide whether a 3D visualizer is required long-term or optional.
 
 ## Resolution policy
 When a question is answered, add an accepted decision to [Decision Log](DECISION-LOG.md), update affected product/roadmap/architecture documents and record it in [Change Log](CHANGE-LOG.md).

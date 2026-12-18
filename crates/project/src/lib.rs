@@ -1,0 +1,226 @@
+//! Versioned project document validation and crash-resistant file writes.
+//!
+//! JSON is the current development codec, not yet the final user-facing
+//! container/extension decision. Assets and package layout remain open.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::Write,
+    path::Path,
+};
+
+use open_dmx_domain::{FixturePatch, FixtureProfile, PatchAddress};
+use serde::{Deserialize, Serialize};
+
+pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectMetadata {
+    pub id: String,
+    pub name: String,
+    pub created_utc: String,
+    pub modified_utc: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectDocument {
+    pub schema_version: u32,
+    pub metadata: ProjectMetadata,
+    pub fixture_profiles: Vec<FixtureProfile>,
+    pub patches: Vec<FixturePatch>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProjectError {
+    Io(String),
+    Serialization(String),
+    UnsupportedSchemaVersion(u32),
+    InvalidProject(String),
+    AtomicWrite(String),
+}
+
+impl ProjectDocument {
+    pub fn validate(&self) -> Result<(), ProjectError> {
+        if self.schema_version != CURRENT_SCHEMA_VERSION {
+            return Err(ProjectError::UnsupportedSchemaVersion(self.schema_version));
+        }
+        if self.metadata.id.trim().is_empty() || self.metadata.name.trim().is_empty() {
+            return Err(ProjectError::InvalidProject("project ID and name are required".into()));
+        }
+
+        let mut profiles = BTreeMap::new();
+        for profile in &self.fixture_profiles {
+            profile.validate().map_err(|error| {
+                ProjectError::InvalidProject(format!("profile {}: {error:?}", profile.id))
+            })?;
+            if profiles.insert(profile.id.as_str(), profile).is_some() {
+                return Err(ProjectError::InvalidProject(format!("duplicate fixture profile ID: {}", profile.id)));
+            }
+        }
+
+        let mut patch_ids = BTreeSet::new();
+        for patch in &self.patches {
+            if patch.id.trim().is_empty() || !patch_ids.insert(patch.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("missing or duplicate fixture patch ID: {}", patch.id)));
+            }
+            let profile = profiles.get(patch.profile_id.as_str())
+                .ok_or_else(|| ProjectError::InvalidProject(format!("patch {} references missing profile {}", patch.id, patch.profile_id)))?;
+            let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name)
+                .ok_or_else(|| ProjectError::InvalidProject(format!("patch {} references missing mode {}", patch.id, patch.mode_name)))?;
+            PatchAddress::new(patch.address.start(), patch.address.footprint())
+                .map_err(|error| ProjectError::InvalidProject(format!("patch {} has invalid address: {error:?}", patch.id)))?;
+            if patch.address.footprint() != mode.footprint {
+                return Err(ProjectError::InvalidProject(format!(
+                    "patch {} footprint {} does not match mode footprint {}",
+                    patch.id, patch.address.footprint(), mode.footprint
+                )));
+            }
+        }
+
+        for (index, left) in self.patches.iter().enumerate() {
+            for right in self.patches.iter().skip(index + 1) {
+                if left.universe == right.universe
+                    && left.address.start() <= right.address.end()
+                    && right.address.start() <= left.address.end()
+                {
+                    return Err(ProjectError::InvalidProject(format!(
+                        "fixture patches {} and {} overlap in universe {}",
+                        left.id, right.id, left.universe.0
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+struct ProjectV0 {
+    schema_version: u32,
+    project_id: String,
+    name: String,
+    #[serde(default)]
+    created_utc: String,
+    #[serde(default)]
+    fixture_profiles: Vec<FixtureProfile>,
+    #[serde(default)]
+    patches: Vec<FixturePatch>,
+}
+
+pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
+    let value: serde_json::Value = serde_json::from_slice(bytes)
+        .map_err(|error| ProjectError::Serialization(error.to_string()))?;
+    let version = value.get("schema_version").and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| ProjectError::Serialization("missing numeric schema_version".into()))? as u32;
+
+    let document = match version {
+        CURRENT_SCHEMA_VERSION => serde_json::from_value(value)
+            .map_err(|error| ProjectError::Serialization(error.to_string()))?,
+        0 => {
+            let old: ProjectV0 = serde_json::from_value(value)
+                .map_err(|error| ProjectError::Serialization(error.to_string()))?;
+            ProjectDocument {
+                schema_version: CURRENT_SCHEMA_VERSION,
+                metadata: ProjectMetadata {
+                    id: old.project_id,
+                    name: old.name,
+                    created_utc: old.created_utc.clone(),
+                    modified_utc: old.created_utc,
+                },
+                fixture_profiles: old.fixture_profiles,
+                patches: old.patches,
+            }
+        }
+        other => return Err(ProjectError::UnsupportedSchemaVersion(other)),
+    };
+
+    document.validate()?;
+    Ok(document)
+}
+
+pub fn encode_project(document: &ProjectDocument) -> Result<Vec<u8>, ProjectError> {
+    document.validate()?;
+    serde_json::to_vec_pretty(document).map_err(|error| ProjectError::Serialization(error.to_string()))
+}
+
+pub fn save_project_atomic(path: &Path, document: &ProjectDocument) -> Result<(), ProjectError> {
+    let bytes = encode_project(document)?;
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|error| ProjectError::Io(error.to_string()))?;
+    temporary.write_all(&bytes).map_err(|error| ProjectError::Io(error.to_string()))?;
+    temporary.as_file().sync_all().map_err(|error| ProjectError::Io(error.to_string()))?;
+    temporary.persist(path).map_err(|error| ProjectError::AtomicWrite(error.to_string()))?;
+    Ok(())
+}
+
+pub fn load_project(path: &Path) -> Result<ProjectDocument, ProjectError> {
+    let bytes = fs::read(path).map_err(|error| ProjectError::Io(error.to_string()))?;
+    decode_project(&bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use open_dmx_domain::{ChannelResolution, FixtureChannel, FixtureMode, UniverseId};
+
+    fn sample() -> ProjectDocument {
+        let profile = FixtureProfile {
+            id: "profile-1".into(), manufacturer: "ACME".into(), model: "Wash".into(),
+            source: None,
+            modes: vec![FixtureMode {
+                name: "Basic".into(), footprint: 2,
+                channels: vec![
+                    FixtureChannel { name: "Dimmer".into(), attribute: "Dimmer".into(), coarse_offset: 0, fine_offset: None, resolution: ChannelResolution::EightBit, default_value: 0, functions: vec![] },
+                    FixtureChannel { name: "Red".into(), attribute: "ColourAdd_R".into(), coarse_offset: 1, fine_offset: None, resolution: ChannelResolution::EightBit, default_value: 0, functions: vec![] },
+                ],
+            }],
+        };
+        ProjectDocument {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            metadata: ProjectMetadata { id: "project-1".into(), name: "Test show".into(), created_utc: "2026-01-01T00:00:00Z".into(), modified_utc: "2026-01-01T00:00:00Z".into() },
+            fixture_profiles: vec![profile],
+            patches: vec![FixturePatch { id: "fixture-1".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(), universe: UniverseId(1), address: PatchAddress::new(1, 2).unwrap() }],
+        }
+    }
+
+    #[test]
+    fn project_round_trips_through_versioned_json_codec() {
+        let original = sample();
+        let encoded = encode_project(&original).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), original);
+    }
+
+    #[test]
+    fn rejects_overlapping_patches() {
+        let mut document = sample();
+        document.patches.push(FixturePatch {
+            id: "fixture-2".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(),
+            universe: UniverseId(1), address: PatchAddress::new(2, 2).unwrap(),
+        });
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("overlap")));
+    }
+
+    #[test]
+    fn migrates_schema_zero_document() {
+        let legacy = serde_json::json!({
+            "schema_version": 0,
+            "project_id": "project-1",
+            "name": "Legacy show",
+            "created_utc": "2026-01-01T00:00:00Z",
+            "fixture_profiles": [],
+            "patches": []
+        });
+        let migrated = decode_project(&serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert_eq!(migrated.schema_version, CURRENT_SCHEMA_VERSION);
+        assert_eq!(migrated.metadata.name, "Legacy show");
+    }
+
+    #[test]
+    fn rejects_unknown_future_schema() {
+        let future = br#"{ "schema_version": 99 }"#;
+        assert_eq!(decode_project(future), Err(ProjectError::UnsupportedSchemaVersion(99)));
+    }
+}

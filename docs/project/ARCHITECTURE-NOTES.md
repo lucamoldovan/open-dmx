@@ -1,67 +1,93 @@
 # Open DMX — Architecture Notes
 
-**Status:** Approved product architecture with initial desktop and virtual-output foundation; runtime details remain prototype-validated  
+**Status:** Approved product direction; initial implementation layers in active validation  
 **Last updated:** 2026-12-18
 
-## Confirmed product-level constraints
-- One authoritative project model and lighting state.
-- UI rendering must not block DMX frame scheduling.
-- Hardware/protocol drivers are isolated behind a stable interface.
-- Fixture profiles define semantic attributes and physical channel mappings.
-- A DMX universe has 512 slots; multi-universe output must scale beyond four.
-- Inactive channel contribution differs from explicit DMX value zero.
-- Output merge/priority rules must be deterministic and testable.
-- Project files must be versioned, validated and recoverable.
-- Hardware features are capability-gated; simulator mode is required.
-- Windows, macOS and Linux are target platforms.
-- First release is single-computer / single-operator.
-- Functional/workflow fidelity takes priority over pixel-identical visuals.
-- Internal canonical fixture model with GDTF import.
+## Product constraints
+- Windows, macOS and Linux desktop support.
+- React + TypeScript UI, Tauri 2 shell, Rust native core.
+- Single-computer / single-operator first release.
+- Functional/workflow fidelity over pixel-identical Daslight recreation.
+- Offline core operation.
 - Output first; DMX input and RDM deferred.
-- Art-Net 4, sACN/E1.31 and broad model-verified USB-DMX support are product targets.
+- More than four universes from the first architecture; numeric guaranteed capacity remains benchmark-gated.
+- Canonical internal fixture model with GDTF import.
+- No JavaScript timers or UI rendering loop may own DMX output timing.
 
-## Approved technology direction
-- **UI:** React + TypeScript with Vite.
-- **Desktop shell:** Tauri 2.
-- **Native core:** Rust workspace.
-- **Package tooling:** npm; a lockfile is required for reproducible builds.
-- **Desktop boundary:** typed Tauri commands/events. Initial command is diagnostic only.
-- **Touch/remote:** optional authenticated browser client; not part of current scaffold.
+## Current Rust workspace
+- `crates/domain`: 512-slot frame, patch address, canonical fixture profile/channel/mode and fixture patch types.
+- `crates/project`: versioned project document, validation, patch overlap detection, JSON codec and atomic-save prototype.
+- `crates/fixture-import`: GDTF archive parser boundary and import inspection report. Full canonical mapping is not complete.
+- `crates/output-api`: common driver lifecycle, capability and frame submission contract.
+- `crates/output-virtual`: in-memory output backend.
+- `crates/output-scheduler`: dedicated worker, bounded universe count, latest-frame coalescing and per-universe diagnostics.
+- `crates/output-artnet`: ArtDmx packet encoder and unicast UDP output adapter.
+- `crates/output-sacn`: ANSI E1.31-2018 sender adapter.
+- `apps/desktop/src-tauri`: desktop bridge and native app shell.
 
-## Initial repository layout
-- `apps/desktop/`: React application and Tauri shell.
-- `crates/domain/`: hardware-independent domain primitives.
-- `crates/output-api/`: driver lifecycle, capability and frame-submission contract.
-- `crates/output-virtual/`: in-memory output backend for tests and development.
-- `docs/project/`: product decisions and implementation record.
+## Output scheduler contract
+The scheduler owns its driver on a dedicated Rust thread. Producers submit complete 512-slot frames keyed by application `UniverseId`.
 
-Add further crates as vertical slices require them; do not create empty crates solely to mirror a diagram.
+- At most one pending frame is retained per universe; a newer pending frame replaces the older one.
+- Distinct active/pending universes are bounded by configuration. The initial default is 64 as a resource guard, not a guaranteed product capacity.
+- A monotonic clock drives output ticks. The default tick is 25 ms (40 Hz); intervals below 23 ms are rejected in this initial implementation.
+- Every active universe is refreshed each tick, even if its data did not change.
+- A slow tick does not cause catch-up bursts; the next deadline is moved forward.
+- Errors are recorded globally and per universe. A failed universe does not prevent other universes being attempted.
+- Shutdown stops the worker and invokes the driver's stop method. The scheduler does not inject a universal blackout frame.
 
-## Output-driver contract
-All output backends consume the same resolved frame representation. The current trait defines capabilities, start, frame submission, health and stop. It is intentionally synchronous and minimal at this stage; scheduler ownership, bounded delivery, endpoint identity and asynchronous driver execution are not yet implemented.
+The 23 ms lower bound and 25 ms default are engineering defaults for the current prototype, not a published performance guarantee. Protocol and hardware-specific timing limits still apply.
 
-The virtual backend stores the latest full frame per application universe ID in a dynamically sized ordered map. It has no four-universe ceiling and reports no physical DMX input or RDM capability. This is a software test backend, not a physical output driver.
+## Output adapters
+### Virtual
+The in-memory backend stores the latest full frame per application universe. It is the default safe test backend and does not touch physical devices.
 
-Planned driver families:
-1. Virtual output and deterministic recording/replay.
-2. Art-Net 4 sender and discovery.
-3. sACN/E1.31 sender.
-4. Buffered serial USB (ENTTEC Pro family and only verified compatible models).
-5. Host-timed USB (ENTTEC Open DMX USB family and verified compatible models).
-6. Device-specific USB/libusb adapters.
+### Art-Net 4
+The first adapter encodes full 512-slot ArtDmx packets (OpDmx, protocol revision 14) and sends them to a configured unicast target on UDP port 6454. It requires an explicit mapping from application universe IDs to 15-bit Art-Net Port-Addresses. Duplicate and out-of-range mappings are rejected. Art-Net discovery, subscriptions and node management are not implemented yet.
 
-## Initial implementation constraints
-- Frontend is presentation only; no JavaScript DMX timing.
-- Rust owns future frame scheduling and hardware I/O.
-- Native status command does not start output.
-- Domain frame has exactly 512 slots; user-facing addresses are one-based.
-- No protocol sender, USB driver or hardware support is implemented.
+Art-Net 4's current specification requires ArtDmx unicast to subscribed nodes; this implementation intentionally does not enable broadcast. A configured target is not evidence that a node has subscribed or that a fixture received the data.
+
+### sACN / E1.31
+The adapter uses the Rust `sacn` crate, registers configured data universes and sends 513 bytes per universe: Null START Code plus 512 DMX slots. Application universe IDs map explicitly to sACN universes 1–63999. Priority and preview-data mode are configurable. The scheduler's continuous refresh cadence provides repeated data; packet timing and keep-alive behavior require network integration testing.
+
+The adapter currently uses IPv4 multicast defaults. Interface binding, explicit unicast destinations, source CID persistence and synchronization groups remain follow-up work.
+
+## Canonical fixture model
+A profile has manufacturer/model identity and one or more modes. A mode has a footprint and channel definitions. A channel carries a semantic attribute, zero-based coarse offset, optional fine offset, 8/16-bit resolution, default value and DMX function ranges.
+
+Validation rejects invalid footprints, duplicate mode names, overlapping physical channel slots, invalid resolution layouts, out-of-range defaults and invalid function ranges. More advanced GDTF concepts such as multiple DMX breaks, channel sets, virtual channels, geometry-linked emitters, relations and complex sub-fixtures are not yet represented.
+
+## GDTF importer boundary
+The importer currently parses GDTF archives with the `gdtf` crate and reports fixture type/mode/channel counts. It does not yet convert the parsed structures into canonical profiles. Conversion must be explicit and produce warnings for unsupported content; no unsupported feature may be silently dropped. The parser dependency is a candidate requiring license, version, security and corpus-coverage review before release.
+
+## Project persistence
+The project crate currently has schema version 1, profile/patch validation, overlap detection, schema 0-to-1 migration, JSON encoding/decoding and a same-directory temporary-file atomic-save prototype.
+
+JSON is a development codec only. The final public project container, extension, asset packaging, recovery UX and migration policy are not yet approved. The schema must not be treated as stable for external integrations yet.
+
+## USB hardware policy
+No physical USB driver is implemented. Device families remain separate:
+1. Buffered FTDI serial (ENTTEC DMX USB Pro family and only individually verified compatible models).
+2. Host-timed OpenDMX-style interfaces.
+3. Device-specific USB/libusb devices.
+
+Exact model, firmware and OS combinations require a compatibility matrix and hardware-in-the-loop tests. Connector type or chipset alone is not proof of compatibility.
+
+See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and Failure Test Plan](PERFORMANCE-AND-FAILURE-TEST-PLAN.md).
+
+## Safety and failure policy — current engineering baseline
+- Never silently switch a configured output endpoint to another device.
+- Surface disconnects and send failures; preserve per-universe diagnostics.
+- Keep output disabled until an operator explicitly arms a configured backend.
+- Do not assume that sending all-zero DMX is a universally safe stop action.
+- sACN stream termination is handled by the sender's drop behavior; Art-Net currently stops transmitting when the app stops.
+- USB safe-stop behavior must be defined per adapter model and rig before physical support is enabled.
 
 ## Validation still required
-- Tauri webview, native bridge and packaging on all target OSes.
-- Deterministic output scheduler, bounded queues and fault isolation.
-- Universe/frame-rate benchmarks above four universes.
-- GDTF parser/license/version audit.
-- Project persistence format and migrations.
-- USB model/firmware/OS compatibility matrix.
-- Output disconnect/crash/shutdown policy.
+- CI test/check/format results for all workspace crates on Windows, macOS and Linux.
+- Live Art-Net node and sACN receiver interoperability tests.
+- GDTF mapping from a curated real-world profile corpus.
+- Atomic-save replacement behavior on Windows, macOS and Linux.
+- Benchmarks at 8, 16 and 32 universes at 25 ms, with 64 as a stress point.
+- USB hardware/firmware/OS matrix and disconnect tests.
+- Tauri bridge, packaging and UI integration.
