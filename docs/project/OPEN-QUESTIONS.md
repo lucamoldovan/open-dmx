@@ -46,3 +46,15 @@ When a question is answered:
 2. Update the product charter, roadmap or architecture notes if affected.
 3. Update the feature tracker where scope/status changes.
 4. Record the change in [Change Log](CHANGE-LOG.md).
+
+
+## Resolved product requirements
+
+- [x] Windows, macOS and Linux are all target platforms.
+
+## Stack proposal awaiting approval
+
+- [ ] Approve or reject React + TypeScript for the interface, Tauri 2 for the desktop shell and Rust for the native core.
+- [ ] Decide whether the Touch client should be served by the desktop app or run as a separately deployed web client.
+- [ ] Validate Tauri webview rendering consistency on Windows, macOS and Linux with a small UI prototype.
+- [ ] Validate Rust access to the first target DMX interface(s) on each intended OS.
