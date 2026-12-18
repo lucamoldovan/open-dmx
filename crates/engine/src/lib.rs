@@ -7,11 +7,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Deserialize;
 use open_dmx_domain::{
     DmxFrame, FixturePatch, FixtureProfile, UniverseId,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FixtureControl {
     pub patch_id: String,
     /// Zero-based index into the selected fixture mode's physical channels.
