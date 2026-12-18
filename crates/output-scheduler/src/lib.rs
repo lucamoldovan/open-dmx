@@ -112,6 +112,37 @@ impl SchedulerHandle {
         Ok(())
     }
 
+    /// Atomically enqueue a complete multi-universe update. Capacity is checked
+    /// for the whole batch before any pending frame is changed.
+    pub fn submit_frames(
+        &self,
+        frames: BTreeMap<UniverseId, DmxFrame>,
+    ) -> Result<(), SchedulerError> {
+        let mut state = self.shared.lock();
+        if state.shutdown { return Err(SchedulerError::Stopped); }
+        if frames.is_empty() { return Ok(()); }
+
+        let new_universes = frames.keys()
+            .filter(|id| !state.active.contains_key(id) && !state.pending.contains_key(id))
+            .count();
+        let known_universes = state.active.len()
+            + state.pending.keys().filter(|id| !state.active.contains_key(id)).count();
+        if known_universes + new_universes > self.shared.max_universes {
+            state.stats.frames_rejected = state.stats.frames_rejected
+                .saturating_add(frames.len() as u64);
+            return Err(SchedulerError::QueueFull { limit: self.shared.max_universes });
+        }
+
+        for (universe, frame) in frames {
+            state.stats.frames_received = state.stats.frames_received.saturating_add(1);
+            if state.pending.insert(universe, frame).is_some() {
+                state.stats.frames_coalesced = state.stats.frames_coalesced.saturating_add(1);
+            }
+        }
+        self.shared.changed.notify_one();
+        Ok(())
+    }
+
     pub fn stats(&self) -> SchedulerStats { self.shared.lock().stats.clone() }
 }
 
