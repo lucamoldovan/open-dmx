@@ -109,3 +109,13 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Rationale:** A dedicated parser boundary reduces format coupling and lets the project evaluate parser coverage independently.
 - **Trade-offs:** The crate describes its parser as fairly lax; license, security, supported versions and real-world corpus coverage still need audit.
 - **Consequences:** Full mapping is not complete and no profile import claim should be made until unsupported features are reported and mapped data is validated.
+
+## D-014 — Separate physical DMX channels from logical fixture attributes
+- **Date:** 2026-12-18
+- **Status:** Implemented in the canonical model prototype; subject to GDTF corpus validation
+- **Context:** A physical DMX channel may contain multiple mutually exclusive logical channels/attributes.
+- **Decision:** Model physical byte offsets and 8/16-bit resolution separately from one or more logical channels, each with its own semantic attribute, default and function ranges.
+- **Alternatives:** Treat every logical attribute as a separate physical DMX slot; store a single attribute on each physical channel.
+- **Rationale:** Preserves the physical-versus-logical distinction needed for faithful GDTF conversion and fixture personality behavior.
+- **Trade-offs:** Programmer resolution and active logical-channel selection semantics still need to be designed.
+- **Consequences:** GDTF mapping must retain all logical channels and report any physical-channel resolutions or relationships not represented by the current 8/16-bit model.

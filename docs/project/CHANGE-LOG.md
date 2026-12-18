@@ -54,3 +54,7 @@
 - Refined physical DMX channels to hold one or two byte offsets and multiple mutually exclusive logical channels, matching the distinction in GDTF between physical DMX channels and logical attributes.
 - Updated project validation test fixtures for the refined canonical model.
 - GDTF conversion remains incomplete; the model refinement does not imply full GDTF feature coverage.
+
+## 2026-12-18 — Protocol references and fixture model decision
+- Added direct Art-Net 4, sACN crate and GDTF parser references to the architecture record.
+- Recorded the distinction between physical DMX channels and multiple logical fixture attributes as D-014.

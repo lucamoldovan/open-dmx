@@ -303,3 +303,10 @@ Coding may begin with a small, reversible vertical slice after:
 - GDTF parser research is assigned before committing to a dependency.
 
 Do not block the first shell/virtual-output prototype on every unresolved product detail. Keep unresolved choices behind interfaces and validate them with tests.
+
+
+---
+
+## Implementation status note
+
+This document is the approved pre-coding architecture baseline, not a claim that the product is still in a pre-coding phase. Implementation has begun on `feat/desktop-foundation`. The current code-level architecture, tested behavior, known limitations and next validation gates are maintained in [Architecture Notes](ARCHITECTURE-NOTES.md), [Active Roadmap](ROADMAP.md), [Feature Tracker](FEATURE-TRACKER.md), [Performance and Failure Test Plan](PERFORMANCE-AND-FAILURE-TEST-PLAN.md) and [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md).

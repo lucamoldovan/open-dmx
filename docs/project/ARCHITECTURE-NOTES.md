@@ -91,3 +91,11 @@ See [USB Compatibility Matrix](USB-COMPATIBILITY-MATRIX.md) and [Performance and
 - Benchmarks at 8, 16 and 32 universes at 25 ms, with 64 as a stress point.
 - USB hardware/firmware/OS matrix and disconnect tests.
 - Tauri bridge, packaging and UI integration.
+
+## Protocol and parser references
+- [Art-Net 4 Protocol Specification](https://art-net.org.uk/downloads/art-net.pdf) — ArtDmx packet structure, Port-Address and unicast/subscription behavior.
+- [sacn 0.12.0 Rust documentation](https://docs.rs/sacn/0.12.0/sacn/) — ANSI E1.31-2018 sender/receiver implementation and universe limits.
+- [GDTF 0.3.0 Rust documentation](https://docs.rs/gdtf/0.3.0/gdtf/) — parser/object model; its own documentation describes the parser as fairly lax and focused on close-to-spec object representation.
+- [GDTF 1.2 standard overview](https://gdtf-share.com/) — external fixture-description format reference.
+
+These are implementation references, not evidence that the Open DMX adapters have passed interoperability testing.
