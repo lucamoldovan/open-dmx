@@ -7,6 +7,7 @@ import { channelFeature } from "./features/programmer/channel-feature";
 import { errorText } from "./shared/errors";
 import { createSequentialPatchBatch } from "./features/setup/patching";
 import { loadProjectDocument, saveProjectDocument, validateProjectDocument } from "./features/project/project-service";
+import { useProjectDocument } from "./features/project/useProjectDocument";
 
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
@@ -14,13 +15,13 @@ const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0",
 const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 export default function App() {
+  const projectController = useProjectDocument();
+  const { project, dirty } = projectController;
   const [runtime, setRuntime] = useState(emptyRuntime);
   const [output, setOutput] = useState(emptyOutput);
   const [page, setPage] = useState<Page>("overview");
-  const [project, setProject] = useState<Project | null>(null);
   const [projectPath, setProjectPath] = useState("");
   const [projectName, setProjectName] = useState("Untitled show");
-  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -69,7 +70,6 @@ export default function App() {
   const [touchScene, setTouchScene] = useState("");
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
   const patchingRef = useRef(false);
-  const projectRevision = useRef(0);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -84,9 +84,8 @@ export default function App() {
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  function updateProject(next: Project) { projectRevision.current += 1; setProject(next); setDirty(true); setPreview([]); }
+  function updateProject(next: Project) { projectController.updateProject(next); setPreview([]); }
   function resetProjectEditorState() {
-    projectRevision.current += 1;
     setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
     setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
     setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSceneName("Scene 1");
@@ -97,30 +96,34 @@ export default function App() {
   function newProjectAction() {
     if (dirty && !window.confirm("Discard unsaved project changes and create a new project?")) return;
     const next = newProject(projectName.trim() || "Untitled show");
-    setProject(next); setProjectPath(""); setDirty(false); resetProjectEditorState(); setNotice("New project created.");
+    projectController.replaceProject(next); setProjectPath(""); resetProjectEditorState(); setNotice("New project created.");
   }
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); projectRevision.current += 1; setProjectName(loaded.metadata.name); setDirty(false); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
+    const baseRevision = projectController.getRevision();
+    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
     if (!projectPath.trim()) { setError("Enter a full destination path before saving."); return; }
     const document = { ...project, metadata: { ...project.metadata, name: projectName.trim() || project.metadata.name, modified_utc: new Date().toISOString() } };
-    await runCommand(async () => { await validateProjectDocument(document); await saveProjectDocument(projectPath.trim(), document); projectRevision.current += 1; setProject(document); setDirty(false); }, "Project saved.");
+    const baseRevision = projectController.getRevision();
+    await runCommand(async () => { await validateProjectDocument(document); await saveProjectDocument(projectPath.trim(), document); if (projectController.getRevision() === baseRevision) { projectController.markSaved(document); } else { setNotice("The validated project snapshot was saved, but newer edits remain unsaved."); } });
   }
   async function importGdtf(file?: File) {
     if (!file) return;
     await runCommand(async () => {
+      const base = project ?? newProject(projectName);
+      const baseRevision = projectController.getRevision();
       const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
       const result = await invoke<{ data_version: string; profiles: Profile[]; warnings: string[] }>("import_gdtf_archive", { bytes, fileName: file.name });
       if (!result.profiles.length) throw new Error("The archive contained no fixture profiles supported by the current importer.");
-      const base = project ?? newProject(projectName);
+      if (projectController.getRevision() !== baseRevision) throw new Error("The project changed while the fixture library was importing. No profiles were added; please retry.");
       const ids = new Set(base.fixture_profiles.map((p) => p.id));
       const imported = result.profiles.filter((p) => !ids.has(p.id));
       const next = { ...base, fixture_profiles: [...base.fixture_profiles, ...imported] };
-      projectRevision.current += 1; setProject(next); setDirty(true); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
+      projectController.updateProject(next); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
       setNotice(`Imported ${imported.length} new profile(s) from ${file.name}. ${result.warnings.length} importer warning(s).`);
       if (result.warnings.length) setError(result.warnings.slice(0, 5).join("\n"));
     });
@@ -143,7 +146,7 @@ export default function App() {
     if (patchingRef.current) return;
     if (!project) { setError("Create or open a project before patching fixtures."); return; }
     const baseProject = project;
-    const baseRevision = projectRevision.current;
+    const baseRevision = projectController.getRevision();
     const profile = baseProject.fixture_profiles.find((p) => p.id === profileSelection);
     const mode = profile?.modes.find((m) => m.name === modeSelection);
     let universe = Number(patchUniverse), address = Number(patchAddress);
@@ -158,7 +161,7 @@ export default function App() {
     patchingRef.current = true; setBusy(true); setError(null); setNotice(null);
     try {
       await validateProjectDocument(next);
-      if (projectRevision.current !== baseRevision) throw new Error("The project changed while fixture patching was being validated. No fixtures were added; please retry.");
+      if (projectController.getRevision() !== baseRevision) throw new Error("The project changed while fixture patching was being validated. No fixtures were added; please retry.");
       updateProject(next); setSelectedPatch(added[0].id);
       setPatchUniverse(String(batch.nextUniverse)); setPatchAddress(String(batch.nextAddress));
       setNotice(`Patched ${added.length} fixture(s) sequentially. Review the universe map before saving.`);
