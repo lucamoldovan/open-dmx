@@ -133,3 +133,6 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 
 - Control follow-up: added semantic programmer filters for All, Dimmer, Color, Position, Gobo, Beam, Focus and Other. These classify existing profile channels by channel/logical-attribute names; dedicated feature widgets and channel contribution semantics are still open.
 - Setup follow-up: added Grid/List patch views over the same validated fixture patch collection.
+
+
+- Setup update (schema v2): fixture positions and 2D rotation are now persisted, validated and migrated from schema v1. The stage supports drag/drop placement and 45-degree rotation; snap/grid, pan/zoom, marquee/lasso, align/distribute and advanced fixture properties remain open.
