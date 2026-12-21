@@ -412,3 +412,25 @@ td.last-error { white-space:normal; min-width:180px; }
 .stage-tools .small-button:disabled{opacity:.35;cursor:not-allowed}
 
 .setup-workspace .patch-form{grid-template-columns:minmax(120px,1.3fr) minmax(115px,1fr) 70px 80px 58px auto}
+
+
+/* Programmer contribution state */
+.channel-enable {
+  min-width: 42px;
+  padding: 3px 8px;
+  border: 1px solid var(--line, #3b4149);
+  border-radius: 3px;
+  background: #20252b;
+  color: #aeb6bf;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.channel-enable.active {
+  border-color: #6b9b84;
+  background: #233a30;
+  color: #bce7cf;
+}
+.channel-top .channel-enable { margin-left: auto; }
