@@ -163,7 +163,7 @@ pub fn interpolate_fixture_controls(
         FixtureControl {
             patch_id,
             channel_index,
-            logical_channel_index: targets.get(&(start.0.to_string(), channel_index)).map(|_| target.0).unwrap_or(start.0),
+            logical_channel_index: target.0,
             value,
         }
     }).collect();
