@@ -163,3 +163,12 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Add schema-v2 `fixture_layout` entries keyed by patch ID, with normalized integer X/Y coordinates and a 0–359 degree 2D rotation. Migrate schema v1 documents to v2 without changing existing fixture, group, scene, cue or Touch data.
 - **Rationale:** Integer normalized coordinates are deterministic, platform-independent and avoid floating-point serialization differences. Keeping layout separate from patch addressing prevents spatial edits from changing DMX patch data.
 - **Consequences:** Stage drag/drop and 45-degree rotation now update project data; positions persist on save. Full snapping, multi-selection and 3D orientation remain separate future work.
+
+
+## D-020 — Keep cue interpolation pure and native
+- **Date:** 2026-12-21
+- **Status:** Implemented as an engine primitive
+- **Context:** Show Builder stores cue duration/fade metadata but has no deterministic playback engine.
+- **Decision:** Add pure Rust interpolation over fixture controls, driven only by explicit elapsed/fade durations. Do not schedule DMX from browser timers.
+- **Rationale:** Pure interpolation is deterministic, unit-testable and keeps output timing ownership in the native layer. Partial scenes should not accidentally zero channels they do not mention.
+- **Consequences:** 8/16-bit interpolation, zero-duration behavior, and partial-look hold behavior have tests. Sequencing, scheduler integration, HTP/LTP/priority merge, release and transport controls remain future work.
