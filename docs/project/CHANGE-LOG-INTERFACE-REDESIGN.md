@@ -23,3 +23,12 @@
 - Updated the interface review, decision log and feature tracker to distinguish implemented workflows from future work.
 - Opened draft PR #2 against `feat/frontend-functional-completion` to collect review/CI feedback while implementation continues.
 - Validation is not yet green/confirmed for the latest branch head. The last observed CI run showed the frontend build passing and Rust tests failing on the now-corrected type path; the latest commit has not yet produced a visible check run through the repository connector.
+
+
+## 2026-12-21 — persistent fixture layout
+
+- Advanced the project schema to v2 with validated normalized fixture coordinates and 2D rotation.
+- Preserved schema-v1 and schema-v0 project migration paths.
+- Implemented draggable stage fixtures and 45-degree rotation in Setup.
+- Fixture removal now cleans up saved layout entries, group membership and scene channel values.
+- Added Rust unit tests for placement serialization/validation and schema-v1 migration. CI has not yet returned a run for these commits, so test status is pending.
