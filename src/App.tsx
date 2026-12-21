@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { Backend, Page, RuntimeStatus, OutputStatus, UniverseMapping, Profile, Mode, Channel, Patch, FixturePlacement, FixtureGroup, FixtureScene, ShowCue, TouchButton, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
+import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
 import { parseMappings } from "./features/output/universe-mapping";
 import { channelFeature } from "./features/programmer/channel-feature";
 import { errorText } from "./shared/errors";
