@@ -363,7 +363,7 @@ export default function App() {
       <div className="toolbar-divider" />
       <div className="project-name"><span>PROJECT</span><strong>{projectLabel}{dirty ? " •" : ""}</strong></div>
       <nav className="workspace-tabs" aria-label="Primary workspaces">
-        {(["setup","control","show","touch"] as Page[]).map((item) => <button key={item} type="button" className={page === item ? "active" : ""} aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}>{item === "show" ? "SUPER SCENES" : item.toUpperCase()}</button>)}
+        {(["setup","control","show","touch"] as Page[]).map((item) => <button key={item} type="button" className={page === item ? "active" : ""} aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}>{item === "show" ? "SHOW BUILDER" : item.toUpperCase()}</button>)}
       </nav>
       <div className="toolbar-spacer" />
       <button className="output-chip" type="button" onClick={() => setPage("overview")} title="Open output and device settings"><i className={outputFaulted ? "fault" : output.running ? "ready" : ""} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</button>
