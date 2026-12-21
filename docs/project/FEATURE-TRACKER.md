@@ -103,3 +103,12 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - FE-07 first pass: Show Builder is active with persistent cue ordering, scene references, duration/fade editing and validation. Playback remains unavailable pending native cue engine.
 - FE-08 first pass: local Touch pages/buttons persist in the project and trigger saved scenes. Touch tiles load into programmer by default; live transmission requires explicit arming and healthy active output. No remote control transport is included.
 - Native contract audit: fixed fixture-control command payload casing to match Rust's camelCase serde contract.
+
+
+## Manual-driven interface redesign — 2026-12-21
+- Branch `interface-redesign` now preserves the latest frontend functional foundation (`910b900c7b8e7f90d017c62798304d68299d5b80`) and layers the manual-driven shell redesign on top.
+- Full 77-page manual page coverage and design decisions: `docs/project/INTERFACE-REDESIGN.md`.
+- Completed in this pass: primary workspace tabs in the global toolbar, persistent output-status shortcut, compact scene snapshot rack, tighter Setup/Control layout styling.
+- Existing functional project, GDTF import, patch validation, profile-driven programmer, groups, snapshots, Show Builder editor and local Touch trigger safety are retained.
+- Still not implemented: manual-style 2D stage/channel map, actual scene banks and playback, full feature programmer, FX editors/racks, live mixer, multitrack Super Scenes, full Touch control palette/remote, mapping adapters and capability-gated hardware tools.
+- Validation pending for this redesign commit; native runtime and hardware tests remain separate requirements.
