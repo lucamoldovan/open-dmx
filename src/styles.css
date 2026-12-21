@@ -472,3 +472,11 @@ textarea:focus-visible,
 button:disabled {
   cursor: not-allowed;
 }
+
+
+/* Fixture stage operator controls. */
+.stage-tools{gap:5px;flex-wrap:wrap;}
+.stage-zoom{display:inline-flex;align-items:center;gap:6px;color:#9aa8ad;font:8px Consolas,monospace;}
+.stage-zoom input{width:88px;min-height:16px;accent-color:#b9a36e;}
+.stage-zoom span{min-width:30px;text-align:right;color:#d0d9dc;}
+.fixture-stage-canvas{will-change:transform;}
