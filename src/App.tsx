@@ -6,6 +6,7 @@ import { parseMappings } from "./features/output/universe-mapping";
 import { channelFeature } from "./features/programmer/channel-feature";
 import { errorText } from "./shared/errors";
 import { createSequentialPatchBatch } from "./features/setup/patching";
+import { invertSelection, selectAll, selectEveryNth } from "./features/setup/stage-selection";
 import { loadProjectDocument, saveProjectDocument, validateProjectDocument } from "./features/project/project-service";
 import { useProjectDocument } from "./features/project/useProjectDocument";
 
