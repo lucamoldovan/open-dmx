@@ -390,6 +390,7 @@ mod tests {
     fn migrates_schema_one_document_without_losing_existing_content() {
         let mut legacy = serde_json::to_value(sample()).unwrap();
         legacy["schema_version"] = serde_json::json!(1);
+        legacy.as_object_mut().unwrap().remove("fixture_layout");
         let migrated = decode_project(&serde_json::to_vec(&legacy).unwrap()).unwrap();
         assert_eq!(migrated.schema_version, CURRENT_SCHEMA_VERSION);
         assert!(migrated.fixture_layout.is_empty());
