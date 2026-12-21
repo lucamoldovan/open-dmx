@@ -143,3 +143,5 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 - Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
 
 - Native engine increment: added a pure deterministic fixture-control interpolation primitive for 8/16-bit cue fades with tests. It is not connected to Show Builder transport; cue sequencing, timing scheduler, HTP/LTP merge and release remain unimplemented.
+
+- Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
