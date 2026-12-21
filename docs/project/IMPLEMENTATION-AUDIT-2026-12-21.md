@@ -139,3 +139,8 @@ The count patcher is sequential, not a Matrix/Strip generator: it does not yet c
 The Rust fixture engine now exposes a pure interpolation function for transitioning between two programmer states at a caller-supplied elapsed time. It handles 8-bit and 16-bit values, clamps elapsed time to the fade duration, applies zero-duration transitions immediately, and holds channels omitted from either partial look rather than implicitly zeroing them. Unit tests cover start/mid/end, 16-bit values, partial looks and zero-duration behavior.
 
 This is **not yet a show playback engine**: there is no native transport, clock/tick loop, cue sequencing, scene-bank state, HTP/LTP merge, priority, release, pause/seek/loop or UI transport. The primitive is deliberately pure so a future deterministic native transport can own timing without browser timers.
+
+
+### Stage editor follow-up
+- Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
+Pan/zoom, marquee/lasso selection, select/invert/every-Nth, Y distribution and full fixture property editing remain open.
