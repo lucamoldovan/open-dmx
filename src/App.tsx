@@ -471,6 +471,13 @@ export default function App() {
     <div className="app-body">
       <main className="work-area">
         <div className="page-toolbar"><div className="page-title"><span>OPEN DMX</span><b>/</b><strong>{pageTitle}</strong></div><div className="page-actions"><span className="connection-copy">{runtime.phase}</span><button className="small-button" type="button" onClick={() => runCommand(refreshStatus)} disabled={busy}>Refresh status</button></div></div>
+        <div className="workspace-intro">
+          <div className="workspace-intro-copy">
+            <strong>{page === "overview" ? "Output and system status" : page === "setup" ? "Get your show ready" : page === "control" ? "Control your fixtures" : page === "show" ? "Build your lighting sequence" : "Simple controls for the operator"}</strong>
+            <span>{page === "overview" ? "Choose an output driver, check its settings, and monitor the DMX signal." : page === "setup" ? "Create a project, add fixture profiles, then patch each fixture to its DMX address." : page === "control" ? "Select fixtures or groups, adjust their channels, and save looks as scenes." : page === "show" ? "Put saved scenes in order and set the timing for each cue." : "Create large, clear buttons that make saved scenes easy to trigger."}</span>
+          </div>
+          <span className="workspace-project-state">{project ? (dirty ? "UNSAVED CHANGES" : "PROJECT READY") : "NO PROJECT OPEN"}</span>
+        </div>
         {error && <div className="global-message is-error" role="alert"><strong>Needs attention</strong><span>{error}</span><button type="button" onClick={() => setError(null)} aria-label="Dismiss error">×</button></div>}
         {notice && <div className="global-message is-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label="Dismiss message">×</button></div>}
 
