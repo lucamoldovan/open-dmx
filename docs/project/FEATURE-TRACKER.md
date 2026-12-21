@@ -141,3 +141,5 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 
 - Added sequential multi-fixture patching with a validated count (1–128). Fixtures are allocated by footprint, advance to the next universe when the remaining slots cannot fit another fixture, and the complete proposed project is validated before it is committed to UI state.
 - Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
+
+- Native engine increment: added a pure deterministic fixture-control interpolation primitive for 8/16-bit cue fades with tests. It is not connected to Show Builder transport; cue sequencing, timing scheduler, HTP/LTP merge and release remain unimplemented.
