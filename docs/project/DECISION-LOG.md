@@ -145,3 +145,12 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Rationale:** The redesign must improve fidelity without regressing project persistence, fixture import/patching, programmer preview, groups, snapshots, cue editing or Touch safety.
 - **Trade-offs:** Some manual workflows (2D fixture stage, true scene banks/effects, full Touch editor and multitrack Super Scenes) still require new domain/native functionality.
 - **Consequences:** Follow the page coverage and staged plan in `INTERFACE-REDESIGN.md`. Rust remains the sole owner of DMX scheduling; Show Builder must not be called Super Scenes until the timeline engine exists.
+
+
+## D-018 — Domain-first implementation of manual workflows
+- **Date:** 2026-12-21
+- **Status:** Accepted for implementation
+- **Context:** The manual describes scene banks, effect engines, multitrack Super Scenes, full Touch widgets and other workflows that are not represented by the current project schema or native engine.
+- **Decision:** Implement remaining workflows as real versioned domain models with validation and native deterministic behavior before exposing live UI controls. Use explicit capability states for integrations and hardware features that do not yet exist.
+- **Rationale:** Prevents visually convincing but nonfunctional controls, unsafe browser-timed DMX playback and project data that cannot round-trip.
+- **Consequences:** Work proceeds in dependency order: CI stabilization; Setup placements/properties; programmer and scene banks; deterministic native playback/merge; effect types; Super Scenes; Touch widgets/remote; integrations and advanced tools. Acceptance gates are documented in `IMPLEMENTATION-AUDIT-2026-12-21.md`.
