@@ -1,8 +1,22 @@
 # Open DMX — Feature Tracker
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-21
 
 Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
+
+## Current branch snapshot — 2026-12-21
+
+This snapshot is authoritative for `feat/interface-redesign`. Older dated entries below are historical progress notes and may describe an earlier state.
+
+- **Setup:** GDTF import (partial), sequential multi-patch, overlap validation, 512-slot universe map, persistent schema-v2 stage placement, snap, rotation, basic multi-select/alignment and groups. Matrix/Strip generators, pan/zoom, lasso and complete fixture properties remain open.
+- **Programmer:** profile-driven 8/16-bit controls, logical-attribute selection, semantic filters, channel contribution ON/OFF, offline preview and explicit live submission. Dedicated colour/XY/beam widgets, fan, Beam On/Centre, blind edit and group-level programming remain open.
+- **Scenes:** snapshots only. No scene banks, playback, priority merge or release.
+- **Show Builder:** cue metadata list only. Native transport and Super Scenes timeline are not implemented.
+- **Touch:** local scene-button prototype only. Typed widgets and remote transport are not implemented.
+- **Output:** Virtual, Art-Net, sACN and ENTTEC DMX USB Pro code paths exist. Hardware/network interoperability is unverified; Open DMX USB host-timed output is not implemented.
+- **Safety/remediation:** diagnostic test frame restricted to Virtual; manual full-frame submit requires acknowledgement plus confirmation; scene validation aligned to physical-channel uniqueness; project controller revision-checks patch/load/import/save; new/load resets project-scoped editor state.
+- **Architecture:** shared TypeScript contracts and Setup/Programmer/Output/Project helpers are extracted; project persistence has a typed native service; a revisioned project controller owns project state. App.tsx still needs workspace component extraction.
+- **Validation:** frontend build and cross-platform Rust CI must be checked on the latest remediation head before marking this increment Tested. Windows runtime and physical hardware acceptance remain outstanding.
 
 | Area | Feature | Status | Notes |
 |---|---|---|---|
@@ -103,3 +117,54 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - FE-07 first pass: Show Builder is active with persistent cue ordering, scene references, duration/fade editing and validation. Playback remains unavailable pending native cue engine.
 - FE-08 first pass: local Touch pages/buttons persist in the project and trigger saved scenes. Touch tiles load into programmer by default; live transmission requires explicit arming and healthy active output. No remote control transport is included.
 - Native contract audit: fixed fixture-control command payload casing to match Rust's camelCase serde contract.
+
+
+## Manual-driven interface redesign — 2026-12-21
+- Branch `feat/interface-redesign` now preserves the latest frontend functional foundation (`910b900c7b8e7f90d017c62798304d68299d5b80`) and layers the manual-driven shell redesign on top.
+- Full 77-page manual page coverage and design decisions: `docs/project/INTERFACE-REDESIGN.md`.
+- Completed in this pass: primary workspace tabs in the global toolbar, persistent output-status shortcut, compact scene snapshot rack, tighter Setup/Control layout styling.
+- Existing functional project, GDTF import, patch validation, profile-driven programmer, groups, snapshots, Show Builder editor and local Touch trigger safety are retained.
+- Still not implemented: manual-style 2D stage/channel map, actual scene banks and playback, full feature programmer, FX editors/racks, live mixer, multitrack Super Scenes, full Touch control palette/remote, mapping adapters and capability-gated hardware tools.
+- Validation pending for this redesign commit; native runtime and hardware tests remain separate requirements.
+
+- Additional Setup visual increment: 512-channel universe occupancy map and 2D fixture layout preview added; selection is linked to the existing patch list. Stage coordinates remain derived from patch order and are not persisted.
+
+
+## Canonical audit status — 2026-12-21
+
+The detailed gap inventory and implementation order are maintained in `IMPLEMENTATION-AUDIT-2026-12-21.md`. This section supersedes contradictory older summary lines above.
+
+- Setup: project/profile import, single-fixture patching, patch validation, 512-slot occupancy map, patch-order stage preview, Grid/List patch views and basic groups are present. Persistent stage placement, fixture properties/limits, bulk patch generators and advanced selection tools remain open.
+- Control: profile-driven 8/16-bit programmer, logical-attribute selection, offline preview, explicit live submission, manual DMX and snapshot capture/recall are present. Feature tabs, raw-channel enable semantics, fan/Beam tools, real banks, playback, HTP/LTP and release semantics remain open.
+- Show Builder: cue metadata editor only. No playback engine and no Super Scene timeline.
+- Effects: not implemented.
+- Super Scenes: not implemented.
+- Touch: local scene-button prototype only. No general widget palette, mapping model or remote server.
+- MIDI/OSC/keyboard, BPM/audio sync, Live Mixer, visualizer, DMX levels monitor, standalone and hardware manager: not implemented.
+- Output adapters: code exists for Virtual, Art-Net unicast, sACN and buffered ENTTEC DMX USB Pro. Physical/network interoperability remains unverified; Open DMX USB is not implemented.
+- CI: previous redesign-base run exposed an incorrect Rust test type path; corrected in the audit branch. Cross-platform rerun is required before marking the fix tested.
+- Setup UI increment in this audit: added a working Grid/List switch for fixture patch presentation.
+
+- Control follow-up: added semantic programmer filters for All, Dimmer, Color, Position, Gobo, Beam, Focus and Other. These classify existing profile channels by channel/logical-attribute names; dedicated feature widgets and channel contribution semantics are still open.
+- Setup follow-up: added Grid/List patch views over the same validated fixture patch collection.
+
+
+- Setup update (schema v2): fixture positions and 2D rotation are now persisted, validated and migrated from schema v1. The stage supports drag/drop placement and 45-degree rotation; snap/grid, pan/zoom, marquee/lasso, align/distribute and advanced fixture properties remain open.
+
+
+
+- Added sequential multi-fixture patching with a validated count (1–128). Fixtures are allocated by footprint, advance to the next universe when the remaining slots cannot fit another fixture, and the complete proposed project is validated before it is committed to UI state.
+- Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
+
+- Native engine increment: added a pure deterministic fixture-control interpolation primitive for 8/16-bit cue fades with tests. It is not connected to Show Builder transport; cue sequencing, timing scheduler, HTP/LTP merge and release remain unimplemented.
+
+- Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
+
+
+## Programmer contribution semantics — 2026-12-21
+
+- FE-02 channel contribution ON/OFF: Implemented in the profile-driven programmer. A channel becomes active when its value is edited or when its explicit ON/OFF control is enabled.
+- Disabled physical channels are omitted from submitted programmer controls, so the native renderer uses the fixture profile's declared defaults for those channels.
+- Scene capture stores only active contributions; scene recall and local Touch recall restore the active contribution set. Live Touch submits only saved scene values.
+- This is not a full HTP/LTP programmer, priority/merge system, fixture-wide group programmer, fan control or Beam On implementation.
+- Current CI validation is pending; Windows desktop runtime and physical DMX tests remain outstanding.
