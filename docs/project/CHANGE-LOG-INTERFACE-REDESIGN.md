@@ -32,3 +32,8 @@
 - Implemented draggable stage fixtures and 45-degree rotation in Setup.
 - Fixture removal now cleans up saved layout entries, group membership and scene channel values.
 - Added Rust unit tests for placement serialization/validation and schema-v1 migration. CI has not yet returned a run for these commits, so test status is pending.
+
+
+
+- Added sequential multi-fixture patching with a validated count (1–128). Fixtures are allocated by footprint, advance to the next universe when the remaining slots cannot fit another fixture, and the complete proposed project is validated before it is committed to UI state.
+- Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
