@@ -1,6 +1,6 @@
 # Interface redesign progress — 2026-12-21
 
-- Created branch `interface-redesign`.
+- Created branch `feat/interface-redesign`.
 - Inspected all 77 pages of the Daslight 5 manual, including screenshots and quick-start workflows.
 - Audited the repository's existing frontend-completion branch and preserved its project persistence, GDTF import, patch validation, fixture programmer, group management, scene snapshots, Show Builder editor and local Touch safety behavior.
 - Rebased the redesign branch's working tree onto that functional foundation using a merge commit; no functional-completion code was intentionally discarded.
