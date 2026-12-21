@@ -406,3 +406,7 @@ td.last-error { white-space:normal; min-width:180px; }
 .fixture-stage-canvas .stage-fixture.selected{z-index:3}
 .stage-tools{display:flex;align-items:center;gap:10px}
 @media(max-width:650px){.fixture-stage-canvas{min-height:280px}.stage-tools{align-items:flex-end;flex-direction:column;gap:5px}}
+
+.stage-tools{justify-content:flex-end;flex-wrap:wrap}
+.stage-selection-count{color:#8e9ba0;font:7px Consolas,monospace;letter-spacing:.4px}
+.stage-tools .small-button:disabled{opacity:.35;cursor:not-allowed}
