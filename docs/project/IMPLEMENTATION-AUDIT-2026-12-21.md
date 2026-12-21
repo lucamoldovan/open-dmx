@@ -102,3 +102,25 @@ A feature is not marked Tested until:
 - manual UI workflow is exercised;
 - hardware/network behavior is separately verified when applicable.
 
+
+
+## Follow-up audit and implementation — 2026-12-21
+
+### Persistent fixture stage layout (schema v2)
+
+The project schema has been advanced from version 1 to version 2. A new `fixture_layout` collection stores fixture placements using normalized integer coordinates (0–10000) and rotation degrees (0–359). Validation rejects duplicate placements, references to unpatched fixtures, out-of-range coordinates and invalid rotation values.
+
+- Schema v1 projects are migrated in memory to schema v2 with an empty layout; existing patches, groups, scenes, cues and Touch pages are retained.
+- Schema v0 migration remains supported.
+- New projects are created with schema version 2.
+- Setup now renders the stage as a 2D canvas; fixtures can be dragged to reposition and the selected fixture can be rotated in 45-degree increments.
+- Positions are persisted on the next project save. Unplaced fixtures retain a deterministic patch-order starting arrangement.
+- Removing a fixture also removes its placement, group membership and channel values from saved scenes, preventing invalid references.
+
+### Remaining limitations of this increment
+
+This is a functional 2D placement editor, not the complete Daslight stage editor. Grid snapping, pan/zoom, marquee/lasso selection, align/distribute, fixture property overrides, movement limits, fixture-count/index patching and Matrix/Strip generators remain open. Rotation currently affects the 2D fixture tile only; it does not change fixture pan/tilt output or create a 3D orientation model.
+
+### Validation status
+
+Rust unit tests were added for placement round-trip, invalid coordinates, missing fixture references and schema-v1 migration without the new field. The GitHub Actions workflow is configured for pushes to `feat/**`, but no workflow run was returned for the latest commits through the repository connector. These tests are therefore added but not yet confirmed passing. Windows runtime and physical DMX testing remain outstanding.
