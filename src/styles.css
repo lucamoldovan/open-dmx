@@ -434,3 +434,41 @@ td.last-error { white-space:normal; min-width:180px; }
   color: #bce7cf;
 }
 .channel-top .channel-enable { margin-left: auto; }
+
+
+/* Readability and keyboard accessibility pass. */
+.nav-caption,
+.toolbar-status,
+.page-title,
+.form-caption,
+.configuration-heading,
+.section-label,
+.running-label,
+.patch-view-tools > span,
+.patch-view-tools [role="group"] button,
+.programmer-feature-tabs button,
+.stage-selection-count {
+  font-size: 10px;
+}
+.brand-name span,
+.build-label,
+.stage-fixture small {
+  font-size: 9px;
+}
+button,
+input,
+select,
+textarea {
+  min-height: 28px;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid #a9c5d3;
+  outline-offset: 2px;
+}
+button:disabled {
+  cursor: not-allowed;
+}
