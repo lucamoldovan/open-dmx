@@ -136,3 +136,8 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 
 
 - Setup update (schema v2): fixture positions and 2D rotation are now persisted, validated and migrated from schema v1. The stage supports drag/drop placement and 45-degree rotation; snap/grid, pan/zoom, marquee/lasso, align/distribute and advanced fixture properties remain open.
+
+
+
+- Added sequential multi-fixture patching with a validated count (1–128). Fixtures are allocated by footprint, advance to the next universe when the remaining slots cannot fit another fixture, and the complete proposed project is validated before it is committed to UI state.
+- Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
