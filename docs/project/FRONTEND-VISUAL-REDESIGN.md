@@ -62,3 +62,28 @@ It uses a compact output configuration area and a narrow live monitor instead of
 - Improved numeric telemetry readability and preserved wide diagnostic tables with horizontal overflow rather than compressing technical values.
 - At narrower windows, the output monitor moves below the configuration area and becomes a compact two-column readout.
 - This remains an Overview/output interface pass. It does not simulate the not-yet-implemented Setup or Control workflows.
+
+
+## Visual refresh — December 21, 2026
+
+The previous pass still read too much like a dense technical prototype: square controls, inconsistent spacing, small labels and competing steel-blue / ochre accents. The updated direction is a deliberately monochrome operator console.
+
+### Updated visual system
+- Base: near-black application frame with graphite and charcoal work surfaces.
+- Hierarchy: neutral gray borders and surface contrast, with brighter text reserved for primary content.
+- Shape: consistent 6–12 px corner radii on buttons, inputs, panels, scene rows and touch tiles.
+- Density: preserve the information density expected of a lighting desk, but increase control height, spacing and label readability.
+- Typography: system UI font for labels and controls; monospace only for technical values such as DMX addresses and telemetry.
+- Selection: neutral gray fill, border and focus treatment rather than brand-color highlights.
+- Color: no decorative colored panels, gradients or colorful navigation. Reserve saturated color for actual fixture color selection and meaningful runtime states (ready, warning, fault).
+- Cards: use a small number of contextual panels; prefer compact rows, tables and aligned controls over nested card grids.
+
+### Interaction priorities
+- Keep the main workspace and output state visible.
+- Make the selected workspace, selected fixture and active controls obvious without relying on color alone.
+- Use consistent rounded hit targets and visible keyboard focus.
+- Keep destructive/live-output actions visually distinct from harmless editing actions.
+- Do not invent color-wheel behavior where the imported fixture profile does not expose suitable color attributes. Color palette controls should be driven by real fixture capabilities and must map back to the profile's actual DMX channels.
+
+### Implementation note
+The first implementation pass is a stylesheet-level visual refresh. It preserves existing React state, Tauri commands, output behavior and project data. It is not a replacement for a later interaction audit or a full fixture color-picker workflow.
