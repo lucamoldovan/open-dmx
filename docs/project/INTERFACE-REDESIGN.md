@@ -1,6 +1,6 @@
 # Interface redesign — Daslight 5 manual analysis
 
-**Branch:** `interface-redesign`  
+**Branch:** `feat/interface-redesign`  
 **Reference:** Daslight 5 User Manual, 77 pages.  
 **Baseline:** latest `feat/frontend-functional-completion` commit `910b900c7b8e7f90d017c62798304d68299d5b80`, preserving project persistence, GDTF import, fixture patch validation, programmer preview/submission, groups, scene snapshots, Show Builder and local Touch behavior.
 
