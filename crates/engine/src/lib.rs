@@ -104,6 +104,51 @@ fn resolve_patches<'a>(
     Ok(resolved)
 }
 
+/// Deterministically interpolate a complete programmer state between two looks.
+///
+/// Controls are keyed by fixture/physical channel/logical channel. A channel
+/// absent from one side is held at the value supplied by the other side; this
+/// makes partial snapshots safe to transition without implicitly zeroing
+/// unrelated channels. The function is pure: callers provide elapsed time,
+/// and no wall-clock timer or output side effect is used here.
+pub fn interpolate_fixture_controls(
+    from: &[FixtureControl],
+    to: &[FixtureControl],
+    elapsed_ms: u32,
+    fade_ms: u32,
+) -> Vec<FixtureControl> {
+    type Key = (String, usize, usize);
+    let mut starts: BTreeMap<Key, u16> = BTreeMap::new();
+    let mut targets: BTreeMap<Key, u16> = BTreeMap::new();
+
+    for control in from {
+        starts.insert((control.patch_id.clone(), control.channel_index, control.logical_channel_index), control.value);
+    }
+    for control in to {
+        targets.insert((control.patch_id.clone(), control.channel_index, control.logical_channel_index), control.value);
+    }
+
+    let progress = if fade_ms == 0 { fade_ms } else { elapsed_ms.min(fade_ms) };
+    let mut keys: BTreeSet<Key> = starts.keys().cloned().collect();
+    keys.extend(targets.keys().cloned());
+
+    keys.into_iter().map(|(patch_id, channel_index, logical_channel_index)| {
+        let start = starts.get(&(patch_id.clone(), channel_index, logical_channel_index)).copied()
+            .or_else(|| targets.get(&(patch_id.clone(), channel_index, logical_channel_index)).copied())
+            .unwrap_or(0);
+        let target = targets.get(&(patch_id.clone(), channel_index, logical_channel_index)).copied()
+            .unwrap_or(start);
+        let value = if fade_ms == 0 || progress >= fade_ms {
+            target
+        } else {
+            let delta = i64::from(target) - i64::from(start);
+            let scaled = delta * i64::from(progress) / i64::from(fade_ms);
+            (i64::from(start) + scaled).clamp(0, i64::from(u16::MAX)) as u16
+        };
+        FixtureControl { patch_id, channel_index, logical_channel_index, value }
+    }).collect()
+}
+
 /// Compile a full frame for every universe containing a patched fixture.
 ///
 /// Each physical channel defaults to the first logical channel's declared
@@ -230,6 +275,44 @@ mod tests {
             id: id.into(), profile_id: "profile-wash".into(), mode_name: "Basic".into(),
             universe: UniverseId(universe), address: PatchAddress::new(address, 3).unwrap(),
         }
+    }
+
+    #[test]
+    fn cue_interpolation_is_deterministic_for_eight_and_sixteen_bit_values() {
+        let from = vec![
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 0 },
+            FixtureControl { patch_id: "f1".into(), channel_index: 1, logical_channel_index: 0, value: 0x1000 },
+        ];
+        let to = vec![
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 200 },
+            FixtureControl { patch_id: "f1".into(), channel_index: 1, logical_channel_index: 0, value: 0xF000 },
+        ];
+        let start = interpolate_fixture_controls(&from, &to, 0, 1000);
+        assert_eq!(start[0].value, 0);
+        assert_eq!(start[1].value, 0x1000);
+        let middle = interpolate_fixture_controls(&from, &to, 500, 1000);
+        assert_eq!(middle[0].value, 100);
+        assert_eq!(middle[1].value, 0x8000);
+        let end = interpolate_fixture_controls(&from, &to, 1500, 1000);
+        assert_eq!(end[0].value, 200);
+        assert_eq!(end[1].value, 0xF000);
+    }
+
+    #[test]
+    fn cue_interpolation_holds_channels_missing_from_either_partial_look() {
+        let from = vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 42 }];
+        let to = vec![FixtureControl { patch_id: "f1".into(), channel_index: 1, logical_channel_index: 0, value: 200 }];
+        let middle = interpolate_fixture_controls(&from, &to, 50, 100);
+        assert_eq!(middle.len(), 2);
+        assert_eq!(middle[0].value, 42);
+        assert_eq!(middle[1].value, 200);
+    }
+
+    #[test]
+    fn zero_duration_cue_transition_applies_target_immediately() {
+        let from = vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 10 }];
+        let to = vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 240 }];
+        assert_eq!(interpolate_fixture_controls(&from, &to, 0, 0)[0].value, 240);
     }
 
     #[test]
