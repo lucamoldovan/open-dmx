@@ -977,3 +977,21 @@ button:disabled { cursor:not-allowed; }
   .main-console { padding:16px; }
   .programmer-area { padding:14px 0 0; }
 }
+
+
+/* Short, contextual guidance keeps first-time operators oriented. */
+.workspace-intro {
+  display:flex; align-items:center; justify-content:space-between; gap:20px;
+  margin:16px 0 2px; padding:14px 17px;
+  border:1px solid #2d3035; border-radius:11px; background:#17191c;
+}
+.workspace-intro-copy { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.workspace-intro-copy strong { color:#eceef0; font-size:12px; font-weight:650; }
+.workspace-intro-copy span { color:#a0a4aa; font-size:11px; line-height:1.55; }
+.workspace-project-state {
+  flex:none; padding:7px 10px; border:1px solid #3b3e44; border-radius:7px;
+  color:#b8bbc0; font-size:9px; font-weight:650; letter-spacing:.35px;
+}
+@media(max-width:620px) {
+  .workspace-intro { align-items:flex-start; flex-direction:column; gap:10px; }
+}
