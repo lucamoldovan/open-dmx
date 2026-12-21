@@ -144,3 +144,6 @@ This is **not yet a show playback engine**: there is no native transport, clock/
 ### Stage editor follow-up
 - Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
 Pan/zoom, marquee/lasso selection, select/invert/every-Nth, Y distribution and full fixture property editing remain open.
+
+
+The interpolation primitive also rejects duplicate controls for the same physical channel in either source look, and a dedicated test covers transitions where the logical attribute index changes while the physical channel remains the same.
