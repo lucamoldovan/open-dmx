@@ -63,10 +63,10 @@ Project switching also left several editor selections and temporary control stat
 - Unsupported capabilities are documented rather than represented as completed UI.
 
 ### Remaining structural debt
-- `src/App.tsx` remains a large application component containing navigation, project lifecycle, Setup, programmer, scene, Show Builder, Touch and output workflows.
-- Feature state and domain operations are not yet isolated into independently testable feature modules.
-- Several project mutations still use direct React state updates; the revision guard currently protects the asynchronous patch workflow, but this is not a general transactional project store.
-- Tauri command calls are made directly from the UI rather than through typed feature services.
+- `src/App.tsx` remains a large application component containing navigation and most feature workspace JSX/state. The first extraction pass moved shared types, universe mapping, channel classification, error formatting, sequential patch planning and project persistence into feature/shared modules.
+- The revisioned `useProjectDocument` controller now owns the project snapshot, dirty flag and monotonically increasing revision. New/load/save/import and patch flows use its mutation API; load/import/patch operations reject stale async commits, and a save of an older snapshot leaves newer edits marked dirty.
+- The project persistence Tauri boundary is typed and isolated in `project-service.ts`; many non-project Tauri commands are still invoked directly from the UI.
+- Domain-specific operations still construct project snapshots in App.tsx. The controller provides revisioned commits but does not yet serialize every possible mutation through a general command queue or undo/redo history.
 - The project JSON path is manually entered; native file dialogs and asset packaging are not complete.
 - GDTF conversion remains partial; unsupported profile constructs must continue to be surfaced as warnings.
 - Current output implementations require per-device and per-platform verification.
@@ -147,3 +147,14 @@ A CI run must complete successfully before these changes are described as tested
 **Not ready for physical-output acceptance.** The safety and validation defects above have code remediations, but the complete CI rerun and Windows runtime verification are required. The largest product gaps remain the native scene/playback/merge engine, scene banks, effect engine, Super Scenes timeline, full Touch editor and integration layer.
 
 The next development priority is to establish a validated project controller and modular feature boundaries, then implement the native scene-bank and playback domain before adding more playback UI.
+
+
+## Follow-up architecture increment — 2026-12-21
+
+- Added `useProjectDocument` as the single owner of project state, dirty status and project revision.
+- New/load/save/import and fixture patching use the controller. Asynchronous load/import/patch operations compare the captured revision before committing; save preserves dirty state if newer edits occur while the saved snapshot is being written.
+- Added a typed project persistence service for native validation/load/save calls.
+- Extracted shared TypeScript contracts, protocol-universe parsing, semantic channel classification, error formatting and sequential patch planning from the root application component.
+- Added a second confirmation dialog for the destructive manual 512-slot submit action. The existing explicit acknowledgement checkbox remains required, and stopping output clears the acknowledgement.
+
+This is a first modularization pass, not completion of the frontend refactor. App.tsx still owns most workspace composition and feature-specific state; future work should extract the Setup, Programmer, Scenes, Show Builder, Touch and Output view components and move their state/actions into feature hooks.
