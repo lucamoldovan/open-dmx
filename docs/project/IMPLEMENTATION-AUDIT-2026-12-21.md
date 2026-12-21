@@ -22,7 +22,7 @@ The main architectural gap is that the project schema stores only fixture profil
 | Fixture arrangement | Patch-order 2D preview | Preview only; positions are not persistent or editable |
 | Fixture properties | Profile details JSON inspector | No editable per-fixture flags, pan/tilt invert/swap, movement limits, beam preview or fade/dimmer designations |
 | Fixture groups | Persisted groups and membership editor | Basic selection sets; no named multi-selection tools or advanced selection operations |
-| Programmer | Profile-driven 8/16-bit channels and logical-attribute selector | Functional first pass; no semantic Feature tabs, XY/color widgets, channel contribution ON/OFF, fan, Beam On/Centre, Blind Edit or raw-fader enable semantics |
+| Programmer | Profile-driven 8/16-bit channels, logical-attribute selector and semantic feature filters | Functional first pass; feature filters classify channels by names/attributes. No dedicated XY/color widgets, channel contribution ON/OFF, fan, Beam On/Centre, Blind Edit or raw-fader enable semantics |
 | Preview/output | Native fixture-frame compiler and offline preview command; explicit live submission | Live frame submission exists; no priority-aware scene merge or multi-source HTP/LTP engine |
 | Manual DMX | 16 pages of 32 staged channels, full-frame submit with acknowledgement | First pass; it can overwrite other values in that universe by design |
 | Scenes | Capture, recall to programmer, delete snapshots | Snapshot storage only; no bank model, trigger/edit separation, playback, release or timing |
@@ -88,6 +88,7 @@ The main architectural gap is that the project schema stores only fixture profil
 - Fixed the incorrect shared network-interface type in the Art-Net discovery unit test.
 - Removed the now-unused imports found by CI.
 - Added a Grid/List toggle to the fixture patch workspace. Grid and List operate on the same persisted patch collection; neither changes patch addresses or fixture data.
+- Added semantic programmer feature filters (All, Dimmer, Color, Position, Gobo, Beam, Focus, Other), classified from channel and logical-attribute names. These are filters over the existing generic channel controls, not yet dedicated color/XY/beam widgets.
 - Kept the 512-slot universe map and stage preview linked to the selected patch.
 - No fake playback/effect/timeline controls were introduced.
 
