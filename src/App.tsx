@@ -362,19 +362,15 @@ export default function App() {
       <div className="brand"><div className="brand-symbol">OD</div><div className="brand-name">OPEN DMX <span>LIGHTING CONTROL</span></div></div>
       <div className="toolbar-divider" />
       <div className="project-name"><span>PROJECT</span><strong>{projectLabel}{dirty ? " •" : ""}</strong></div>
+      <nav className="workspace-tabs" aria-label="Primary workspaces">
+        {(["setup","control","show","touch"] as Page[]).map((item) => <button key={item} type="button" className={page === item ? "active" : ""} aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}>{item === "show" ? "SUPER SCENES" : item.toUpperCase()}</button>)}
+      </nav>
       <div className="toolbar-spacer" />
+      <button className="output-chip" type="button" onClick={() => setPage("overview")} title="Open output and device settings"><i className={outputFaulted ? "fault" : output.running ? "ready" : ""} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</button>
       <div className="toolbar-status"><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{runtime.coreReady ? "CORE READY" : "CORE STARTING"}</div>
-      <div className="toolbar-status"><i className={outputFaulted ? "lamp fault" : output.running ? "lamp ready" : "lamp"} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
       <div className="toolbar-version">v{runtime.version}</div>
     </header>
     <div className="app-body">
-      <nav className="workspace-nav" aria-label="Workspaces">
-        <div className="nav-caption">WORKSPACES</div>
-        {(["overview","setup","control"] as Page[]).map((item) => <button key={item} className={page === item ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}><Icon name={item} /><span>{item === "overview" ? "Overview" : item === "setup" ? "Setup" : "Control"}</span></button>)}
-        <button className={page === "show" ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === "show" ? "page" : undefined} onClick={() => setPage("show")}><Icon name="show" /><span>Show Builder</span></button>
-        <button className={page === "touch" ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === "touch" ? "page" : undefined} onClick={() => setPage("touch")}><Icon name="touch" /><span>Touch</span></button>
-        <div className="nav-bottom"><div className="nav-caption">SESSION</div><div className="session-state"><i className={error ? "lamp fault" : "lamp ready"} />{error ? "Needs attention" : "Local computer"}</div><span className="build-label">DEVELOPMENT BUILD</span></div>
-      </nav>
       <main className="work-area">
         <div className="page-toolbar"><div className="page-title"><span>OPEN DMX</span><b>/</b><strong>{pageTitle}</strong></div><div className="page-actions"><span className="connection-copy">{runtime.phase}</span><button className="small-button" type="button" onClick={() => runCommand(refreshStatus)} disabled={busy}>Refresh status</button></div></div>
         {error && <div className="global-message is-error" role="alert"><strong>Needs attention</strong><span>{error}</span><button type="button" onClick={() => setError(null)} aria-label="Dismiss error">×</button></div>}
