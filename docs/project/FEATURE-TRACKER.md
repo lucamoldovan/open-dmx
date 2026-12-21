@@ -14,7 +14,8 @@ This snapshot is authoritative for `feat/interface-redesign`. Older dated entrie
 - **Show Builder:** cue metadata list only. Native transport and Super Scenes timeline are not implemented.
 - **Touch:** local scene-button prototype only. Typed widgets and remote transport are not implemented.
 - **Output:** Virtual, Art-Net, sACN and ENTTEC DMX USB Pro code paths exist. Hardware/network interoperability is unverified; Open DMX USB host-timed output is not implemented.
-- **Safety/remediation:** diagnostic test frame restricted to Virtual; scene validation aligned to physical-channel uniqueness; fixture patch validation uses revision-checked commit; new/load resets project-scoped editor state.
+- **Safety/remediation:** diagnostic test frame restricted to Virtual; manual full-frame submit requires acknowledgement plus confirmation; scene validation aligned to physical-channel uniqueness; project controller revision-checks patch/load/import/save; new/load resets project-scoped editor state.
+- **Architecture:** shared TypeScript contracts and Setup/Programmer/Output/Project helpers are extracted; project persistence has a typed native service; a revisioned project controller owns project state. App.tsx still needs workspace component extraction.
 - **Validation:** frontend build and cross-platform Rust CI must be checked on the latest remediation head before marking this increment Tested. Windows runtime and physical hardware acceptance remain outstanding.
 
 | Area | Feature | Status | Notes |
