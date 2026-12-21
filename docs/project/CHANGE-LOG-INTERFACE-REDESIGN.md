@@ -46,3 +46,14 @@
 - The primitive is not yet wired to Show Builder playback; no browser timing or live output behavior was added.
 
 - Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
+
+
+## Programmer contribution semantics — 2026-12-21
+
+- Added an explicit ON/OFF contribution state to every profile-driven physical channel.
+- Moving a channel slider or editing its numeric value automatically enables that channel; operators can also enable/disable it without changing its value.
+- Only enabled channel contributions are sent to the native fixture-frame compiler. Disabled channels fall back to their GDTF profile defaults in the renderer.
+- Scene capture now stores only enabled contributions. Scene recall restores the saved ON/OFF contribution set, and local Touch recall does the same.
+- Live Touch continues to submit only the saved scene contributions; no browser-side timing or cue playback was introduced.
+- Programmer contribution state is intentionally transient until captured in a scene; it is not separately persisted as project-wide mutable state.
+- Validation is pending the current cross-platform CI run; no local Windows runtime or physical DMX test has been performed.
