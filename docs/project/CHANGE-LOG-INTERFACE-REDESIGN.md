@@ -10,3 +10,16 @@
 - Updated `docs/project/DECISION-LOG.md` and `docs/project/FEATURE-TRACKER.md`.
 - Remaining: full Setup fixture map/2D stage, actual scene bank/effect model and playback, Properties/Contents/Advanced inspector, real Super Scenes timeline, Live Mixer and full Touch editor.
 - Validation: awaiting CI for this branch. Windows desktop runtime and physical DMX tests have not been performed.
+
+
+## 2026-12-21 — audit and first functional UI follow-ups
+
+- Audited the React frontend, Rust project contract, native output command surface and all manual chapters against the current repository.
+- Added `IMPLEMENTATION-AUDIT-2026-12-21.md` with verified current-state matrix, defects, dependencies and acceptance gates.
+- Fixed the Art-Net discovery unit test to construct the shared `LocalIpv4Address` type from `open-dmx-network-interfaces`, rather than a nonexistent type in the sACN adapter crate.
+- Removed unused imports reported by the Rust compiler.
+- Added fixture patch List/Grid presentation modes.
+- Added programmer feature filters for All, Dimmer, Color, Position, Gobo, Beam, Focus and Other. These are semantic filters over generic profile-driven sliders, not dedicated feature widgets yet.
+- Updated the interface review, decision log and feature tracker to distinguish implemented workflows from future work.
+- Opened draft PR #2 against `feat/frontend-functional-completion` to collect review/CI feedback while implementation continues.
+- Validation is not yet green/confirmed for the latest branch head. The last observed CI run showed the frontend build passing and Rust tests failing on the now-corrected type path; the latest commit has not yet produced a visible check run through the repository connector.
