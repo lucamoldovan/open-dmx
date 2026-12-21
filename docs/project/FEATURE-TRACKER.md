@@ -106,7 +106,7 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 
 
 ## Manual-driven interface redesign — 2026-12-21
-- Branch `interface-redesign` now preserves the latest frontend functional foundation (`910b900c7b8e7f90d017c62798304d68299d5b80`) and layers the manual-driven shell redesign on top.
+- Branch `feat/interface-redesign` now preserves the latest frontend functional foundation (`910b900c7b8e7f90d017c62798304d68299d5b80`) and layers the manual-driven shell redesign on top.
 - Full 77-page manual page coverage and design decisions: `docs/project/INTERFACE-REDESIGN.md`.
 - Completed in this pass: primary workspace tabs in the global toolbar, persistent output-status shortcut, compact scene snapshot rack, tighter Setup/Control layout styling.
 - Existing functional project, GDTF import, patch validation, profile-driven programmer, groups, snapshots, Show Builder editor and local Touch trigger safety are retained.
