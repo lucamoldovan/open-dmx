@@ -41,11 +41,6 @@ function parseMappings(value: string): UniverseMapping[] {
   });
 }
 function errorText(reason: unknown) { return reason instanceof Error ? reason.message : String(reason); }
-function Icon({ name }: { name: string }) {
-  const paths: Record<string, string> = { overview: "M3 4h18v16H3z M3 9h18 M9 9v11", setup: "M4 5h16M4 12h16M4 19h16 M8 2v6 M16 9v6 M8 16v6", control: "M4 19V5m0 14h16M8 15l3-4 3 2 5-7", show: "M5 4v16l14-8z", touch: "M8 11V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5c0 4-2 6-6 6h-2c-2 0-3-1-4-2l-4-4a2 2 0 0 1 3-3l1 1" };
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name] ?? paths.overview} /></svg>;
-}
-
 export default function App() {
   const [runtime, setRuntime] = useState(emptyRuntime);
   const [output, setOutput] = useState(emptyOutput);
