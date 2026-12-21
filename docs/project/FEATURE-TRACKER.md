@@ -76,3 +76,13 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Added sACN application-universe validation and driver recovery reporting; hardened ENTTEC serial fault behavior and scheduler state recovery.
 - Fixed native-core readiness reporting and mapped-universe test-frame selection in the Overview UI.
 - CI for the complete audited head is pending. Local Tauri launch and physical/network output remain unverified.
+
+
+## Daslight manual interface redesign — 2026-12-21
+- New branch: `interface-redesign`, based on the latest `feat/daslight-inspired-ui-redesign` head.
+- Manual coverage: all 77 pages reviewed; page-by-page topic map and extracted UI behavior recorded in `docs/project/INTERFACE-REDESIGN.md`.
+- Setup UI prototype: fixture library search, patch options, universe channel grid/list, sample fixture footprints, 2D stage and properties panel.
+- Control UI prototype: banks, scene trigger/edit affordances, fixture stage, feature/raw-fader programmer, scene inspector and optional Live Mixer drawer.
+- Touch UI prototype: page controls, edit toggle, grid and eight documented control palette entries.
+- **Status:** visual prototype only. Demo data is not persisted or connected to Rust. Scene playback, effects, channel merge, real patching, fixture profile import, timeline, mappings and remote Touch remain Not started.
+- **Validation:** pending frontend CI and Windows desktop runtime review. No hardware output is connected to these demo controls.
