@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 
 type Workspace = "setup" | "control" | "touch";
 type Feature = "DIMMER" | "COLOR" | "POSITION" | "GOBO" | "BEAM" | "FOCUS" | "OTHER" | "FADERS";
@@ -84,7 +84,7 @@ function SetupWorkspace({fixtures,setFixtures}:{fixtures:Fixture[];setFixtures:(
 }
 
 function SceneButton({scene,onPlay,onSelect,selected}:{scene:Scene;onPlay:()=>void;onSelect:()=>void;selected:boolean}) {
-  return <div className={"scene-button "+(selected?"scene-selected":"")} style={{"--scene-color":scene.color} as React.CSSProperties}><button className="scene-trigger" onClick={onPlay} title="Play / stop scene"><i>{scene.playing?"Ⅱ":"▶"}</i><span>{scene.name}</span><small>{scene.type}</small></button><button className="scene-edit" onClick={onSelect} title="Select scene for editing">▮</button><span className="scene-state" /></div>;
+  return <div className={"scene-button "+(selected?"scene-selected":"")} style={{"--scene-color":scene.color} as CSSProperties}><button className="scene-trigger" onClick={onPlay} title="Play / stop scene"><i>{scene.playing?"Ⅱ":"▶"}</i><span>{scene.name}</span><small>{scene.type}</small></button><button className="scene-edit" onClick={onSelect} title="Select scene for editing">▮</button><span className="scene-state" /></div>;
 }
 
 function Fader({label,value,onChange,unit="%"}:{label:string;value:number;onChange:(v:number)=>void;unit?:string}) {
