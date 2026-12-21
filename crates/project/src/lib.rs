@@ -13,7 +13,7 @@ use std::{
 use open_dmx_domain::{FixturePatch, FixtureProfile, PatchAddress};
 use serde::{Deserialize, Serialize};
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectMetadata {
@@ -29,6 +29,9 @@ pub struct ProjectDocument {
     pub metadata: ProjectMetadata,
     pub fixture_profiles: Vec<FixtureProfile>,
     pub patches: Vec<FixturePatch>,
+    /// Persisted 2D stage positions in normalized 0..=10000 coordinates.
+    #[serde(default)]
+    pub fixture_layout: Vec<FixturePlacement>,
     #[serde(default)]
     pub fixture_groups: Vec<FixtureGroup>,
     #[serde(default)]
@@ -37,6 +40,15 @@ pub struct ProjectDocument {
     pub show_cues: Vec<ShowCue>,
     #[serde(default)]
     pub touch_pages: Vec<TouchPage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixturePlacement {
+    pub patch_id: String,
+    pub x: u16,
+    pub y: u16,
+    #[serde(default)]
+    pub rotation_degrees: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +153,19 @@ impl ProjectDocument {
         }
 
         let patch_ids: BTreeSet<&str> = self.patches.iter().map(|patch| patch.id.as_str()).collect();
+        let mut placed_fixtures = BTreeSet::new();
+        for placement in &self.fixture_layout {
+            if !patch_ids.contains(placement.patch_id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("stage layout references missing fixture {}", placement.patch_id)));
+            }
+            if !placed_fixtures.insert(placement.patch_id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("stage layout contains duplicate placement for fixture {}", placement.patch_id)));
+            }
+            if placement.x > 10_000 || placement.y > 10_000 || placement.rotation_degrees > 359 {
+                return Err(ProjectError::InvalidProject(format!("stage placement for fixture {} is outside the supported coordinate/rotation range", placement.patch_id)));
+            }
+        }
+
         let mut group_ids = BTreeSet::new();
         for group in &self.fixture_groups {
             if group.id.trim().is_empty() || !group_ids.insert(group.id.as_str()) {
@@ -256,6 +281,12 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
     let document = match version {
         CURRENT_SCHEMA_VERSION => serde_json::from_value(value)
             .map_err(|error| ProjectError::Serialization(error.to_string()))?,
+        1 => {
+            let mut migrated: ProjectDocument = serde_json::from_value(value)
+                .map_err(|error| ProjectError::Serialization(error.to_string()))?;
+            migrated.schema_version = CURRENT_SCHEMA_VERSION;
+            migrated
+        }
         0 => {
             let old: ProjectV0 = serde_json::from_value(value)
                 .map_err(|error| ProjectError::Serialization(error.to_string()))?;
@@ -269,6 +300,7 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 },
                 fixture_profiles: old.fixture_profiles,
                 patches: old.patches,
+                fixture_layout: Vec::new(),
                 fixture_groups: Vec::new(),
                 scenes: Vec::new(),
                 show_cues: Vec::new(),
@@ -326,6 +358,7 @@ mod tests {
             metadata: ProjectMetadata { id: "project-1".into(), name: "Test show".into(), created_utc: "2026-01-01T00:00:00Z".into(), modified_utc: "2026-01-01T00:00:00Z".into() },
             fixture_profiles: vec![profile],
             patches: vec![FixturePatch { id: "fixture-1".into(), profile_id: "profile-1".into(), mode_name: "Basic".into(), universe: UniverseId(1), address: PatchAddress::new(1, 2).unwrap() }],
+            fixture_layout: Vec::new(),
             fixture_groups: Vec::new(),
             scenes: Vec::new(),
             show_cues: Vec::new(),
@@ -338,6 +371,29 @@ mod tests {
         let original = sample();
         let encoded = encode_project(&original).unwrap();
         assert_eq!(decode_project(&encoded).unwrap(), original);
+    }
+
+    #[test]
+    fn fixture_layout_round_trips_and_rejects_invalid_or_missing_placements() {
+        let mut document = sample();
+        document.fixture_layout.push(FixturePlacement { patch_id: "fixture-1".into(), x: 1250, y: 8750, rotation_degrees: 90 });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+        document.fixture_layout[0].x = 10_001;
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("coordinate/rotation")));
+        document.fixture_layout[0].x = 100;
+        document.fixture_layout[0].patch_id = "missing".into();
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing fixture")));
+    }
+
+    #[test]
+    fn migrates_schema_one_document_without_losing_existing_content() {
+        let mut legacy = serde_json::to_value(sample()).unwrap();
+        legacy["schema_version"] = serde_json::json!(1);
+        let migrated = decode_project(&serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert_eq!(migrated.schema_version, CURRENT_SCHEMA_VERSION);
+        assert!(migrated.fixture_layout.is_empty());
+        assert_eq!(migrated.patches.len(), 1);
     }
 
     #[test]
