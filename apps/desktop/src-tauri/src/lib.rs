@@ -141,7 +141,7 @@ fn get_runtime_status(state: State<'_, AppState>) -> RuntimeStatus {
 
 #[tauri::command]
 fn start_virtual_output(state: State<'_, AppState>) -> Result<OutputStatus, String> {
-    install_output(&state, VirtualOutput::new(), "virtual-test")
+    install_output(&state, VirtualOutput::new(), "virtual")
 }
 
 #[tauri::command]
