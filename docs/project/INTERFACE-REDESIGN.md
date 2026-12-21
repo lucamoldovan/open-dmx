@@ -89,3 +89,8 @@ Since the first pass:
 - Corrected the Art-Net discovery unit test to use the shared network-interface type after CI exposed the wrong crate path.
 
 The audit document contains the dependency-ordered remaining work and acceptance gates.
+
+## Follow-up UI increment — 2026-12-21
+
+- Setup patch list now has List and Grid presentations, both backed by the same validated project patch collection.
+- Fixture programmer now has All, Dimmer, Color, Position, Gobo, Beam, Focus and Other filters. Classification is inferred from profile channel/logical-attribute names; controls remain generic 8/16-bit sliders and numeric fields until dedicated feature widgets are implemented.
