@@ -660,7 +660,7 @@ input:focus,select:focus { border-color:#b9bec2; outline:none; }
   height:28px; border:1px solid #41474b; border-radius:6px;
   background:#202427; color:#b6bdc1; font:10px "Segoe UI",Arial,sans-serif;
 }
-.patch-view-tools [role="group] button.selected { background:#383e42; color:#fff; }
+.patch-view-tools [role="group"] button.selected { background:#383e42; color:#fff; }
 .patch-fixture-grid { gap:9px; }
 .patch-fixture-card {
   padding:10px; border:1px solid #3a4044; border-radius:9px;
