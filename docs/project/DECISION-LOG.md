@@ -198,3 +198,21 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Snapshot the project and revision, guard duplicate patch submissions, validate the full proposed document, and commit only if the revision is unchanged.
 - **Rationale:** Prevents stale async results from overwriting newer project edits.
 - **Consequences:** New/load/import/save paths advance the revision; project switching clears project-scoped editor selections and transient control state.
+
+
+
+## D-024 — Centralize project state and revision ownership
+- **Date:** 2026-12-21
+- **Status:** Implemented as first-pass project controller
+- **Context:** Project mutations were spread across the root React component, and asynchronous validation/import/load/save operations could race with edits.
+- **Decision:** Introduce a project document hook that owns the active snapshot, dirty flag and monotonic revision. Project workflows capture and compare revisions before committing asynchronous results.
+- **Rationale:** Prevents stale async work from replacing newer edits and establishes one mutation boundary for future undo/redo and transactions.
+- **Consequences:** Project persistence and fixture patch planning are extracted into feature modules. App workspace composition remains to be decomposed.
+
+## D-025 — Extract feature-level utilities and native project service
+- **Date:** 2026-12-21
+- **Status:** Implemented as an initial modularization pass
+- **Context:** App.tsx contained shared type contracts, protocol mapping parsing, fixture channel classification, error formatting and project I/O alongside workspace composition.
+- **Decision:** Move shared types, pure Setup patch planning, programmer channel classification, output universe parsing, shared error formatting and project persistence calls into focused modules.
+- **Rationale:** Gives each workflow a clearer boundary and makes pure logic independently testable without mounting the whole UI.
+- **Consequences:** Most feature JSX/state remains in App.tsx and is a known next refactoring task.
