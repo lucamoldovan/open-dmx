@@ -184,7 +184,8 @@ export default function App() {
     const next = { ...project, patches: [...project.patches, ...added] };
     invoke("validate_project_document", { document: next }).then(() => {
       updateProject(next); setSelectedPatch(added[0].id);
-      setPatchUniverse(String(universe)); setPatchAddress(String(address > 512 ? 1 : address));
+      if (address > 512) { universe += 1; address = 1; }
+      setPatchUniverse(String(universe)); setPatchAddress(String(address));
       setNotice(`Patched ${added.length} fixture(s) sequentially. Review the universe map before saving.`);
     }).catch((e: unknown) => setError(errorText(e)));
   }
