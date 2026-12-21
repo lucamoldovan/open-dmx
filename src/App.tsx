@@ -1,61 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import type { Backend, Page, RuntimeStatus, OutputStatus, UniverseMapping, Profile, Mode, Channel, Patch, FixturePlacement, FixtureGroup, FixtureScene, ShowCue, TouchButton, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
+import { parseMappings } from "./features/output/universe-mapping";
+import { channelFeature } from "./features/programmer/channel-feature";
+import { errorText } from "./shared/errors";
 import { createSequentialPatchBatch } from "./features/setup/patching";
 import { loadProjectDocument, saveProjectDocument, validateProjectDocument } from "./features/project/project-service";
 
-type Backend = "virtual" | "artnet" | "sacn" | "enttec";
-type Page = "overview" | "setup" | "control" | "show" | "touch";
-type RuntimeStatus = { application: string; version: string; phase: string; coreReady: boolean; outputReady: boolean; outputMode: string; universes: number };
-type OutputStatus = { running: boolean; driverState: string; backend: string; framesReceived: number; framesCoalesced: number; framesRejected: number; framesSent: number; sendErrors: number; ticks: number; activeUniverses: number; lastError: string | null; perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[] };
-type UniverseMapping = { applicationUniverse: number; protocolUniverse: number };
-type Profile = { id: string; manufacturer: string; model: string; source?: { format: string; file_name?: string | null; data_version?: string | null } | null; modes: Mode[] };
-type Mode = { name: string; footprint: number; channels: Channel[] };
-type Channel = { name: string; offsets: number[]; resolution: "eight_bit" | "sixteen_bit"; logical_channels: { attribute: string; default_value: number; functions: { name: string; dmx_min: number; dmx_max: number }[] }[] };
-type Patch = { id: string; profile_id: string; mode_name: string; universe: number; address: { start: number; footprint: number } };
-type FixturePlacement = { patch_id: string; x: number; y: number; rotation_degrees: number };
-type FixtureGroup = { id: string; name: string; patch_ids: string[] };
-type FixtureScene = { id: string; name: string; values: { patch_id: string; channel_index: number; logical_channel_index: number; value: number }[] };
-type ShowCue = { id: string; name: string; scene_id: string; duration_ms: number; fade_ms: number };
-type TouchButton = { id: string; label: string; scene_id: string };
-type TouchPage = { id: string; name: string; buttons: TouchButton[] };
-type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_layout: FixturePlacement[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[]; show_cues: ShowCue[]; touch_pages: TouchPage[] };
-type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
-type SerialPort = { portName: string; portType: string };
-type RenderedFrame = { universe: number; slots: number[] };
-type ControlValue = { patchId: string; channelIndex: number; logicalChannelIndex: number; value: number };
-type FeatureTab = "ALL" | "DIMMER" | "COLOR" | "POSITION" | "GOBO" | "BEAM" | "FOCUS" | "OTHER";
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
 const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
-function channelFeature(channel: Channel): Exclude<FeatureTab, "ALL"> {
-  const label = [channel.name, ...channel.logical_channels.map((logical) => logical.attribute)].join(" ").toLowerCase();
-  if (/dimmer|intensity|shutter/.test(label)) return "DIMMER";
-  if (/colour|color|rgb|cyan|magenta|yellow|amber|white|uv|hue|saturation/.test(label)) return "COLOR";
-  if (/pan|tilt|position|rotation/.test(label)) return "POSITION";
-  if (/gobo|wheel|pattern/.test(label)) return "GOBO";
-  if (/beam|prism|iris|zoom|frost|focus|edge|blade/.test(label)) return /focus/.test(label) ? "FOCUS" : "BEAM";
-  if (/focus/.test(label)) return "FOCUS";
-  return "OTHER";
-}
-
-function parseMappings(value: string): UniverseMapping[] {
-  const entries = value.split(",").map((entry) => entry.trim()).filter(Boolean);
-  if (!entries.length) throw new Error("Enter at least one universe mapping.");
-  const seen = new Set<number>();
-  return entries.map((entry) => {
-    const parts = entry.split("=");
-    if (parts.length !== 2) throw new Error(`Invalid mapping "${entry}". Use appUniverse=protocolUniverse.`);
-    const applicationUniverse = Number(parts[0].trim()), protocolUniverse = Number(parts[1].trim());
-    if (!Number.isInteger(applicationUniverse) || applicationUniverse < 1 || seen.has(applicationUniverse)) throw new Error("Application universes must be unique positive integers.");
-    if (!Number.isInteger(protocolUniverse) || protocolUniverse < 0 || protocolUniverse > 65535) throw new Error("Protocol universe must be between 0 and 65535.");
-    seen.add(applicationUniverse);
-    return { applicationUniverse, protocolUniverse };
-  });
-}
-function errorText(reason: unknown) { return reason instanceof Error ? reason.message : String(reason); }
 export default function App() {
   const [runtime, setRuntime] = useState(emptyRuntime);
   const [output, setOutput] = useState(emptyOutput);
