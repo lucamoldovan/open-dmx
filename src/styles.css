@@ -390,3 +390,9 @@ td.last-error { white-space:normal; min-width:180px; }
 .patch-fixture-select small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9aa7ac;font-size:8px}
 .patch-fixture-card>.text-button{align-self:flex-start}
 @media(max-width:600px){.patch-view-tools{gap:6px}.patch-fixture-grid{grid-template-columns:1fr 1fr}}
+
+/* Semantic programmer feature filters. */
+.programmer-feature-tabs{display:flex;flex-wrap:wrap;gap:3px;margin:9px 0 7px;padding-bottom:7px;border-bottom:1px solid #3a4347}
+.programmer-feature-tabs button{height:23px;padding:0 9px;border:1px solid #414b50;background:#282e31;color:#8f9da2;font:7px Consolas,monospace;letter-spacing:.55px;cursor:pointer}
+.programmer-feature-tabs button:hover{border-color:#71858e;color:#d4dde0}
+.programmer-feature-tabs button.selected{border-color:#8b9e9f;background:#3a484b;color:#f0f3f4}
