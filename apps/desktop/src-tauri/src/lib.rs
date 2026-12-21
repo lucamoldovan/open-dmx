@@ -6,7 +6,7 @@ use open_dmx_project::{load_project, save_project_atomic, ProjectDocument};
 use open_dmx_fixture_import::{import_gdtf, GdtfImportResult};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
 use open_dmx_output_sacn::{SacnConfig, SacnOutput};
-use open_dmx_network_interfaces::{list_local_network_interfaces, LocalIpv4Address, LocalNetworkInterface};
+use open_dmx_network_interfaces::{list_local_network_interfaces, LocalNetworkInterface};
 use open_dmx_output_scheduler::{OutputScheduler, SchedulerConfig, SchedulerStats};
 use open_dmx_output_virtual::VirtualOutput;
 use open_dmx_output_enttec_pro::{EnttecProConfig, EnttecProOutput};
@@ -482,6 +482,7 @@ fn stop_output(state: State<'_, AppState>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use open_dmx_network_interfaces::LocalIpv4Address;
 
 
     fn test_interface(is_up: bool, is_loopback: bool, broadcast: Option<Ipv4Addr>) -> LocalNetworkInterface {
