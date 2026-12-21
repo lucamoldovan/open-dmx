@@ -84,6 +84,7 @@ export default function App() {
   const [patchAddress, setPatchAddress] = useState("1");
   const [patchCount, setPatchCount] = useState("1");
   const [selectedPatch, setSelectedPatch] = useState("");
+  const [stageSelection, setStageSelection] = useState<string[]>([]);
   const [patchView, setPatchView] = useState<"table" | "grid">("table");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
   const [selectedLogicalChannels, setSelectedLogicalChannels] = useState<Record<string, number>>({});
@@ -200,6 +201,37 @@ export default function App() {
     const placement = project.fixture_layout.find((item) => item.patch_id === patchId);
     const next: FixturePlacement = { patch_id: patchId, x: Math.max(500, Math.min(9_500, Math.round(x))), y: Math.max(500, Math.min(9_500, Math.round(y))), rotation_degrees: placement?.rotation_degrees ?? 0 };
     updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== patchId), next] });
+  }
+  function alignStageSelection(mode: "left" | "center" | "distribute") {
+    if (!project || stageSelection.length < 2) return;
+    const universePatches = project.patches.filter((patch) => patch.universe === Number(patchUniverse));
+    const selected = universePatches.filter((patch) => stageSelection.includes(patch.id));
+    if (selected.length < 2) return;
+    const count = universePatches.length;
+    const positions = selected.map((patch) => {
+      const saved = project.fixture_layout.find((item) => item.patch_id === patch.id);
+      const index = universePatches.findIndex((item) => item.id === patch.id);
+      return {
+        patch_id: patch.id,
+        x: saved?.x ?? Math.round((((index % 6) + 0.5) / 6) * 10_000),
+        y: saved?.y ?? Math.round(((Math.floor(index / 6) + 0.5) / Math.max(1, Math.ceil(count / 6))) * 10_000),
+        rotation_degrees: saved?.rotation_degrees ?? 0,
+      };
+    });
+    let next = positions;
+    if (mode === "left") {
+      const x = Math.min(...positions.map((item) => item.x));
+      next = positions.map((item) => ({ ...item, x }));
+    } else if (mode === "center") {
+      const x = Math.round((Math.min(...positions.map((item) => item.x)) + Math.max(...positions.map((item) => item.x))) / 2);
+      next = positions.map((item) => ({ ...item, x }));
+    } else {
+      const sorted = [...positions].sort((a, b) => a.x - b.x);
+      const first = sorted[0].x, last = sorted[sorted.length - 1].x;
+      next = sorted.map((item, index) => ({ ...item, x: Math.round(first + ((last - first) * index) / (sorted.length - 1)) }));
+    }
+    const ids = new Set(next.map((item) => item.patch_id));
+    updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => !ids.has(item.patch_id)), ...next] });
   }
   function rotateSelectedFixture() {
     if (!project || !selectedPatch) return;
@@ -468,9 +500,9 @@ export default function App() {
               <div className="universe-map-legend"><span><i className="legend-patched"/> PATCHED FOOTPRINT</span><span><i className="legend-selected"/> SELECTED FIXTURE</span><span><i className="legend-empty"/> AVAILABLE CHANNEL</span></div>
             </div>
             <div className="fixture-stage-panel">
-              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>DRAG FIXTURES TO POSITION · SAVED IN PROJECT</span></div><div className="stage-tools"><span className="stage-front-label">FRONT OF STAGE</span><button className="small-button" type="button" disabled={!selectedPatch || !project?.patches.some((p) => p.id === selectedPatch && p.universe === Number(patchUniverse))} onClick={rotateSelectedFixture}>ROTATE SELECTED 45°</button></div></div>
+              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>DRAG FIXTURES TO POSITION · SAVED IN PROJECT</span></div><div className="stage-tools"><span className="stage-front-label">FRONT OF STAGE</span><span className="stage-selection-count">{stageSelection.length} SELECTED · SHIFT-CLICK TO MULTI-SELECT</span><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("left")}>ALIGN LEFT</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("center")}>ALIGN CENTER</button><button className="small-button" type="button" disabled={stageSelection.length < 3} onClick={() => alignStageSelection("distribute")}>DISTRIBUTE X</button><button className="small-button" type="button" disabled={!selectedPatch || !project?.patches.some((p) => p.id === selectedPatch && p.universe === Number(patchUniverse))} onClick={rotateSelectedFixture}>ROTATE SELECTED 45°</button></div></div>
               <div className="fixture-stage-canvas" onDragOver={(event) => event.preventDefault()} onDrop={dropFixtureOnStage}><div className="fixture-stage-grid"/><div className="fixture-stage-frontline"/>
-                {(project?.patches.filter((p)=>p.universe===Number(patchUniverse))??[]).map((p,index)=>{const profile=project?.fixture_profiles.find((v)=>v.id===p.profile_id);const active=p.id===selectedPatch;const saved=project?.fixture_layout.find((item)=>item.patch_id===p.id);const count=project?.patches.filter((item)=>item.universe===Number(patchUniverse)).length??1;const x=saved?.x??Math.round((((index%6)+0.5)/6)*10_000);const y=saved?.y??Math.round(((Math.floor(index/6)+0.5)/Math.max(1,Math.ceil(count/6)))*10_000);return <button key={p.id} type="button" draggable className={"stage-fixture"+(active?" selected":"")} style={{left:(x/100)+"%",top:(y/100)+"%",transform:"translate(-50%,-50%) rotate("+ (saved?.rotation_degrees??0) +"deg)"}} onDragStart={(event)=>event.dataTransfer.setData("application/x-open-dmx-fixture",p.id)} onClick={()=>setSelectedPatch(p.id)} title="Drag to reposition; click to select"><i>✦</i><b>{profile?.model??"Fixture"}</b><small>U{p.universe} · {p.address.start}</small></button>;})}
+                {(project?.patches.filter((p)=>p.universe===Number(patchUniverse))??[]).map((p,index)=>{const profile=project?.fixture_profiles.find((v)=>v.id===p.profile_id);const active=p.id===selectedPatch;const saved=project?.fixture_layout.find((item)=>item.patch_id===p.id);const count=project?.patches.filter((item)=>item.universe===Number(patchUniverse)).length??1;const x=saved?.x??Math.round((((index%6)+0.5)/6)*10_000);const y=saved?.y??Math.round(((Math.floor(index/6)+0.5)/Math.max(1,Math.ceil(count/6)))*10_000);return <button key={p.id} type="button" draggable className={"stage-fixture"+(active?" selected":"")} style={{left:(x/100)+"%",top:(y/100)+"%",transform:"translate(-50%,-50%) rotate("+ (saved?.rotation_degrees??0) +"deg)"}} onDragStart={(event)=>event.dataTransfer.setData("application/x-open-dmx-fixture",p.id)} onClick={(event)=>{setSelectedPatch(p.id);setStageSelection((current)=>event.shiftKey?(current.includes(p.id)?current.filter((id)=>id!==p.id):[...current,p.id]):[p.id]);}} title="Drag to reposition; click to select; Shift-click to multi-select"><i>✦</i><b>{profile?.model??"Fixture"}</b><small>U{p.universe} · {p.address.start}</small></button>;})}
                 {!project?.patches.some((p)=>p.universe===Number(patchUniverse))&&<span className="stage-empty">Patch fixtures in this universe to arrange them here.</span>}
               </div>
               <div className="stage-preview-note">Positions and rotation are saved with the project. Drag a fixture to move it; select it and use Rotate to adjust its orientation. Fixtures without saved positions use a patch-order starting layout.</div>
