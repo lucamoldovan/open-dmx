@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { createSequentialPatchBatch } from "./features/setup/patching";
+import { loadProjectDocument, saveProjectDocument, validateProjectDocument } from "./features/project/project-service";
 
 type Backend = "virtual" | "artnet" | "sacn" | "enttec";
 type Page = "overview" | "setup" | "control" | "show" | "touch";
@@ -143,13 +145,13 @@ export default function App() {
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); projectRevision.current += 1; setProjectName(loaded.metadata.name); setDirty(false); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); projectRevision.current += 1; setProjectName(loaded.metadata.name); setDirty(false); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
     if (!projectPath.trim()) { setError("Enter a full destination path before saving."); return; }
     const document = { ...project, metadata: { ...project.metadata, name: projectName.trim() || project.metadata.name, modified_utc: new Date().toISOString() } };
-    await runCommand(async () => { await invoke("validate_project_document", { document }); await invoke("save_project_document", { path: projectPath.trim(), document }); projectRevision.current += 1; setProject(document); setDirty(false); }, "Project saved.");
+    await runCommand(async () => { await validateProjectDocument(document); await saveProjectDocument(projectPath.trim(), document); projectRevision.current += 1; setProject(document); setDirty(false); }, "Project saved.");
   }
   async function importGdtf(file?: File) {
     if (!file) return;
@@ -193,20 +195,15 @@ export default function App() {
     if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address > 512) { setError("Universe must be positive and the starting address must be between 1 and 512."); return; }
     if (!Number.isInteger(count) || count < 1 || count > 128) { setError("Fixture count must be between 1 and 128."); return; }
     if (!Number.isInteger(mode.footprint) || mode.footprint < 1 || mode.footprint > 512) { setError("The selected fixture mode has an invalid DMX footprint."); return; }
-    const added: Patch[] = [];
-    for (let index = 0; index < count; index += 1) {
-      if (address + mode.footprint - 1 > 512) { universe += 1; address = 1; }
-      added.push({ id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } });
-      address += mode.footprint;
-    }
+    const batch = createSequentialPatchBatch(profile.id, mode.name, mode.footprint, universe, address, count);
+    const added: Patch[] = batch.patches;
     const next = { ...baseProject, patches: [...baseProject.patches, ...added] };
     patchingRef.current = true; setBusy(true); setError(null); setNotice(null);
     try {
-      await invoke("validate_project_document", { document: next });
+      await validateProjectDocument(next);
       if (projectRevision.current !== baseRevision) throw new Error("The project changed while fixture patching was being validated. No fixtures were added; please retry.");
       updateProject(next); setSelectedPatch(added[0].id);
-      if (address > 512) { universe += 1; address = 1; }
-      setPatchUniverse(String(universe)); setPatchAddress(String(address));
+      setPatchUniverse(String(batch.nextUniverse)); setPatchAddress(String(batch.nextAddress));
       setNotice(`Patched ${added.length} fixture(s) sequentially. Review the universe map before saving.`);
     } catch (e) { setError(errorText(e)); }
     finally { patchingRef.current = false; setBusy(false); }
