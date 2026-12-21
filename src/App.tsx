@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -109,6 +109,8 @@ export default function App() {
   const [selectedTouchPage, setSelectedTouchPage] = useState("");
   const [touchScene, setTouchScene] = useState("");
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
+  const patchingRef = useRef(false);
+  const projectRevision = useRef(0);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -123,16 +125,25 @@ export default function App() {
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  function updateProject(next: Project) { setProject(next); setDirty(true); setPreview([]); }
+  function updateProject(next: Project) { projectRevision.current += 1; setProject(next); setDirty(true); setPreview([]); }
+  function resetProjectEditorState() {
+    projectRevision.current += 1;
+    setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
+    setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
+    setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSceneName("Scene 1");
+    setCueName("Cue 1"); setCueScene(""); setTouchPageName("Main"); setSelectedTouchPage(""); setTouchScene("");
+    setControlMode("fixtures"); setManualUniverse("1"); setManualPage(0); setManualSlots(Array(512).fill(0));
+    setManualArmed(false); setTouchLiveArmed(false); setShowAdvanced(false); setSelectedFeature("ALL");
+  }
   function newProjectAction() {
     if (dirty && !window.confirm("Discard unsaved project changes and create a new project?")) return;
     const next = newProject(projectName.trim() || "Untitled show");
-    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]); setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]); setNotice("New project created.");
+    setProject(next); setProjectPath(""); setDirty(false); resetProjectEditorState(); setNotice("New project created.");
   }
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setStageSelection([]); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); projectRevision.current += 1; setProjectName(loaded.metadata.name); setDirty(false); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
@@ -150,7 +161,7 @@ export default function App() {
       const ids = new Set(base.fixture_profiles.map((p) => p.id));
       const imported = result.profiles.filter((p) => !ids.has(p.id));
       const next = { ...base, fixture_profiles: [...base.fixture_profiles, ...imported] };
-      setProject(next); setDirty(true); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
+      projectRevision.current += 1; setProject(next); setDirty(true); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
       setNotice(`Imported ${imported.length} new profile(s) from ${file.name}. ${result.warnings.length} importer warning(s).`);
       if (result.warnings.length) setError(result.warnings.slice(0, 5).join("\n"));
     });
@@ -169,28 +180,36 @@ export default function App() {
     const broadcast = iface?.ipv4Addresses.find((a) => a.ip === selectedInterface)?.broadcast ?? undefined;
     await runCommand(async () => { const found = await invoke<{ ip: string; short_name?: string; long_name?: string; mac_address?: string }[]>("discover_artnet", { interfaceIp: selectedInterface, broadcastIp: broadcast, timeoutMs: 1800 }); setNodes(found); }, "Art-Net discovery finished.");
   }
-  function addPatch() {
+  async function addPatch() {
+    if (patchingRef.current) return;
     if (!project) { setError("Create or open a project before patching fixtures."); return; }
-    const profile = project.fixture_profiles.find((p) => p.id === profileSelection);
+    const baseProject = project;
+    const baseRevision = projectRevision.current;
+    const profile = baseProject.fixture_profiles.find((p) => p.id === profileSelection);
     const mode = profile?.modes.find((m) => m.name === modeSelection);
     let universe = Number(patchUniverse), address = Number(patchAddress);
     const count = Number(patchCount);
     if (!profile || !mode) { setError("Select a fixture profile and mode."); return; }
     if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address > 512) { setError("Universe must be positive and the starting address must be between 1 and 512."); return; }
     if (!Number.isInteger(count) || count < 1 || count > 128) { setError("Fixture count must be between 1 and 128."); return; }
+    if (!Number.isInteger(mode.footprint) || mode.footprint < 1 || mode.footprint > 512) { setError("The selected fixture mode has an invalid DMX footprint."); return; }
     const added: Patch[] = [];
     for (let index = 0; index < count; index += 1) {
       if (address + mode.footprint - 1 > 512) { universe += 1; address = 1; }
       added.push({ id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } });
       address += mode.footprint;
     }
-    const next = { ...project, patches: [...project.patches, ...added] };
-    invoke("validate_project_document", { document: next }).then(() => {
+    const next = { ...baseProject, patches: [...baseProject.patches, ...added] };
+    patchingRef.current = true; setBusy(true); setError(null); setNotice(null);
+    try {
+      await invoke("validate_project_document", { document: next });
+      if (projectRevision.current !== baseRevision) throw new Error("The project changed while fixture patching was being validated. No fixtures were added; please retry.");
       updateProject(next); setSelectedPatch(added[0].id);
       if (address > 512) { universe += 1; address = 1; }
       setPatchUniverse(String(universe)); setPatchAddress(String(address));
       setNotice(`Patched ${added.length} fixture(s) sequentially. Review the universe map before saving.`);
-    }).catch((e: unknown) => setError(errorText(e)));
+    } catch (e) { setError(errorText(e)); }
+    finally { patchingRef.current = false; setBusy(false); }
   }
   function removePatch(id: string) {
     if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
@@ -391,12 +410,15 @@ export default function App() {
     }, "Output backend started.");
   }
   async function sendTestFrame() {
+    if (backend !== "virtual" || output.backend !== "virtual") {
+      setError("The diagnostic test frame is restricted to the Virtual backend. Use a patched fixture and an intentional live submission to test physical output.");
+      return;
+    }
     await runCommand(async () => {
-      const universe = backend === "artnet" ? parseMappings(artnetMappings)[0].applicationUniverse : backend === "sacn" ? parseMappings(sacnMappings)[0].applicationUniverse : backend === "enttec" ? Number(usbUniverse) : 1;
-      if (!Number.isInteger(universe) || universe < 1) throw new Error("Test-frame universe must be a positive integer.");
-      const slots = Array.from({ length: 512 }, () => 0); slots[0] = 255; slots[1] = 128; slots[2] = 64;
-      await invoke("submit_dmx_frame", { universe, slots });
-    }, "Test frame queued.");
+      const slots = Array.from({ length: 512 }, () => 0);
+      slots[0] = 255; slots[1] = 128; slots[2] = 64;
+      await invoke("submit_dmx_frame", { universe: 1, slots });
+    }, "Virtual diagnostic frame queued. No physical DMX or network output was used.");
   }
 
   function createTouchPage() {
@@ -484,7 +506,7 @@ export default function App() {
                 {backend === "sacn" && <><label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(e) => setSacnSource(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(e) => setSacnMappings(e.target.value)} /></label><label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(e) => setSacnPriority(e.target.value)} /></label><div className="mapping-hint">Optional interface binding uses the selected IPv4 interface from Setup.</div><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the source and universe mapping.</span></label></>}
                 {backend === "enttec" && <><label className="form-row"><span>Serial device</span><select value={usbPort} disabled={busy || output.running} onChange={(e) => setUsbPort(e.target.value)}><option value="">Select a serial port</option>{ports.map((p) => <option key={p.portName} value={p.portName}>{p.portName} · {p.portType}</option>)}</select></label><label className="form-row"><span>Application universe</span><input type="number" min="1" value={usbUniverse} disabled={busy || output.running} onChange={(e) => setUsbUniverse(e.target.value)} /></label><div className="warning-row"><strong>PHYSICAL OUTPUT</strong><span>This driver supports the buffered ENTTEC DMX USB Pro protocol (70304), not ENTTEC Open DMX USB.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I have verified the device and physical fixture line.</span></label></>}
               </div>
-              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running}>SEND TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
+              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
               {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
             </section>
             <aside className="monitor-panel"><div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
