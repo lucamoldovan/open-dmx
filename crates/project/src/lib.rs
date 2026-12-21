@@ -195,9 +195,9 @@ impl ProjectDocument {
             }
             let mut scene_channels = BTreeSet::new();
             for value in &scene.values {
-                let key = (value.patch_id.as_str(), value.channel_index, value.logical_channel_index);
+                let key = (value.patch_id.as_str(), value.channel_index);
                 if !scene_channels.insert(key) {
-                    return Err(ProjectError::InvalidProject(format!("scene {} contains a duplicate channel value", scene.id)));
+                    return Err(ProjectError::InvalidProject(format!("scene {} contains multiple values for the same physical channel", scene.id)));
                 }
                 let patch = self.patches.iter().find(|patch| patch.id == value.patch_id)
                     .ok_or_else(|| ProjectError::InvalidProject(format!("scene {} references missing fixture {}", scene.id, value.patch_id)))?;
@@ -424,6 +424,26 @@ mod tests {
         assert_eq!(decode_project(&encoded).unwrap(), document);
         document.scenes[0].values[0].channel_index = 99;
         assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("missing channel")));
+    }
+
+    #[test]
+    fn scenes_reject_multiple_logical_attributes_on_one_physical_channel() {
+        let mut document = sample();
+        document.fixture_profiles[0].modes[0].channels[0].logical_channels.push(
+            FixtureLogicalChannel { attribute: "Shutter".into(), default_value: 0, functions: vec![] }
+        );
+        document.scenes.push(FixtureScene {
+            id: "scene-physical-conflict".into(),
+            name: "Conflicting look".into(),
+            values: vec![
+                SceneChannelValue { patch_id: "fixture-1".into(), channel_index: 0, logical_channel_index: 0, value: 128 },
+                SceneChannelValue { patch_id: "fixture-1".into(), channel_index: 0, logical_channel_index: 1, value: 255 },
+            ],
+        });
+        assert!(matches!(
+            document.validate(),
+            Err(ProjectError::InvalidProject(message)) if message.contains("same physical channel")
+        ));
     }
 
     #[test]
