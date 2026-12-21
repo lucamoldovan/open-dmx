@@ -456,7 +456,7 @@ td.last-error { white-space:normal; min-width:180px; }
   font-size: 9px;
 }
 button,
-input,
+input:not([type="checkbox"]):not([type="range"]),
 select,
 textarea {
   min-height: 28px;
