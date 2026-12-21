@@ -130,3 +130,6 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 - Output adapters: code exists for Virtual, Art-Net unicast, sACN and buffered ENTTEC DMX USB Pro. Physical/network interoperability remains unverified; Open DMX USB is not implemented.
 - CI: previous redesign-base run exposed an incorrect Rust test type path; corrected in the audit branch. Cross-platform rerun is required before marking the fix tested.
 - Setup UI increment in this audit: added a working Grid/List switch for fixture patch presentation.
+
+- Control follow-up: added semantic programmer filters for All, Dimmer, Color, Position, Gobo, Beam, Focus and Other. These classify existing profile channels by channel/logical-attribute names; dedicated feature widgets and channel contribution semantics are still open.
+- Setup follow-up: added Grid/List patch views over the same validated fixture patch collection.
