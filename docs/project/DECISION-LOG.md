@@ -135,3 +135,13 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Retain the hybrid shell but redesign the visual language around compact, neutral console surfaces: graphite/charcoal, subtle borders, restrained steel-blue focus states, no purple accent, minimal cards, compact rows/tables and contextual monitoring.
 - **Rationale:** The first shell read too much like a generic SaaS dashboard and did not reflect the density and workflow layout of lighting-control software.
 - **Consequences:** Use the official Daslight 5 layout as a workflow reference only. Build genuine fixture, programmer, scene, mixer and timeline workflows before claiming parity. Keep controls truthful and disabled until implemented. See `FRONTEND-VISUAL-REDESIGN.md`.
+
+
+## D-017 — Manual-driven operator console composition
+- **Date:** 2026-12-21
+- **Status:** Accepted for iterative redesign; visual calibration remains in progress
+- **Context:** The Overview-first navigation and card-heavy workspace do not reflect the Setup / Control / Touch operator model shown in the 77-page manual.
+- **Decision:** Use direct top-level workspace tabs, keep output status globally visible, and tighten Setup/Control into dense console layouts. Preserve the functional-completion branch as the implementation baseline; do not replace it with a disconnected visual mockup.
+- **Rationale:** The redesign must improve fidelity without regressing project persistence, fixture import/patching, programmer preview, groups, snapshots, cue editing or Touch safety.
+- **Trade-offs:** Some manual workflows (2D fixture stage, true scene banks/effects, full Touch editor and multitrack Super Scenes) still require new domain/native functionality.
+- **Consequences:** Follow the page coverage and staged plan in `INTERFACE-REDESIGN.md`. Rust remains the sole owner of DMX scheduling; Show Builder must not be called Super Scenes until the timeline engine exists.
