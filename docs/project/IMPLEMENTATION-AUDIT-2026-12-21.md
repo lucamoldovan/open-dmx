@@ -124,3 +124,11 @@ This is a functional 2D placement editor, not the complete Daslight stage editor
 ### Validation status
 
 Rust unit tests were added for placement round-trip, invalid coordinates, missing fixture references and schema-v1 migration without the new field. The GitHub Actions workflow is configured for pushes to `feat/**`, but no workflow run was returned for the latest commits through the repository connector. These tests are therefore added but not yet confirmed passing. Windows runtime and physical DMX testing remain outstanding.
+
+
+### Additional Setup increment — multi-patch and stage arrangement
+
+- Added sequential multi-fixture patching with a validated count (1–128). Fixtures are allocated by footprint, advance to the next universe when the remaining slots cannot fit another fixture, and the complete proposed project is validated before it is committed to UI state.
+- Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
+
+The count patcher is sequential, not a Matrix/Strip generator: it does not yet create row/column geometry, fixture indexing rules or per-fixture offsets. Stage selection is a first multi-selection pass; lasso, select/invert/every-Nth, Y distribution and snap-to-grid remain open.
