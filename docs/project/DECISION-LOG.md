@@ -135,3 +135,13 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Retain the hybrid shell but redesign the visual language around compact, neutral console surfaces: graphite/charcoal, subtle borders, restrained steel-blue focus states, no purple accent, minimal cards, compact rows/tables and contextual monitoring.
 - **Rationale:** The first shell read too much like a generic SaaS dashboard and did not reflect the density and workflow layout of lighting-control software.
 - **Consequences:** Use the official Daslight 5 layout as a workflow reference only. Build genuine fixture, programmer, scene, mixer and timeline workflows before claiming parity. Keep controls truthful and disabled until implemented. See `FRONTEND-VISUAL-REDESIGN.md`.
+
+
+## D-017 — Direct Daslight-style Setup / Control / Touch workspace composition
+- **Date:** 2026-12-21
+- **Status:** Accepted for interface prototype; visual calibration remains in progress
+- **Context:** The first Overview-oriented hybrid shell did not resemble the operator workflow shown in the 77-page Daslight 5 manual.
+- **Decision:** Make Setup, Control and Touch direct primary tabs in the global top bar. Setup uses a profile library + patch grid + lower 2D fixture view/properties; Control uses an upper bank/scene rack + lower fixture programmer + right Properties/Contents/Advanced inspector; Touch uses a page-based grid editor with the eight documented control types.
+- **Rationale:** These are the manual's primary operating modes and the screenshots show dense, compact, context-sensitive panels rather than a dashboard.
+- **Trade-offs:** The current branch is a UI prototype with sample state. Real fixture, scene, timeline, mapping and remote behavior must be integrated with domain/native services before it can control lights.
+- **Consequences:** Keep demo state visibly labeled; preserve Rust as the only DMX scheduler; document page coverage and staged integration in `INTERFACE-REDESIGN.md`.
