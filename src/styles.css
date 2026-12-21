@@ -410,3 +410,5 @@ td.last-error { white-space:normal; min-width:180px; }
 .stage-tools{justify-content:flex-end;flex-wrap:wrap}
 .stage-selection-count{color:#8e9ba0;font:7px Consolas,monospace;letter-spacing:.4px}
 .stage-tools .small-button:disabled{opacity:.35;cursor:not-allowed}
+
+.setup-workspace .patch-form{grid-template-columns:minmax(120px,1.3fr) minmax(115px,1fr) 70px 80px 58px auto}
