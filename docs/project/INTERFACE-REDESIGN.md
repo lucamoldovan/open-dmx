@@ -75,3 +75,17 @@
 ## Fidelity limits
 
 The manual does not specify exact pixel metrics, proprietary FX formulas, .dvc serialization, private device protocols or universal hardware capabilities. Match relative panel hierarchy and interaction semantics; calibrate dimensions against screenshots at a fixed desktop resolution. Do not copy Daslight branding or proprietary assets.
+
+
+## Audit correction — 2026-12-21
+
+The implementation audit in `IMPLEMENTATION-AUDIT-2026-12-21.md` is the current source of truth for feature status. The previous "Current implementation state" and "Next implementation order" sections describe an earlier point in the work and are superseded where they conflict.
+
+Since the first pass:
+- Added the 512-slot universe occupancy map and patch-order 2D fixture preview.
+- Added a Grid/List toggle for the fixture patch collection. Both views use the same validated project patches.
+- Confirmed the stage preview still does not persist coordinates.
+- Audited the project schema and native command surface: scene snapshots and cue metadata exist, but no scene playback, effects, multitrack Super Scenes or Touch widget/mapping engine exists.
+- Corrected the Art-Net discovery unit test to use the shared network-interface type after CI exposed the wrong crate path.
+
+The audit document contains the dependency-ordered remaining work and acceptance gates.
