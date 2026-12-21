@@ -532,7 +532,7 @@ mod tests {
         let interface = LocalNetworkInterface {
             name: "eth0".into(),
             index: Some(2),
-            ipv4_addresses: vec![open_dmx_output_sacn::LocalIpv4Address {
+            ipv4_addresses: vec![LocalIpv4Address {
                 ip: Ipv4Addr::new(192, 168, 1, 10),
                 netmask: Ipv4Addr::new(255, 255, 255, 0),
                 broadcast: Some(Ipv4Addr::new(192, 168, 1, 255)),
