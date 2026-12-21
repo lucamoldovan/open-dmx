@@ -172,3 +172,29 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Add pure Rust interpolation over fixture controls, driven only by explicit elapsed/fade durations. Do not schedule DMX from browser timers.
 - **Rationale:** Pure interpolation is deterministic, unit-testable and keeps output timing ownership in the native layer. Partial scenes should not accidentally zero channels they do not mention.
 - **Consequences:** 8/16-bit interpolation, zero-duration behavior, and partial-look hold behavior have tests. Sequencing, scheduler integration, HTP/LTP/priority merge, release and transport controls remain future work.
+
+
+
+## D-021 — Restrict diagnostic full-frame output to Virtual backend
+- **Date:** 2026-12-21
+- **Status:** Implemented; CI verification pending
+- **Context:** The original diagnostic test action transmitted a complete 512-slot frame, with 509 zero values, to whichever backend was active. This could overwrite live physical/network fixture state.
+- **Decision:** Permit the diagnostic pattern only when both the selected and active output backends are Virtual. Enforce the restriction in the event handler as well as disabling the UI control.
+- **Rationale:** UI visibility alone is not a safety boundary. Physical output should be tested through explicit fixture patching and live programmer submission.
+- **Consequences:** The action is now labelled Virtual Test Frame; physical/network test workflows remain deliberate and separate.
+
+## D-022 — Align scene validation with physical DMX channel identity
+- **Date:** 2026-12-21
+- **Status:** Implemented; regression test added
+- **Context:** The project validator keyed scene values by logical attribute, while the native renderer rejects two controls for one physical channel.
+- **Decision:** Scene validation permits at most one value per `(patch_id, channel_index)`, while continuing to validate the selected logical-channel index.
+- **Rationale:** A project must not validate successfully and then fail when rendered by the native engine.
+- **Consequences:** Added a regression test for two logical attributes targeting one physical channel.
+
+## D-023 — Revision-checked fixture patch transactions
+- **Date:** 2026-12-21
+- **Status:** Implemented; frontend CI verification pending
+- **Context:** Native validation is asynchronous and could finish after the active project had changed.
+- **Decision:** Snapshot the project and revision, guard duplicate patch submissions, validate the full proposed document, and commit only if the revision is unchanged.
+- **Rationale:** Prevents stale async results from overwriting newer project edits.
+- **Consequences:** New/load/import/save paths advance the revision; project switching clears project-scoped editor selections and transient control state.
