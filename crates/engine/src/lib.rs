@@ -340,6 +340,18 @@ mod tests {
     }
 
     #[test]
+    fn cue_interpolation_rejects_duplicate_physical_channel_controls() {
+        let duplicate = vec![
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 10 },
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 1, value: 20 },
+        ];
+        assert!(matches!(
+            interpolate_fixture_controls(&duplicate, &[], 50, 100),
+            Err(EngineError::ConflictingPhysicalChannelControl { .. })
+        ));
+    }
+
+    #[test]
     fn zero_duration_cue_transition_applies_target_immediately() {
         let from = vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 10 }];
         let to = vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 240 }];
