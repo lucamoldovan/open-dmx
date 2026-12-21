@@ -85,6 +85,7 @@ export default function App() {
   const [patchCount, setPatchCount] = useState("1");
   const [selectedPatch, setSelectedPatch] = useState("");
   const [stageSelection, setStageSelection] = useState<string[]>([]);
+  const [snapStage, setSnapStage] = useState(true);
   const [patchView, setPatchView] = useState<"table" | "grid">("table");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
   const [selectedLogicalChannels, setSelectedLogicalChannels] = useState<Record<string, number>>({});
@@ -251,7 +252,11 @@ export default function App() {
     const patch = project.patches.find((item) => item.id === patchId && item.universe === Number(patchUniverse));
     if (!patch) return;
     const bounds = event.currentTarget.getBoundingClientRect();
-    setFixturePlacement(patchId, ((event.clientX - bounds.left) / bounds.width) * 10_000, ((event.clientY - bounds.top) / bounds.height) * 10_000);
+    const rawX = ((event.clientX - bounds.left) / bounds.width) * 10_000;
+    const rawY = ((event.clientY - bounds.top) / bounds.height) * 10_000;
+    const x = snapStage ? Math.round(rawX / 250) * 250 : rawX;
+    const y = snapStage ? Math.round(rawY / 250) * 250 : rawY;
+    setFixturePlacement(patchId, x, y);
   }
 
   function createFixtureGroup() {
@@ -501,7 +506,7 @@ export default function App() {
               <div className="universe-map-legend"><span><i className="legend-patched"/> PATCHED FOOTPRINT</span><span><i className="legend-selected"/> SELECTED FIXTURE</span><span><i className="legend-empty"/> AVAILABLE CHANNEL</span></div>
             </div>
             <div className="fixture-stage-panel">
-              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>DRAG FIXTURES TO POSITION · SAVED IN PROJECT</span></div><div className="stage-tools"><span className="stage-front-label">FRONT OF STAGE</span><span className="stage-selection-count">{stageSelection.filter((id) => project?.patches.some((patch) => patch.id === id && patch.universe === Number(patchUniverse))).length} SELECTED · SHIFT-CLICK TO MULTI-SELECT</span><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("left")}>ALIGN LEFT</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("center")}>ALIGN CENTER</button><button className="small-button" type="button" disabled={stageSelection.length < 3} onClick={() => alignStageSelection("distribute")}>DISTRIBUTE X</button><button className="small-button" type="button" disabled={!selectedPatch || !project?.patches.some((p) => p.id === selectedPatch && p.universe === Number(patchUniverse))} onClick={rotateSelectedFixture}>ROTATE SELECTED 45°</button></div></div>
+              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>DRAG FIXTURES TO POSITION · SAVED IN PROJECT</span></div><div className="stage-tools"><span className="stage-front-label">FRONT OF STAGE</span><button className={snapStage ? "small-button selected" : "small-button"} type="button" aria-pressed={snapStage} onClick={() => setSnapStage((value) => !value)}>SNAP {snapStage ? "ON" : "OFF"}</button><span className="stage-selection-count">{stageSelection.filter((id) => project?.patches.some((patch) => patch.id === id && patch.universe === Number(patchUniverse))).length} SELECTED · SHIFT-CLICK TO MULTI-SELECT</span><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("left")}>ALIGN LEFT</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("center")}>ALIGN CENTER</button><button className="small-button" type="button" disabled={stageSelection.length < 3} onClick={() => alignStageSelection("distribute")}>DISTRIBUTE X</button><button className="small-button" type="button" disabled={!selectedPatch || !project?.patches.some((p) => p.id === selectedPatch && p.universe === Number(patchUniverse))} onClick={rotateSelectedFixture}>ROTATE SELECTED 45°</button></div></div>
               <div className="fixture-stage-canvas" onDragOver={(event) => event.preventDefault()} onDrop={dropFixtureOnStage}><div className="fixture-stage-grid"/><div className="fixture-stage-frontline"/>
                 {(project?.patches.filter((p)=>p.universe===Number(patchUniverse))??[]).map((p,index)=>{const profile=project?.fixture_profiles.find((v)=>v.id===p.profile_id);const active=p.id===selectedPatch;const saved=project?.fixture_layout.find((item)=>item.patch_id===p.id);const count=project?.patches.filter((item)=>item.universe===Number(patchUniverse)).length??1;const x=saved?.x??Math.round((((index%6)+0.5)/6)*10_000);const y=saved?.y??Math.round(((Math.floor(index/6)+0.5)/Math.max(1,Math.ceil(count/6)))*10_000);return <button key={p.id} type="button" draggable className={"stage-fixture"+(active?" selected":"")} style={{left:(x/100)+"%",top:(y/100)+"%",transform:"translate(-50%,-50%) rotate("+ (saved?.rotation_degrees??0) +"deg)"}} onDragStart={(event)=>event.dataTransfer.setData("application/x-open-dmx-fixture",p.id)} onClick={(event)=>{setSelectedPatch(p.id);setStageSelection((current)=>event.shiftKey?(current.includes(p.id)?current.filter((id)=>id!==p.id):[...current,p.id]):[p.id]);}} title="Drag to reposition; click to select; Shift-click to multi-select"><i>✦</i><b>{profile?.model??"Fixture"}</b><small>U{p.universe} · {p.address.start}</small></button>;})}
                 {!project?.patches.some((p)=>p.universe===Number(patchUniverse))&&<span className="stage-empty">Patch fixtures in this universe to arrange them here.</span>}
