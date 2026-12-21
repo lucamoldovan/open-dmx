@@ -145,3 +145,12 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 - Native engine increment: added a pure deterministic fixture-control interpolation primitive for 8/16-bit cue fades with tests. It is not connected to Show Builder transport; cue sequencing, timing scheduler, HTP/LTP merge and release remain unimplemented.
 
 - Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
+
+
+## Programmer contribution semantics — 2026-12-21
+
+- FE-02 channel contribution ON/OFF: Implemented in the profile-driven programmer. A channel becomes active when its value is edited or when its explicit ON/OFF control is enabled.
+- Disabled physical channels are omitted from submitted programmer controls, so the native renderer uses the fixture profile's declared defaults for those channels.
+- Scene capture stores only active contributions; scene recall and local Touch recall restore the active contribution set. Live Touch submits only saved scene values.
+- This is not a full HTP/LTP programmer, priority/merge system, fixture-wide group programmer, fan control or Beam On implementation.
+- Current CI validation is pending; Windows desktop runtime and physical DMX tests remain outstanding.
