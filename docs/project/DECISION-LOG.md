@@ -154,3 +154,12 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Implement remaining workflows as real versioned domain models with validation and native deterministic behavior before exposing live UI controls. Use explicit capability states for integrations and hardware features that do not yet exist.
 - **Rationale:** Prevents visually convincing but nonfunctional controls, unsafe browser-timed DMX playback and project data that cannot round-trip.
 - **Consequences:** Work proceeds in dependency order: CI stabilization; Setup placements/properties; programmer and scene banks; deterministic native playback/merge; effect types; Super Scenes; Touch widgets/remote; integrations and advanced tools. Acceptance gates are documented in `IMPLEMENTATION-AUDIT-2026-12-21.md`.
+
+
+## D-019 — Versioned persistent 2D fixture layout
+- **Date:** 2026-12-21
+- **Status:** Implemented; automated checks pending
+- **Context:** The manual's Setup workflow includes a spatial fixture arrangement. The previous branch only showed fixtures in patch order and did not save their positions.
+- **Decision:** Add schema-v2 `fixture_layout` entries keyed by patch ID, with normalized integer X/Y coordinates and a 0–359 degree 2D rotation. Migrate schema v1 documents to v2 without changing existing fixture, group, scene, cue or Touch data.
+- **Rationale:** Integer normalized coordinates are deterministic, platform-independent and avoid floating-point serialization differences. Keeping layout separate from patch addressing prevents spatial edits from changing DMX patch data.
+- **Consequences:** Stage drag/drop and 45-degree rotation now update project data; positions persist on save. Full snapping, multi-selection and 3D orientation remain separate future work.
