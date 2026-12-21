@@ -344,3 +344,32 @@ td.last-error { white-space:normal; min-width:180px; }
  .programmer-area{padding:8px 0 0}
 }
 @media(max-width:560px){.workspace-tabs button{min-width:42px;font-size:6px}.output-chip{font-size:6px}.brand{min-width:75px}.brand-word span{display:none}}
+
+/* Setup patch map and 2D stage preview. */
+.universe-map-panel,.fixture-stage-panel{margin-top:8px;padding:8px;border:1px solid #3b4144;background:#222628}
+.universe-map-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.universe-map-heading>div{display:flex;flex-direction:column;gap:3px}
+.universe-map-heading strong{font:8px "Consolas",monospace;letter-spacing:.65px;color:#cbd2d5}
+.universe-map-heading span{font:7px "Consolas",monospace;color:#78868c}
+.universe-map-heading label{display:flex;align-items:center;gap:7px;color:#89969b;font-size:8px}
+.universe-map-heading select{height:22px;background:#303638;border:1px solid #4b555a;color:#dbe1e3;font-size:8px}
+.universe-channel-grid{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:2px}
+.universe-channel-grid button{position:relative;min-width:0;height:22px;overflow:hidden;padding:2px;border:1px solid #3d4549;background:#2c3134;color:#899499;text-align:left;font:6px Consolas,monospace}
+.universe-channel-grid button small{position:absolute;top:2px;left:2px;color:#9da8ad;font-size:5px}
+.universe-channel-grid button.patched-channel{background:#5b513d;border-color:#85744f;color:#f1d8a2}
+.universe-channel-grid button.patched-channel.selected{background:#7d693f;border-color:#d6bd82;color:#fff}
+.universe-channel-grid button b{position:absolute;left:3px;right:2px;bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:5px Arial,sans-serif}
+.universe-channel-grid button:hover{border-color:#d5dadd;z-index:1}
+.universe-map-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:7px;color:#849096;font:6px Consolas,monospace}
+.universe-map-legend span{display:flex;align-items:center;gap:5px}.universe-map-legend i{width:7px;height:7px;display:inline-block;background:#5b513d;border:1px solid #85744f}.universe-map-legend .legend-selected{background:#7d693f;border-color:#d6bd82}.universe-map-legend .legend-empty{background:#2c3134;border-color:#3d4549}
+.fixture-stage-panel{min-height:180px}
+.fixture-stage-canvas{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:56px;gap:5px;min-height:125px;padding:10px;background:#1c2022;overflow:hidden}
+.fixture-stage-grid{position:absolute;inset:0;background-image:linear-gradient(#30383b 1px,transparent 1px),linear-gradient(90deg,#30383b 1px,transparent 1px);background-size:22px 22px;opacity:.7}
+.fixture-stage-frontline{position:absolute;left:3%;right:3%;top:49%;height:1px;background:#697276;opacity:.65}
+.stage-front-label{font:7px Consolas,monospace;color:#a6b0b4}
+.stage-fixture{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border:1px solid #6c8490;background:#303b40;color:#dce4e7}
+.stage-fixture i{font-style:normal;color:#c9b17a;font-size:12px}.stage-fixture b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:7px;font-weight:500}.stage-fixture small{color:#9ba9ae;font:6px Consolas,monospace}
+.stage-fixture.selected{border-color:#e0c47e;background:#4b4432;box-shadow:0 0 0 1px #8f7b50}
+.stage-empty{position:absolute;z-index:1;inset:0;display:grid;place-items:center;color:#6f7d82;font-size:9px}
+.stage-preview-note{margin-top:6px;color:#7f8d92;font-size:7px;line-height:1.5}
+@media(max-width:850px){.universe-channel-grid{grid-template-columns:repeat(16,minmax(0,1fr))}.fixture-stage-canvas{grid-template-columns:repeat(4,minmax(0,1fr))}}
