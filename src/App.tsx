@@ -10,12 +10,13 @@ type Profile = { id: string; manufacturer: string; model: string; source?: { for
 type Mode = { name: string; footprint: number; channels: Channel[] };
 type Channel = { name: string; offsets: number[]; resolution: "eight_bit" | "sixteen_bit"; logical_channels: { attribute: string; default_value: number; functions: { name: string; dmx_min: number; dmx_max: number }[] }[] };
 type Patch = { id: string; profile_id: string; mode_name: string; universe: number; address: { start: number; footprint: number } };
+type FixturePlacement = { patch_id: string; x: number; y: number; rotation_degrees: number };
 type FixtureGroup = { id: string; name: string; patch_ids: string[] };
 type FixtureScene = { id: string; name: string; values: { patch_id: string; channel_index: number; logical_channel_index: number; value: number }[] };
 type ShowCue = { id: string; name: string; scene_id: string; duration_ms: number; fade_ms: number };
 type TouchButton = { id: string; label: string; scene_id: string };
 type TouchPage = { id: string; name: string; buttons: TouchButton[] };
-type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[]; show_cues: ShowCue[]; touch_pages: TouchPage[] };
+type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_layout: FixturePlacement[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[]; show_cues: ShowCue[]; touch_pages: TouchPage[] };
 type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
 type SerialPort = { portName: string; portType: string };
 type RenderedFrame = { universe: number; slots: number[] };
@@ -24,7 +25,7 @@ type FeatureTab = "ALL" | "DIMMER" | "COLOR" | "POSITION" | "GOBO" | "BEAM" | "F
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 function channelFeature(channel: Channel): Exclude<FeatureTab, "ALL"> {
   const label = [channel.name, ...channel.logical_channels.map((logical) => logical.attribute)].join(" ").toLowerCase();
@@ -126,7 +127,7 @@ export default function App() {
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setSelectedLogicalChannels({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setSelectedLogicalChannels({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
@@ -176,10 +177,36 @@ export default function App() {
   }
   function removePatch(id: string) {
     if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
-    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })) });
+    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_layout: project.fixture_layout.filter((placement) => placement.patch_id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })) });
     if (selectedPatch === id) setSelectedPatch("");
     setGroupMembers((members) => members.filter((patchId) => patchId !== id));
   }
+  function setFixturePlacement(patchId: string, x: number, y: number) {
+    if (!project) return;
+    const placement = project.fixture_layout.find((item) => item.patch_id === patchId);
+    const next: FixturePlacement = { patch_id: patchId, x: Math.max(0, Math.min(10_000, Math.round(x))), y: Math.max(0, Math.min(10_000, Math.round(y))), rotation_degrees: placement?.rotation_degrees ?? 0 };
+    updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== patchId), next] });
+  }
+  function rotateSelectedFixture() {
+    if (!project || !selectedPatch) return;
+    const current = project.fixture_layout.find((item) => item.patch_id === selectedPatch);
+    const universePatches = project.patches.filter((patch) => patch.universe === Number(patchUniverse));
+    const fallbackIndex = universePatches.findIndex((patch) => patch.id === selectedPatch);
+    const fallbackX = Math.round((((fallbackIndex % 6) + 0.5) / 6) * 10_000);
+    const fallbackY = Math.round(((Math.floor(fallbackIndex / 6) + 0.5) / Math.max(1, Math.ceil(universePatches.length / 6))) * 10_000);
+    const next: FixturePlacement = { patch_id: selectedPatch, x: current?.x ?? fallbackX, y: current?.y ?? fallbackY, rotation_degrees: ((current?.rotation_degrees ?? 0) + 45) % 360 };
+    updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== selectedPatch), next] });
+  }
+  function dropFixtureOnStage(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!project) return;
+    const patchId = event.dataTransfer.getData("application/x-open-dmx-fixture");
+    const patch = project.patches.find((item) => item.id === patchId && item.universe === Number(patchUniverse));
+    if (!patch) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setFixturePlacement(patchId, ((event.clientX - bounds.left) / bounds.width) * 10_000, ((event.clientY - bounds.top) / bounds.height) * 10_000);
+  }
+
   function createFixtureGroup() {
     if (!project) { setError("Create or open a project first."); return; }
     const name = groupName.trim();
@@ -427,12 +454,12 @@ export default function App() {
               <div className="universe-map-legend"><span><i className="legend-patched"/> PATCHED FOOTPRINT</span><span><i className="legend-selected"/> SELECTED FIXTURE</span><span><i className="legend-empty"/> AVAILABLE CHANNEL</span></div>
             </div>
             <div className="fixture-stage-panel">
-              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>POSITION PREVIEW · PATCH ORDER</span></div><span className="stage-front-label">FRONT OF STAGE</span></div>
-              <div className="fixture-stage-canvas"><div className="fixture-stage-grid"/><div className="fixture-stage-frontline"/>
-                {(project?.patches.filter((p)=>p.universe===Number(patchUniverse))??[]).map((p,index)=>{const profile=project?.fixture_profiles.find((v)=>v.id===p.profile_id);const active=p.id===selectedPatch;return <button key={p.id} type="button" className={"stage-fixture"+(active?" selected":"")} style={{gridColumn:(index%6)+1,gridRow:Math.floor(index/6)+1}} onClick={()=>setSelectedPatch(p.id)}><i>✦</i><b>{profile?.model??"Fixture"}</b><small>U{p.universe} · {p.address.start}</small></button>;})}
+              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>DRAG FIXTURES TO POSITION · SAVED IN PROJECT</span></div><div className="stage-tools"><span className="stage-front-label">FRONT OF STAGE</span><button className="small-button" type="button" disabled={!selectedPatch || !project?.patches.some((p) => p.id === selectedPatch && p.universe === Number(patchUniverse))} onClick={rotateSelectedFixture}>ROTATE SELECTED 45°</button></div></div>
+              <div className="fixture-stage-canvas" onDragOver={(event) => event.preventDefault()} onDrop={dropFixtureOnStage}><div className="fixture-stage-grid"/><div className="fixture-stage-frontline"/>
+                {(project?.patches.filter((p)=>p.universe===Number(patchUniverse))??[]).map((p,index)=>{const profile=project?.fixture_profiles.find((v)=>v.id===p.profile_id);const active=p.id===selectedPatch;const saved=project?.fixture_layout.find((item)=>item.patch_id===p.id);const count=project?.patches.filter((item)=>item.universe===Number(patchUniverse)).length??1;const x=saved?.x??Math.round((((index%6)+0.5)/6)*10_000);const y=saved?.y??Math.round(((Math.floor(index/6)+0.5)/Math.max(1,Math.ceil(count/6)))*10_000);return <button key={p.id} type="button" draggable className={"stage-fixture"+(active?" selected":"")} style={{left:(x/100)+"%",top:(y/100)+"%",transform:"translate(-50%,-50%) rotate("+ (saved?.rotation_degrees??0) +"deg)"}} onDragStart={(event)=>event.dataTransfer.setData("application/x-open-dmx-fixture",p.id)} onClick={()=>setSelectedPatch(p.id)} title="Drag to reposition; click to select"><i>✦</i><b>{profile?.model??"Fixture"}</b><small>U{p.universe} · {p.address.start}</small></button>;})}
                 {!project?.patches.some((p)=>p.universe===Number(patchUniverse))&&<span className="stage-empty">Patch fixtures in this universe to arrange them here.</span>}
               </div>
-              <div className="stage-preview-note">Fixture positions are currently arranged by patch order. Drag positioning and saved stage coordinates are part of the next Setup implementation pass.</div>
+              <div className="stage-preview-note">Positions and rotation are saved with the project. Drag a fixture to move it; select it and use Rotate to adjust its orientation. Fixtures without saved positions use a patch-order starting layout.</div>
             </div>
             <div className="subtle-copy">The project validator rejects overlapping footprints, missing profile references, invalid addresses and mode/footprint mismatches before saving.</div>
           </section>
