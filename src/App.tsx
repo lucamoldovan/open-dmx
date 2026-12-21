@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 type Backend = "virtual" | "artnet" | "sacn" | "enttec";
@@ -177,14 +178,14 @@ export default function App() {
   }
   function removePatch(id: string) {
     if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
-    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_layout: project.fixture_layout.filter((placement) => placement.patch_id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })) });
+    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_layout: project.fixture_layout.filter((placement) => placement.patch_id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })), scenes: project.scenes.map((scene) => ({ ...scene, values: scene.values.filter((value) => value.patch_id !== id) })) });
     if (selectedPatch === id) setSelectedPatch("");
     setGroupMembers((members) => members.filter((patchId) => patchId !== id));
   }
   function setFixturePlacement(patchId: string, x: number, y: number) {
     if (!project) return;
     const placement = project.fixture_layout.find((item) => item.patch_id === patchId);
-    const next: FixturePlacement = { patch_id: patchId, x: Math.max(0, Math.min(10_000, Math.round(x))), y: Math.max(0, Math.min(10_000, Math.round(y))), rotation_degrees: placement?.rotation_degrees ?? 0 };
+    const next: FixturePlacement = { patch_id: patchId, x: Math.max(500, Math.min(9_500, Math.round(x))), y: Math.max(500, Math.min(9_500, Math.round(y))), rotation_degrees: placement?.rotation_degrees ?? 0 };
     updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== patchId), next] });
   }
   function rotateSelectedFixture() {
@@ -197,7 +198,7 @@ export default function App() {
     const next: FixturePlacement = { patch_id: selectedPatch, x: current?.x ?? fallbackX, y: current?.y ?? fallbackY, rotation_degrees: ((current?.rotation_degrees ?? 0) + 45) % 360 };
     updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== selectedPatch), next] });
   }
-  function dropFixtureOnStage(event: React.DragEvent<HTMLDivElement>) {
+  function dropFixtureOnStage(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     if (!project) return;
     const patchId = event.dataTransfer.getData("application/x-open-dmx-fixture");
