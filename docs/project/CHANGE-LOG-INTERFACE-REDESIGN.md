@@ -37,3 +37,10 @@
 
 - Added sequential multi-fixture patching with a validated count (1–128). Fixtures are allocated by footprint, advance to the next universe when the remaining slots cannot fit another fixture, and the complete proposed project is validated before it is committed to UI state.
 - Added Shift-click stage multi-selection plus Align Left, Align Center and Distribute X. Alignment writes normalized placement coordinates back into the project layout; operations only affect selected fixtures in the currently viewed universe.
+
+
+## 2026-12-21 — deterministic cue interpolation primitive
+
+- Added a pure Rust interpolation function for fixture control states, supporting 8-bit/16-bit fade values and partial-scene hold semantics.
+- Added tests for start, midpoint, completion, zero-duration transitions and partial look behavior.
+- The primitive is not yet wired to Show Builder playback; no browser timing or live output behavior was added.
