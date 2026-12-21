@@ -112,3 +112,5 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Existing functional project, GDTF import, patch validation, profile-driven programmer, groups, snapshots, Show Builder editor and local Touch trigger safety are retained.
 - Still not implemented: manual-style 2D stage/channel map, actual scene banks and playback, full feature programmer, FX editors/racks, live mixer, multitrack Super Scenes, full Touch control palette/remote, mapping adapters and capability-gated hardware tools.
 - Validation pending for this redesign commit; native runtime and hardware tests remain separate requirements.
+
+- Additional Setup visual increment: 512-channel universe occupancy map and 2D fixture layout preview added; selection is linked to the existing patch list. Stage coordinates remain derived from patch order and are not persisted.
