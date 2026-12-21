@@ -149,7 +149,7 @@ export default function App() {
     if (!project) { setError("Create or open a project first."); return; }
     if (!projectPath.trim()) { setError("Enter a full destination path before saving."); return; }
     const document = { ...project, metadata: { ...project.metadata, name: projectName.trim() || project.metadata.name, modified_utc: new Date().toISOString() } };
-    await runCommand(async () => { await invoke("validate_project_document", { document }); await invoke("save_project_document", { path: projectPath.trim(), document }); setProject(document); setDirty(false); }, "Project saved.");
+    await runCommand(async () => { await invoke("validate_project_document", { document }); await invoke("save_project_document", { path: projectPath.trim(), document }); projectRevision.current += 1; setProject(document); setDirty(false); }, "Project saved.");
   }
   async function importGdtf(file?: File) {
     if (!file) return;
