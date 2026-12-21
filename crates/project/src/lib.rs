@@ -388,13 +388,22 @@ mod tests {
 
     #[test]
     fn migrates_schema_one_document_without_losing_existing_content() {
-        let mut legacy = serde_json::to_value(sample()).unwrap();
+        let mut original = sample();
+        original.fixture_groups.push(FixtureGroup { id: "group-1".into(), name: "Front".into(), patch_ids: vec!["fixture-1".into()] });
+        original.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm".into(), values: vec![SceneChannelValue { patch_id: "fixture-1".into(), channel_index: 0, logical_channel_index: 0, value: 128 }] });
+        original.show_cues.push(ShowCue { id: "cue-1".into(), name: "Open".into(), scene_id: "scene-1".into(), duration_ms: 5000, fade_ms: 1000 });
+        original.touch_pages.push(TouchPage { id: "page-1".into(), name: "Main".into(), buttons: vec![TouchButton { id: "button-1".into(), label: "Warm".into(), scene_id: "scene-1".into() }] });
+        let mut legacy = serde_json::to_value(original.clone()).unwrap();
         legacy["schema_version"] = serde_json::json!(1);
         legacy.as_object_mut().unwrap().remove("fixture_layout");
         let migrated = decode_project(&serde_json::to_vec(&legacy).unwrap()).unwrap();
         assert_eq!(migrated.schema_version, CURRENT_SCHEMA_VERSION);
         assert!(migrated.fixture_layout.is_empty());
-        assert_eq!(migrated.patches.len(), 1);
+        assert_eq!(migrated.patches, original.patches);
+        assert_eq!(migrated.fixture_groups, original.fixture_groups);
+        assert_eq!(migrated.scenes, original.scenes);
+        assert_eq!(migrated.show_cues, original.show_cues);
+        assert_eq!(migrated.touch_pages, original.touch_pages);
     }
 
     #[test]
