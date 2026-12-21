@@ -1,8 +1,21 @@
 # Open DMX — Feature Tracker
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-21
 
 Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
+
+## Current branch snapshot — 2026-12-21
+
+This snapshot is authoritative for `feat/interface-redesign`. Older dated entries below are historical progress notes and may describe an earlier state.
+
+- **Setup:** GDTF import (partial), sequential multi-patch, overlap validation, 512-slot universe map, persistent schema-v2 stage placement, snap, rotation, basic multi-select/alignment and groups. Matrix/Strip generators, pan/zoom, lasso and complete fixture properties remain open.
+- **Programmer:** profile-driven 8/16-bit controls, logical-attribute selection, semantic filters, channel contribution ON/OFF, offline preview and explicit live submission. Dedicated colour/XY/beam widgets, fan, Beam On/Centre, blind edit and group-level programming remain open.
+- **Scenes:** snapshots only. No scene banks, playback, priority merge or release.
+- **Show Builder:** cue metadata list only. Native transport and Super Scenes timeline are not implemented.
+- **Touch:** local scene-button prototype only. Typed widgets and remote transport are not implemented.
+- **Output:** Virtual, Art-Net, sACN and ENTTEC DMX USB Pro code paths exist. Hardware/network interoperability is unverified; Open DMX USB host-timed output is not implemented.
+- **Safety/remediation:** diagnostic test frame restricted to Virtual; scene validation aligned to physical-channel uniqueness; fixture patch validation uses revision-checked commit; new/load resets project-scoped editor state.
+- **Validation:** frontend build and cross-platform Rust CI must be checked on the latest remediation head before marking this increment Tested. Windows runtime and physical hardware acceptance remain outstanding.
 
 | Area | Feature | Status | Notes |
 |---|---|---|---|
