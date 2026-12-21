@@ -114,3 +114,19 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 - Validation pending for this redesign commit; native runtime and hardware tests remain separate requirements.
 
 - Additional Setup visual increment: 512-channel universe occupancy map and 2D fixture layout preview added; selection is linked to the existing patch list. Stage coordinates remain derived from patch order and are not persisted.
+
+
+## Canonical audit status — 2026-12-21
+
+The detailed gap inventory and implementation order are maintained in `IMPLEMENTATION-AUDIT-2026-12-21.md`. This section supersedes contradictory older summary lines above.
+
+- Setup: project/profile import, single-fixture patching, patch validation, 512-slot occupancy map, patch-order stage preview, Grid/List patch views and basic groups are present. Persistent stage placement, fixture properties/limits, bulk patch generators and advanced selection tools remain open.
+- Control: profile-driven 8/16-bit programmer, logical-attribute selection, offline preview, explicit live submission, manual DMX and snapshot capture/recall are present. Feature tabs, raw-channel enable semantics, fan/Beam tools, real banks, playback, HTP/LTP and release semantics remain open.
+- Show Builder: cue metadata editor only. No playback engine and no Super Scene timeline.
+- Effects: not implemented.
+- Super Scenes: not implemented.
+- Touch: local scene-button prototype only. No general widget palette, mapping model or remote server.
+- MIDI/OSC/keyboard, BPM/audio sync, Live Mixer, visualizer, DMX levels monitor, standalone and hardware manager: not implemented.
+- Output adapters: code exists for Virtual, Art-Net unicast, sACN and buffered ENTTEC DMX USB Pro. Physical/network interoperability remains unverified; Open DMX USB is not implemented.
+- CI: previous redesign-base run exposed an incorrect Rust test type path; corrected in the audit branch. Cross-platform rerun is required before marking the fix tested.
+- Setup UI increment in this audit: added a working Grid/List switch for fixture patch presentation.
