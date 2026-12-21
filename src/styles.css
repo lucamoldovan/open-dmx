@@ -396,3 +396,13 @@ td.last-error { white-space:normal; min-width:180px; }
 .programmer-feature-tabs button{height:23px;padding:0 9px;border:1px solid #414b50;background:#282e31;color:#8f9da2;font:7px Consolas,monospace;letter-spacing:.55px;cursor:pointer}
 .programmer-feature-tabs button:hover{border-color:#71858e;color:#d4dde0}
 .programmer-feature-tabs button.selected{border-color:#8b9e9f;background:#3a484b;color:#f0f3f4}
+
+/* Persistent 2D stage editor. */
+.fixture-stage-canvas{position:relative;display:block;min-height:330px;overflow:hidden;isolation:isolate}
+.fixture-stage-canvas .fixture-stage-grid,.fixture-stage-canvas .fixture-stage-frontline{position:absolute;inset:0;pointer-events:none}
+.fixture-stage-canvas .fixture-stage-frontline{z-index:1}
+.fixture-stage-canvas .stage-fixture{position:absolute;z-index:2;display:flex;width:clamp(78px,11%,116px);min-height:52px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 5px;cursor:grab;touch-action:none}
+.fixture-stage-canvas .stage-fixture:active{cursor:grabbing}
+.fixture-stage-canvas .stage-fixture.selected{z-index:3}
+.stage-tools{display:flex;align-items:center;gap:10px}
+@media(max-width:650px){.fixture-stage-canvas{min-height:280px}.stage-tools{align-items:flex-end;flex-direction:column;gap:5px}}
