@@ -44,3 +44,5 @@
 - Added a pure Rust interpolation function for fixture control states, supporting 8-bit/16-bit fade values and partial-scene hold semantics.
 - Added tests for start, midpoint, completion, zero-duration transitions and partial look behavior.
 - The primitive is not yet wired to Show Builder playback; no browser timing or live output behavior was added.
+
+- Added configurable stage snap-to-grid on drag placement (normalized 2.5% increments); the operator can turn snapping off for free placement.
