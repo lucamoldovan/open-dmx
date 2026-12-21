@@ -47,6 +47,7 @@ export default function App() {
   const [selectedPatch, setSelectedPatch] = useState("");
   const [stageSelection, setStageSelection] = useState<string[]>([]);
   const [snapStage, setSnapStage] = useState(true);
+  const [stageZoom, setStageZoom] = useState(100);
   const [patchView, setPatchView] = useState<"table" | "grid">("table");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
   const [activeControls, setActiveControls] = useState<Record<string, boolean>>({});
@@ -182,7 +183,7 @@ export default function App() {
     const next: FixturePlacement = { patch_id: patchId, x: Math.max(500, Math.min(9_500, Math.round(x))), y: Math.max(500, Math.min(9_500, Math.round(y))), rotation_degrees: placement?.rotation_degrees ?? 0 };
     updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== patchId), next] });
   }
-  function alignStageSelection(mode: "left" | "center" | "distribute") {
+  function alignStageSelection(mode: "left" | "center" | "distribute" | "top" | "middle" | "distribute-y") {
     if (!project || stageSelection.length < 2) return;
     const universePatches = project.patches.filter((patch) => patch.universe === Number(patchUniverse));
     const selected = universePatches.filter((patch) => stageSelection.includes(patch.id));
@@ -205,10 +206,20 @@ export default function App() {
     } else if (mode === "center") {
       const x = Math.round((Math.min(...positions.map((item) => item.x)) + Math.max(...positions.map((item) => item.x))) / 2);
       next = positions.map((item) => ({ ...item, x }));
-    } else {
+    } else if (mode === "distribute") {
       const sorted = [...positions].sort((a, b) => a.x - b.x);
       const first = sorted[0].x, last = sorted[sorted.length - 1].x;
       next = sorted.map((item, index) => ({ ...item, x: Math.round(first + ((last - first) * index) / (sorted.length - 1)) }));
+    } else if (mode === "top") {
+      const y = Math.min(...positions.map((item) => item.y));
+      next = positions.map((item) => ({ ...item, y }));
+    } else if (mode === "middle") {
+      const y = Math.round((Math.min(...positions.map((item) => item.y)) + Math.max(...positions.map((item) => item.y))) / 2);
+      next = positions.map((item) => ({ ...item, y }));
+    } else {
+      const sorted = [...positions].sort((a, b) => a.y - b.y);
+      const first = sorted[0].y, last = sorted[sorted.length - 1].y;
+      next = sorted.map((item, index) => ({ ...item, y: Math.round(first + ((last - first) * index) / (sorted.length - 1)) }));
     }
     const ids = new Set(next.map((item) => item.patch_id));
     updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => !ids.has(item.patch_id)), ...next] });
