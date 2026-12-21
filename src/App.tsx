@@ -88,6 +88,7 @@ export default function App() {
   const [snapStage, setSnapStage] = useState(true);
   const [patchView, setPatchView] = useState<"table" | "grid">("table");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
+  const [activeControls, setActiveControls] = useState<Record<string, boolean>>({});
   const [selectedLogicalChannels, setSelectedLogicalChannels] = useState<Record<string, number>>({});
   const [selectedFeature, setSelectedFeature] = useState<FeatureTab>("ALL");
   const [preview, setPreview] = useState<RenderedFrame[]>([]);
@@ -126,12 +127,12 @@ export default function App() {
   function newProjectAction() {
     if (dirty && !window.confirm("Discard unsaved project changes and create a new project?")) return;
     const next = newProject(projectName.trim() || "Untitled show");
-    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setSelectedLogicalChannels({}); setPreview([]); setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]); setNotice("New project created.");
+    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]); setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]); setNotice("New project created.");
   }
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setSelectedLogicalChannels({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setStageSelection([]); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setStageSelection([]); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
@@ -282,7 +283,8 @@ export default function App() {
     if (!project.patches.length) { setError("Patch fixtures before capturing a scene."); return; }
     const name = sceneName.trim();
     if (!name) { setError("Enter a scene name."); return; }
-    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
+    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]).map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
+    if (!scene.values.length) { setError("Activate at least one channel by changing a control before capturing a scene."); return; }
     updateProject({ ...project, scenes: [...project.scenes, scene] });
     setSelectedScene(scene.id);
     setSceneName(`Scene ${project.scenes.length + 2}`);
@@ -293,12 +295,15 @@ export default function App() {
     if (!scene) return;
     const values: Record<string, number> = {};
     const logical: Record<string, number> = {};
+    const active: Record<string, boolean> = {};
     for (const item of scene.values) {
       const selectionKey = `${item.patch_id}:${item.channel_index}`;
       logical[selectionKey] = item.logical_channel_index;
+      active[selectionKey] = true;
       values[`${selectionKey}:${item.logical_channel_index}`] = item.value;
     }
     setControlValues(values);
+    setActiveControls(active);
     setSelectedLogicalChannels(logical);
     setSelectedScene(scene.id);
     setSelectedPatch(scene.values[0]?.patch_id ?? project.patches[0]?.id ?? "");
@@ -350,12 +355,13 @@ export default function App() {
       const mode = profile?.modes.find((m) => m.name === patch.mode_name);
       if (!mode) return [];
       return mode.channels.map((channel, index) => {
-        const logical_channel_index = selectedLogicalChannels[`${patch.id}:${index}`] ?? 0;
+        const selectionKey = `${patch.id}:${index}`;
+        const logical_channel_index = selectedLogicalChannels[selectionKey] ?? 0;
         const key = `${patch.id}:${index}:${logical_channel_index}`;
         return { patchId: patch.id, channelIndex: index, logicalChannelIndex: logical_channel_index, value: controlValues[key] ?? channel.logical_channels[logical_channel_index]?.default_value ?? 0 };
-      });
+      }).filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]);
     });
-  }, [project, controlValues, selectedLogicalChannels]);
+  }, [project, controlValues, selectedLogicalChannels, activeControls]);
   async function renderPreview(live: boolean) {
     if (!project || !project.patches.length) { setError("Patch at least one fixture before rendering controls."); return; }
     await runCommand(async () => {
@@ -430,12 +436,15 @@ export default function App() {
     }
     const values: Record<string, number> = {};
     const logical: Record<string, number> = {};
+    const active: Record<string, boolean> = {};
     for (const item of scene.values) {
       const selectionKey = `${item.patch_id}:${item.channel_index}`;
       logical[selectionKey] = item.logical_channel_index;
+      active[selectionKey] = true;
       values[`${selectionKey}:${item.logical_channel_index}`] = item.value;
     }
     setControlValues(values);
+    setActiveControls(active);
     setSelectedLogicalChannels(logical);
     setSelectedPatch(scene.values[0]?.patch_id ?? project.patches[0]?.id ?? "");
     setNotice(`Touch scene "${scene.name}" loaded into the programmer. No DMX was transmitted.`);
@@ -532,7 +541,7 @@ export default function App() {
             {project?.scenes.length ? <div className="scene-list">{project.scenes.map((scene) => <div className={selectedScene === scene.id ? "scene-row selected" : "scene-row"} key={scene.id}><button type="button" onClick={() => recallScene(scene.id)}><strong>{scene.name}</strong><span>{scene.values.length} channel values · snapshot only</span></button><button type="button" className="text-button danger" onClick={() => deleteScene(scene.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Capture stores the current fixture-programmer values in the project. Recalling a snapshot loads values into the programmer for preview or explicit live submission; this is not timed playback.</p>}
           </section>
           <section hidden={controlMode !== "fixtures"} className="console-panel"><div className="panel-title"><div><span className="section-label">PROGRAMMER</span><h1>Fixture control</h1></div><span>{project?.patches.length ?? 0} PATCHED FIXTURES</span></div>
-            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3><select className="fixture-group-filter" value={selectedGroup} onChange={(e) => { setSelectedGroup(e.target.value); const group = project.fixture_groups.find((g) => g.id === e.target.value); if (group?.patch_ids.length) setSelectedPatch(group.patch_ids[0]); }}><option value="">All fixtures</option>{project.fixture_groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{project.patches.filter((p) => !selectedGroup || project.fixture_groups.find((g) => g.id === selectedGroup)?.patch_ids.includes(p.id)).map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="programmer-feature-tabs" role="group" aria-label="Programmer feature filter">{(["ALL","DIMMER","COLOR","POSITION","GOBO","BEAM","FOCUS","OTHER"] as FeatureTab[]).map((feature) => <button key={feature} type="button" className={selectedFeature === feature ? "selected" : ""} aria-pressed={selectedFeature === feature} onClick={() => setSelectedFeature(feature)}>{feature}</button>)}</div><div className="channel-grid">{selectedMode.channels.map((channel,index)=>({channel,index})).filter(({channel})=>selectedFeature === "ALL" || channelFeature(channel) === selectedFeature).map(({channel,index}) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const selectionKey = `${selectedPatchData.id}:${index}`; const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0; const key = `${selectionKey}:${logicalIndex}`; const logical = channel.logical_channels[logicalIndex]; const value = controlValues[key] ?? logical?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div>{channel.logical_channels.length > 1 && <select className="logical-channel-select" aria-label={`${channel.name} attribute`} value={logicalIndex} onChange={(e) => setSelectedLogicalChannels((old) => ({ ...old, [selectionKey]: Number(e.target.value) }))}>{channel.logical_channels.map((item, logicalPosition) => <option key={item.attribute+logicalPosition} value={logicalPosition}>{item.attribute}</option>)}</select>}<input aria-label={logical?.attribute ?? channel.name} type="range" min="0" max={max} value={value} onChange={(e) => setControlValues((v) => ({ ...v, [key]: Number(e.target.value) }))} /><div className="channel-bottom"><span>{logical?.attribute ?? "Channel"}</span><input aria-label={`${logical?.attribute ?? channel.name} value`} type="number" min="0" max={max} value={value} onChange={(e) => setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) }))} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button><button className="small-button" type="button" onClick={() => { setControlValues({}); setPreview([]); }}>RESET CONTROLS</button></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
+            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3><select className="fixture-group-filter" value={selectedGroup} onChange={(e) => { setSelectedGroup(e.target.value); const group = project.fixture_groups.find((g) => g.id === e.target.value); if (group?.patch_ids.length) setSelectedPatch(group.patch_ids[0]); }}><option value="">All fixtures</option>{project.fixture_groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{project.patches.filter((p) => !selectedGroup || project.fixture_groups.find((g) => g.id === selectedGroup)?.patch_ids.includes(p.id)).map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="programmer-feature-tabs" role="group" aria-label="Programmer feature filter">{(["ALL","DIMMER","COLOR","POSITION","GOBO","BEAM","FOCUS","OTHER"] as FeatureTab[]).map((feature) => <button key={feature} type="button" className={selectedFeature === feature ? "selected" : ""} aria-pressed={selectedFeature === feature} onClick={() => setSelectedFeature(feature)}>{feature}</button>)}</div><div className="channel-grid">{selectedMode.channels.map((channel,index)=>({channel,index})).filter(({channel})=>selectedFeature === "ALL" || channelFeature(channel) === selectedFeature).map(({channel,index}) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const selectionKey = `${selectedPatchData.id}:${index}`; const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0; const key = `${selectionKey}:${logicalIndex}`; const logical = channel.logical_channels[logicalIndex]; const value = controlValues[key] ?? logical?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><button className={activeControls[selectionKey] ? "channel-enable active" : "channel-enable"} type="button" aria-pressed={!!activeControls[selectionKey]} onClick={() => setActiveControls((v) => ({ ...v, [selectionKey]: !v[selectionKey] }))}>{activeControls[selectionKey] ? "ON" : "OFF"}</button><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div>{channel.logical_channels.length > 1 && <select className="logical-channel-select" aria-label={`${channel.name} attribute`} value={logicalIndex} onChange={(e) => setSelectedLogicalChannels((old) => ({ ...old, [selectionKey]: Number(e.target.value) }))}>{channel.logical_channels.map((item, logicalPosition) => <option key={item.attribute+logicalPosition} value={logicalPosition}>{item.attribute}</option>)}</select>}<input aria-label={logical?.attribute ?? channel.name} type="range" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Number(e.target.value) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /><div className="channel-bottom"><span>{logical?.attribute ?? "Channel"}</span><input aria-label={`${logical?.attribute ?? channel.name} value`} type="number" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button><button className="small-button" type="button" onClick={() => { setControlValues({}); setActiveControls({}); setPreview([]); }}>RESET CONTROLS</button></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
           </section>
           <section hidden={controlMode !== "manual"} className="console-panel">
             <div className="panel-title"><div><span className="section-label">DIRECT CHANNEL CONTROL</span><h1>Manual DMX</h1></div><span>512 SLOTS · 8-BIT</span></div>
