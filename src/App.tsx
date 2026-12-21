@@ -82,6 +82,7 @@ export default function App() {
   const [modeSelection, setModeSelection] = useState("");
   const [patchUniverse, setPatchUniverse] = useState("1");
   const [patchAddress, setPatchAddress] = useState("1");
+  const [patchCount, setPatchCount] = useState("1");
   const [selectedPatch, setSelectedPatch] = useState("");
   const [patchView, setPatchView] = useState<"table" | "grid">("table");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
@@ -169,12 +170,23 @@ export default function App() {
     if (!project) { setError("Create or open a project before patching fixtures."); return; }
     const profile = project.fixture_profiles.find((p) => p.id === profileSelection);
     const mode = profile?.modes.find((m) => m.name === modeSelection);
-    const universe = Number(patchUniverse), address = Number(patchAddress);
+    let universe = Number(patchUniverse), address = Number(patchAddress);
+    const count = Number(patchCount);
     if (!profile || !mode) { setError("Select a fixture profile and mode."); return; }
-    if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address + mode.footprint - 1 > 512) { setError("Universe must be positive and the complete fixture footprint must fit in slots 1–512."); return; }
-    const nextPatch: Patch = { id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } };
-    const next = { ...project, patches: [...project.patches, nextPatch] };
-    invoke("validate_project_document", { document: next }).then(() => { updateProject(next); setSelectedPatch(nextPatch.id); }).catch((e: unknown) => setError(errorText(e)));
+    if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address > 512) { setError("Universe must be positive and the starting address must be between 1 and 512."); return; }
+    if (!Number.isInteger(count) || count < 1 || count > 128) { setError("Fixture count must be between 1 and 128."); return; }
+    const added: Patch[] = [];
+    for (let index = 0; index < count; index += 1) {
+      if (address + mode.footprint - 1 > 512) { universe += 1; address = 1; }
+      added.push({ id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } });
+      address += mode.footprint;
+    }
+    const next = { ...project, patches: [...project.patches, ...added] };
+    invoke("validate_project_document", { document: next }).then(() => {
+      updateProject(next); setSelectedPatch(added[0].id);
+      setPatchUniverse(String(universe)); setPatchAddress(String(address > 512 ? 1 : address));
+      setNotice(`Patched ${added.length} fixture(s) sequentially. Review the universe map before saving.`);
+    }).catch((e: unknown) => setError(errorText(e)));
   }
   function removePatch(id: string) {
     if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
@@ -447,7 +459,7 @@ export default function App() {
             {showAdvanced && project?.fixture_profiles.find((p) => p.id === profileSelection) && <pre className="json-inspector">{JSON.stringify(project.fixture_profiles.find((p) => p.id === profileSelection), null, 2)}</pre>}
           </section>
           <section className="console-panel"><div className="panel-title"><div><span className="section-label">PATCH</span><h2>Fixture patch</h2></div><div className="patch-view-tools"><span>{project?.patches.length ?? 0} FIXTURES</span><div role="group" aria-label="Fixture patch view"><button type="button" className={patchView === "table" ? "selected" : ""} aria-pressed={patchView === "table"} onClick={() => setPatchView("table")}>LIST</button><button type="button" className={patchView === "grid" ? "selected" : ""} aria-pressed={patchView === "grid"} onClick={() => setPatchView("grid")}>GRID</button></div></div></div>
-            <div className="patch-form"><label>Profile<select value={profileSelection} onChange={(e) => { setProfileSelection(e.target.value); setModeSelection(""); }}><option value="">Select profile</option>{project?.fixture_profiles.map((p) => <option key={p.id} value={p.id}>{p.manufacturer} · {p.model}</option>)}</select></label><label>Mode<select value={modeSelection} onChange={(e) => setModeSelection(e.target.value)}><option value="">Select mode</option>{project?.fixture_profiles.find((p) => p.id === profileSelection)?.modes.map((m) => <option key={m.name} value={m.name}>{m.name} · {m.footprint} ch</option>)}</select></label><label>Universe<input type="number" min="1" value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)} /></label><label>Start address<input type="number" min="1" max="512" value={patchAddress} onChange={(e) => setPatchAddress(e.target.value)} /></label><button className="action-button start" type="button" onClick={addPatch} disabled={!project || busy}>ADD FIXTURE</button></div>
+            <div className="patch-form"><label>Profile<select value={profileSelection} onChange={(e) => { setProfileSelection(e.target.value); setModeSelection(""); }}><option value="">Select profile</option>{project?.fixture_profiles.map((p) => <option key={p.id} value={p.id}>{p.manufacturer} · {p.model}</option>)}</select></label><label>Mode<select value={modeSelection} onChange={(e) => setModeSelection(e.target.value)}><option value="">Select mode</option>{project?.fixture_profiles.find((p) => p.id === profileSelection)?.modes.map((m) => <option key={m.name} value={m.name}>{m.name} · {m.footprint} ch</option>)}</select></label><label>Universe<input type="number" min="1" value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)} /></label><label>Start address<input type="number" min="1" max="512" value={patchAddress} onChange={(e) => setPatchAddress(e.target.value)} /></label><label>Count<input type="number" min="1" max="128" value={patchCount} onChange={(e) => setPatchCount(e.target.value)} /></label><button className="action-button start" type="button" onClick={addPatch} disabled={!project || busy}>PATCH FIXTURE(S)</button></div>
             {project?.patches.length ? (patchView === "table" ? <table><thead><tr><th>FIXTURE ID</th><th>PROFILE</th><th>MODE</th><th>UNIVERSE</th><th>ADDRESS</th><th>FOOTPRINT</th><th /></tr></thead><tbody>{project.patches.map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <tr key={p.id} className={selectedPatch === p.id ? "selected-row" : ""} onClick={() => setSelectedPatch(p.id)}><td>{p.id.slice(0,8)}</td><td>{profile?.model ?? p.profile_id}</td><td>{p.mode_name}</td><td>U{getUniverse(p)}</td><td>{p.address.start}</td><td>{p.address.footprint}</td><td><button className="text-button danger" type="button" onClick={(e) => { e.stopPropagation(); removePatch(p.id); }}>Remove</button></td></tr>; })}</tbody></table> : <div className="patch-fixture-grid">{project.patches.map((p,index) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <div key={p.id} className={selectedPatch === p.id ? "patch-fixture-card selected" : "patch-fixture-card"}><button type="button" className="patch-fixture-select" onClick={() => setSelectedPatch(p.id)}><span>FIXTURE {String(index+1).padStart(2,"0")}</span><strong>{profile?.model ?? p.profile_id}</strong><small>{profile?.manufacturer ?? "Unknown manufacturer"} · {p.mode_name}</small><small>U{p.universe} / DMX {p.address.start}–{p.address.start+p.address.footprint-1}</small></button><button className="text-button danger" type="button" onClick={() => removePatch(p.id)}>REMOVE</button></div>; })}</div>) : <div className="empty-table">No fixtures patched. Choose a profile and mode, then assign a universe and starting address.</div>}
             <div className="universe-map-panel">
               <div className="universe-map-heading"><div><strong>DMX UNIVERSE MAP</strong><span>512 CHANNELS · FIXTURE FOOTPRINTS</span></div><label>VIEW UNIVERSE<select value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)}>{Array.from(new Set(["1", ...(project?.patches.map((p) => String(p.universe)) ?? [])])).sort((x,y)=>Number(x)-Number(y)).map((u)=><option key={u} value={u}>Universe {u}</option>)}</select></label></div>
