@@ -823,3 +823,18 @@ input[type="color"] { width:42px; min-width:42px; height:32px; min-height:32px; 
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important; }
 }
+
+
+/* Final monochrome cleanup for legacy warning/error components. */
+.error-message {
+  border:1px solid #454950;
+  border-left:3px solid #aeb1b6;
+  border-radius:8px;
+  background:#202226;
+  color:#e0e1e3;
+}
+.error-message strong { color:#f0f1f2; }
+.error-message span { color:#c2c4c8; }
+.state-error,.is-faulted,.state-error strong { color:#d5d7da!important; }
+.output-chip i.ready,.output-chip i.fault { background:#d0d2d6; }
+button:active:not(:disabled) { transform:translateY(1px); }
