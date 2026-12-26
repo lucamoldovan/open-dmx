@@ -318,8 +318,8 @@ pub fn evaluate_effect_controls(
     use effects::{evaluate_effect, EffectParameters, EffectWaveform};
 
     let resolved = resolve_patches(profiles, patches)?;
-    let resolved_map: BTreeMap<&str, &ResolvedPatch<'_>> =
-        resolved.iter().map(|item| (item.patch.id.as_str(), item)).collect();
+    let resolved_map: BTreeMap<&str, usize> = resolved.iter().enumerate()
+        .map(|(index, item)| (item.patch.id.as_str(), index)).collect();
     let mut controls = Vec::new();
     let mut seen = BTreeSet::new();
 
@@ -343,9 +343,10 @@ pub fn evaluate_effect_controls(
         };
 
         for (fixture_index, patch_id) in effect.target_patch_ids.iter().enumerate() {
-            let resolved_patch = resolved_map.get(patch_id.as_str()).ok_or_else(|| EngineError::InvalidEffect(
+            let resolved_index = resolved_map.get(patch_id.as_str()).ok_or_else(|| EngineError::InvalidEffect(
                 format!("effect {} references missing fixture {}", effect.id, patch_id)
             ))?;
+            let resolved_patch = &resolved[*resolved_index];
             let patch = resolved_patch.patch;
             let mode = resolved_patch.mode;
 
