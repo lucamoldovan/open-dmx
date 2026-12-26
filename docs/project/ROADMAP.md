@@ -120,11 +120,13 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Add Colour FX and Chaser FX models with fixture-order semantics.
 - [ ] Add Move FX only after the canonical Pan/Tilt capability model can express axis ranges and inversion safely.
 - [ ] Add explicit Edit, Blind and Live modes with isolated blind edits, temporary overrides and snapshots.
-- [ ] Integrate priority-aware live layers with the Phase 4 HTP/LTP merge primitive.
+- [x] Add an explicitly confirmed live effect transport loop through the native output scheduler; enabled effects override matching programmer channels using a higher-priority LTP layer.
+- [ ] Integrate independently running programmer, scene, show and effect sources as concurrent priority-aware layers with selectable HTP/LTP behavior.
 - [ ] Add BPM clock, tap tempo and beat-division synchronization; audio/MIDI sync remain separately gated.
-- [ ] Verify deterministic evaluation, sparse channel contribution, cancellation, output-health gating and cross-platform behavior.
+- [x] Verify deterministic evaluation, sparse channel contribution, explicit start/stop, output-running/fault gating and cancellation on output stop/unmount.
+- [ ] Verify sustained physical output timing, hardware fault/reconnect behavior and cross-platform behavior.
 
-**Phase 5 implementation boundary:** effect math, persistence/editor, project validation and pure profile-aware control compilation are implemented. They do not yet schedule frames, write DMX, or enable concurrent playback. A later runtime must own the monotonic clock, contribution layers, cancellation and output-health gating.
+**Phase 5 implementation boundary:** effect math, persistence/editor, project validation and pure profile-aware control compilation are implemented. They do not yet schedule frames, write DMX, or enable concurrent playback. The live transport now owns a monotonic elapsed-time source in the UI and submits each evaluated frame batch through the native scheduler. Stop leaves the last submitted look in place; STOP OUTPUT is the separate driver stop action. Effects currently override matching programmer channels at priority 110 using LTP; independent concurrent source playback, selectable HTP/LTP, BPM sync and physical hardware acceptance remain open.
 
 ## M8 — Timeline, mappings and Touch
 **Status:** Not started
