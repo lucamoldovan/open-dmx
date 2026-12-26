@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fs, io::{Cursor, Write}, net::{Ipv4Addr, SocketAddr}, path::Path, sync::Mutex};
 
-use open_dmx_domain::{DmxFrame, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
-use open_dmx_engine::{compile_universe_frames, FixtureControl};
+use open_dmx_domain::{DmxFrame, EffectDefinition, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
+use open_dmx_engine::{compile_universe_frames, evaluate_effect_controls, merge_fixture_control_layers, ControlLayer, FixtureControl, MergeMode};
 use open_dmx_project::{load_project, save_project_atomic, ProjectDocument};
 use open_dmx_fixture_import::{import_gdtf, GdtfImportResult};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
@@ -586,7 +586,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls,
+            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls, render_and_submit_effect_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
             list_serial_ports, start_enttec_pro_output, get_output_status, stop_output
         ])
