@@ -73,6 +73,7 @@ export default function App() {
   const [effectRate, setEffectRate] = useState(1);
   const [effectSize, setEffectSize] = useState(0.5);
   const [effectSpread, setEffectSpread] = useState(0);
+  const [effectPlaying, setEffectPlaying] = useState(false);
   const [selectedSceneBank, setSelectedSceneBank] = useState("");
   const [showPlaybackArmed, setShowPlaybackArmed] = useState(false);
   const [showPlaying, setShowPlaying] = useState(false);
@@ -84,6 +85,7 @@ export default function App() {
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
   const patchingRef = useRef(false);
   const playbackTokenRef = useRef(0);
+  const effectPlaybackTokenRef = useRef(0);
   useEffect(() => () => { playbackTokenRef.current += 1; }, []);
   useEffect(() => { setEffectAttribute(""); }, [selectedPatch]);
 
@@ -385,6 +387,44 @@ export default function App() {
     if (selectedScene === sceneId) setSelectedScene("");
   }
 
+
+  async function startEffectPlayback() {
+    if (!project || !output.running || outputFaulted) { setError("Start a healthy output backend before live effects."); return; }
+    const activeEffects = project.effects.filter((effect) => effect.enabled);
+    if (!activeEffects.length) { setError("Enable at least one saved effect before starting live effects."); return; }
+    if (!window.confirm("Start live effects? Enabled effects will override matching programmer channels and transmit continuously to the active DMX output.")) return;
+    const token = ++effectPlaybackTokenRef.current;
+    const startedAt = performance.now();
+    setEffectPlaying(true); setError(null); setNotice("Live effects are running. Effect channels take precedence over programmer values.");
+    try {
+      while (effectPlaybackTokenRef.current === token) {
+        if (!output.running || outputFaulted) throw new Error("Output stopped or faulted. Live effects were cancelled.");
+        await invoke("render_and_submit_effect_controls", {
+          profiles: project.fixture_profiles,
+          patches: project.patches,
+          controls: controls.map((item) => ({ patchId: item.patchId, channelIndex: item.channelIndex, logicalChannelIndex: item.logicalChannelIndex, value: item.value })),
+          effects: activeEffects,
+          elapsedSeconds: (performance.now() - startedAt) / 1000,
+        });
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 40));
+      }
+    } catch (reason) {
+      setError(errorText(reason));
+      setNotice("Live effects stopped after an output/evaluation error.");
+    } finally {
+      if (effectPlaybackTokenRef.current === token) {
+        effectPlaybackTokenRef.current += 1;
+        setEffectPlaying(false);
+      }
+    }
+  }
+
+  function stopEffectPlayback() {
+    effectPlaybackTokenRef.current += 1;
+    setEffectPlaying(false);
+    setNotice("Live effects stopped. The last submitted look remains on output.");
+  }
+
   function createValueEffect() {
     if (!project || !selectedPatchData || !selectedMode) { setError("Select a patched fixture before creating an effect."); return; }
     const attribute = effectAttribute || selectedMode.channels.flatMap((channel) => channel.logical_channels.map((logical) => logical.attribute)).find((item) => item.trim());
@@ -654,7 +694,7 @@ export default function App() {
                 {backend === "sacn" && <><label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(e) => setSacnSource(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(e) => setSacnMappings(e.target.value)} /></label><label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(e) => setSacnPriority(e.target.value)} /></label><div className="mapping-hint">Optional interface binding uses the selected IPv4 interface from Setup.</div><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the source and universe mapping.</span></label></>}
                 {backend === "enttec" && <><label className="form-row"><span>Serial device</span><select value={usbPort} disabled={busy || output.running} onChange={(e) => setUsbPort(e.target.value)}><option value="">Select a serial port</option>{ports.map((p) => <option key={p.portName} value={p.portName}>{p.portName} · {p.portType}</option>)}</select></label><label className="form-row"><span>Application universe</span><input type="number" min="1" value={usbUniverse} disabled={busy || output.running} onChange={(e) => setUsbUniverse(e.target.value)} /></label><div className="warning-row"><strong>PHYSICAL OUTPUT</strong><span>This driver supports the buffered ENTTEC DMX USB Pro protocol (70304), not ENTTEC Open DMX USB.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I have verified the device and physical fixture line.</span></label></>}
               </div>
-              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { playbackTokenRef.current += 1; setShowPlaying(false); setShowPlaybackArmed(false); await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
+              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { playbackTokenRef.current += 1; effectPlaybackTokenRef.current += 1; setEffectPlaying(false); setShowPlaying(false); setShowPlaybackArmed(false); await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
               {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
             </section>
             <aside className="monitor-panel"><div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
@@ -718,7 +758,8 @@ export default function App() {
               <label>Fixture phase spread<input type="number" min="-4" max="4" step="0.125" value={effectSpread} onChange={(e) => setEffectSpread(Number(e.target.value) || 0)} /></label>
               <button className="action-button" type="button" disabled={!selectedPatchData || !selectedMode} onClick={createValueEffect}>SAVE EFFECT FOR SELECTED FIXTURE</button>
             </div>
-            {project?.effects.length ? <div className="scene-list">{project.effects.map((effect) => <div className="scene-row" key={effect.id}><div><strong>{effect.name}</strong><span>{effect.kind.toUpperCase()} · {effect.attribute} · {effect.waveform.replaceAll("_"," ")} · {effect.rate_hz.toFixed(2)} Hz · {effect.target_patch_ids.length} fixture(s)</span><span className="subtle-copy">Saved configuration only — live modulation is not connected yet.</span></div><button type="button" className="small-button" onClick={() => toggleEffect(effect.id)}>{effect.enabled ? "DISABLE" : "ENABLE"}</button><button type="button" className="text-button danger" onClick={() => deleteEffect(effect.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Save procedural Value/Curve effect settings here. Enabling a definition does not transmit or animate it yet.</p>}
+            <div className="output-controls effect-transport"><button className="action-button start" type="button" onClick={startEffectPlayback} disabled={busy || effectPlaying || !output.running || outputFaulted}>START LIVE EFFECTS</button><button className="action-button stop" type="button" onClick={stopEffectPlayback} disabled={!effectPlaying}>STOP EFFECTS</button><span className="subtle-copy">{effectPlaying ? "LIVE · 25 FPS TARGET" : "STOPPED · EXPLICIT START REQUIRED"}</span></div>
+            {project?.effects.length ? <div className="scene-list">{project.effects.map((effect) => <div className="scene-row" key={effect.id}><div><strong>{effect.name}</strong><span>{effect.kind.toUpperCase()} · {effect.attribute} · {effect.waveform.replaceAll("_"," ")} · {effect.rate_hz.toFixed(2)} Hz · {effect.target_patch_ids.length} fixture(s)</span><span className="subtle-copy">{effect.enabled ? "Enabled definition · applied when live playback starts." : "Disabled definition · no live contribution."}</span></div><button type="button" className="small-button" onClick={() => toggleEffect(effect.id)}>{effect.enabled ? "DISABLE" : "ENABLE"}</button><button type="button" className="text-button danger" onClick={() => deleteEffect(effect.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Save procedural effects, enable the definitions you want, then explicitly start live playback.</p>}
           </section>
           <section className="console-panel scene-snapshot-panel"><div className="panel-title"><div><span className="section-label">SCENE LIBRARY</span><h2>Scene banks</h2></div><span>{project?.scenes.length ?? 0} SAVED SCENES · {project?.scene_banks.length ?? 0} BANKS</span></div>
             <div className="scene-toolbar"><label>Bank name<input value={sceneBankName} onChange={(e) => setSceneBankName(e.target.value)} /></label><button className="small-button" type="button" disabled={!project} onClick={createSceneBank}>CREATE BANK</button><label>Active bank<select value={selectedSceneBank} onChange={(e) => setSelectedSceneBank(e.target.value)}><option value="">All / unassigned</option>{project?.scene_banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label><label>Scene name<input value={sceneName} onChange={(e) => setSceneName(e.target.value)} /></label><button className="action-button" type="button" disabled={!project || !project.patches.length || busy} onClick={captureScene}>CAPTURE CURRENT PROGRAMMER</button><label>Recall scene<select value={selectedScene} onChange={(e) => recallScene(e.target.value)}><option value="">Choose scene</option>{project?.scenes.filter((scene) => !selectedSceneBank || project.scene_banks.find((bank) => bank.id === selectedSceneBank)?.scene_ids.includes(scene.id)).map((scene) => <option key={scene.id} value={scene.id}>{scene.name}</option>)}</select></label></div>
