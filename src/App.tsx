@@ -394,16 +394,21 @@ export default function App() {
     if (!activeEffects.length) { setError("Enable at least one saved effect before starting live effects."); return; }
     if (!window.confirm("Start live effects? Enabled effects will override matching programmer channels and transmit continuously to the active DMX output.")) return;
     const token = ++effectPlaybackTokenRef.current;
+    const startedProjectId = project.metadata.id;
     const startedAt = performance.now();
     setEffectPlaying(true); setError(null); setNotice("Live effects are running. Effect channels take precedence over programmer values.");
     try {
       while (effectPlaybackTokenRef.current === token) {
         if (!output.running || outputFaulted) throw new Error("Output stopped or faulted. Live effects were cancelled.");
+        const currentProject = liveProjectRef.current;
+        if (!currentProject || currentProject.metadata.id !== startedProjectId) throw new Error("The active project changed. Live effects were cancelled.");
+        const currentEffects = currentProject.effects.filter((effect) => effect.enabled);
+        if (!currentEffects.length) break;
         await invoke("render_and_submit_effect_controls", {
-          profiles: project.fixture_profiles,
-          patches: project.patches,
-          controls: controls.map((item) => ({ patchId: item.patchId, channelIndex: item.channelIndex, logicalChannelIndex: item.logicalChannelIndex, value: item.value })),
-          effects: activeEffects,
+          profiles: currentProject.fixture_profiles,
+          patches: currentProject.patches,
+          controls: liveControlsRef.current.map((item) => ({ patchId: item.patchId, channelIndex: item.channelIndex, logicalChannelIndex: item.logicalChannelIndex, value: item.value })),
+          effects: currentEffects,
           elapsedSeconds: (performance.now() - startedAt) / 1000,
         });
         await new Promise<void>((resolve) => window.setTimeout(resolve, 40));
@@ -492,6 +497,10 @@ export default function App() {
       }).filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]);
     });
   }, [project, controlValues, selectedLogicalChannels, activeControls]);
+  const liveControlsRef = useRef<ControlValue[]>(controls);
+  liveControlsRef.current = controls;
+  const liveProjectRef = useRef<Project | null>(project);
+  liveProjectRef.current = project;
   async function renderPreview(live: boolean) {
     if (!project || !project.patches.length) { setError("Patch at least one fixture before rendering controls."); return; }
     await runCommand(async () => {
