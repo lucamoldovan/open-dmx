@@ -1018,3 +1018,20 @@ button:disabled { cursor:not-allowed; }
 
 .effect-transport { align-items: center; justify-content: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .effect-transport .subtle-copy { margin: 0; }
+
+
+/* Super Scenes multitrack editor */
+.super-scene-timeline { margin: 18px 0 24px; border: 1px solid var(--line); background: var(--surface-1); }
+.timeline-lanes-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 14px; border-bottom:1px solid var(--line); }
+.timeline-lanes-heading span { color:var(--muted); font-size:12px; }
+.timeline-track { display:grid; grid-template-columns:150px minmax(0,1fr) 118px; min-height:76px; border-bottom:1px solid var(--line); }
+.timeline-track-name { display:flex; flex-direction:column; justify-content:center; gap:5px; padding:10px 12px; border-right:1px solid var(--line); }
+.timeline-track-name span { color:var(--muted); font-size:11px; }
+.timeline-track-lane { position:relative; min-height:76px; overflow:hidden; background-image:linear-gradient(to right, var(--line) 1px, transparent 1px); background-size:10% 100%; }
+.timeline-clip { position:absolute; top:15px; bottom:15px; min-width:38px; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:0 9px; overflow:hidden; border:1px solid var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--surface-2)); border-radius:4px; }
+.timeline-clip strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+.timeline-clip button { flex:0 0 auto; border:0; background:transparent; color:inherit; cursor:pointer; }
+.timeline-empty { display:block; padding:27px 12px; color:var(--muted); font-size:11px; }
+.timeline-track-actions { display:flex; align-items:center; padding:8px; border-left:1px solid var(--line); }
+.timeline-track-actions select { width:100%; min-width:0; }
+@media (max-width:760px) { .timeline-track { grid-template-columns:100px minmax(0,1fr); } .timeline-track-actions { grid-column:1 / -1; border-left:0; border-top:1px solid var(--line); } .timeline-lanes-heading { align-items:flex-start; flex-direction:column; } }
