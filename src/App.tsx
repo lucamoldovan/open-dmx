@@ -90,10 +90,10 @@ export default function App() {
   useEffect(() => { setEffectAttribute(""); }, [selectedPatch]);
 
   const refreshStatus = useCallback(async () => {
-    const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
-    setRuntime(r); setOutput(o);
+    const [r, o, frames] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status"), invoke<RenderedFrame[]>("get_output_monitor_frames")]);
+    setRuntime(r); setOutput(o); setMonitorFrames(frames);
   }, []);
-  useEffect(() => { let active = true; Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]).then(([r,o]) => { if (active) { setRuntime(r); setOutput(o); } }).catch((e: unknown) => { if (active) { setError(errorText(e)); setRuntime((v) => ({ ...v, phase: "Native core unavailable" })); } }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status"), invoke<RenderedFrame[]>("get_output_monitor_frames")]).then(([r,o,frames]) => { if (active) { setRuntime(r); setOutput(o); setMonitorFrames(frames); } }).catch((e: unknown) => { if (active) { setError(errorText(e)); setRuntime((v) => ({ ...v, phase: "Native core unavailable" })); } }); return () => { active = false; }; }, []);
   useEffect(() => { if (!output.running) return; const timer = window.setInterval(() => { refreshStatus().catch((e: unknown) => setError(errorText(e))); }, 750); return () => window.clearInterval(timer); }, [output.running, refreshStatus]);
 
   async function runCommand(action: () => Promise<unknown>, success?: string) {
@@ -734,7 +734,7 @@ export default function App() {
               <div className="monitor-footnote">Counters describe scheduler/driver submissions, not independently verified light output.</div>
             </aside>
           </div>
-          <section className="universe-section"><div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>{output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}</section>
+          <section className="console-panel dmx-monitor-panel"><div className="panel-title"><div><span className="section-label">LIVE OUTPUT</span><h2>DMX level monitor</h2></div><span>{monitorFrames.length} ACTIVE UNIVERSES</span></div>{monitorFrames.length ? <div className="dmx-monitor-universes">{monitorFrames.map((frame) => <div className="dmx-monitor-universe" key={frame.universe}><strong>U{frame.universe}</strong><div className="dmx-level-grid">{frame.slots.map((value,index) => <div className="dmx-level-cell" key={index} title={`Universe ${frame.universe} · Channel ${index+1}: ${value}`}><span>{index+1}</span><i style={{ height: `${value/255*100}%` }} /><b>{value}</b></div>)}</div></div>)}</div> : <p className="subtle-copy">Start an output and submit fixture or manual DMX values to see the latest scheduler-held levels here. This software snapshot is not an electrical DMX analyser.</p>}</section><section className="universe-section"><div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>{output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}</section>
         </>}
 
         {page === "setup" && <div className="setup-workspace">
