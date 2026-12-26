@@ -404,7 +404,6 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 effects: Vec::new(),
                 show_cues: Vec::new(),
                 touch_pages: Vec::new(),
-            show_tracks: Vec::new(),
                 show_tracks: Vec::new(),
             }
         }
@@ -466,6 +465,7 @@ mod tests {
             effects: Vec::new(),
             show_cues: Vec::new(),
             touch_pages: Vec::new(),
+            show_tracks: Vec::new(),
         }
     }
 
