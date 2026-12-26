@@ -77,6 +77,7 @@ export default function App() {
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
   const patchingRef = useRef(false);
   const playbackTokenRef = useRef(0);
+  useEffect(() => () => { playbackTokenRef.current += 1; }, []);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -372,7 +373,7 @@ export default function App() {
     if (!project) return;
     if (project.show_cues.some((cue) => cue.scene_id === sceneId) || project.touch_pages.some((page) => page.buttons.some((button) => button.scene_id === sceneId))) { setError("Remove show cues and Touch buttons referencing this scene before deleting it."); return; }
     if (!window.confirm("Delete this saved scene snapshot?")) return;
-    updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId) });
+    updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId), scene_banks: project.scene_banks.map((bank) => ({ ...bank, scene_ids: bank.scene_ids.filter((id) => id !== sceneId) })) });
     if (selectedScene === sceneId) setSelectedScene("");
   }
   function addShowCue() {
@@ -469,6 +470,50 @@ export default function App() {
     }, "Virtual diagnostic frame queued. No physical DMX or network output was used.");
   }
 
+  function interpolateSceneControls(from: ControlValue[], to: ControlValue[], elapsed: number, fade: number): ControlValue[] {
+    const key = (item: ControlValue) => item.patchId + ":" + item.channelIndex;
+    const starts = new Map(from.map((item) => [key(item), item]));
+    const targets = new Map(to.map((item) => [key(item), item]));
+    const ids = new Set([...starts.keys(), ...targets.keys()]);
+    const progress = fade <= 0 ? 1 : Math.max(0, Math.min(1, elapsed / fade));
+    return [...ids].map((id) => {
+      const start = starts.get(id) ?? targets.get(id)!;
+      const target = targets.get(id) ?? start;
+      return { ...target, value: Math.round(start.value + (target.value - start.value) * progress) };
+    });
+  }
+  function stopShowSequence() {
+    playbackTokenRef.current += 1; setShowPlaying(false); setShowPlaybackArmed(false);
+    setNotice("Show playback stopped. The last submitted look remains on output; use STOP OUTPUT for the driver stop action.");
+  }
+  async function playShowSequence() {
+    if (!project || !project.show_cues.length) { setError("Add at least one cue before starting show playback."); return; }
+    if (!showPlaybackArmed || !output.running || outputFaulted) { setError("Arm show playback and start a healthy output backend first."); return; }
+    if (!window.confirm("Start live show playback? This transmits the cue sequence to the active DMX output.")) return;
+    const token = ++playbackTokenRef.current; setShowPlaying(true); setError(null); setNotice("Live show playback started.");
+    let current = controls.map((item) => ({ ...item }));
+    const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+    try {
+      for (const cue of project.show_cues) {
+        if (playbackTokenRef.current !== token) return;
+        const scene = project.scenes.find((item) => item.id === cue.scene_id);
+        if (!scene) throw new Error("Cue " + cue.name + " references a missing scene.");
+        const target: ControlValue[] = scene.values.map((item) => ({ patchId: item.patch_id, channelIndex: item.channel_index, logicalChannelIndex: item.logical_channel_index, value: item.value }));
+        const started = Date.now(); let elapsed = 0;
+        do {
+          if (playbackTokenRef.current !== token) return;
+          const frame = interpolateSceneControls(current, target, elapsed, cue.fade_ms);
+          await invoke("render_and_submit_fixture_controls", { profiles: project.fixture_profiles, patches: project.patches, controls: frame });
+          current = frame;
+          if (cue.fade_ms === 0 || elapsed >= cue.fade_ms) break;
+          await wait(Math.min(40, cue.fade_ms - elapsed)); elapsed = Math.min(cue.fade_ms, Date.now() - started);
+        } while (true);
+        const hold = Math.max(0, cue.duration_ms - cue.fade_ms); if (hold) await wait(hold);
+      }
+      if (playbackTokenRef.current === token) setNotice("Show sequence completed. The final cue remains on output.");
+    } catch (e) { if (playbackTokenRef.current === token) setError("Show playback stopped: " + errorText(e)); }
+    finally { if (playbackTokenRef.current === token) { setShowPlaying(false); setShowPlaybackArmed(false); } }
+  }
   function createTouchPage() {
     if (!project) { setError("Create or open a project first."); return; }
     const name = touchPageName.trim();
