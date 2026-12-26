@@ -96,7 +96,7 @@ export default function App() {
   function resetProjectEditorState() {
     setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
     setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
-    setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSelectedSceneBank(""); setSceneBankName("Main"); setShowPlaybackArmed(false); setShowPlaying(false); setSceneName("Scene 1");
+    playbackTokenRef.current += 1; setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSelectedSceneBank(""); setSceneBankName("Main"); setShowPlaybackArmed(false); setShowPlaying(false); setSceneName("Scene 1");
     setCueName("Cue 1"); setCueScene(""); setTouchPageName("Main"); setSelectedTouchPage(""); setTouchScene("");
     setControlMode("fixtures"); setManualUniverse("1"); setManualPage(0); setManualSlots(Array(512).fill(0));
     setManualArmed(false); setTouchLiveArmed(false); setShowAdvanced(false); setSelectedFeature("ALL");
@@ -470,16 +470,17 @@ export default function App() {
     }, "Virtual diagnostic frame queued. No physical DMX or network output was used.");
   }
 
-  function interpolateSceneControls(from: ControlValue[], to: ControlValue[], elapsed: number, fade: number): ControlValue[] {
+  function interpolateSceneControls(from: ControlValue[], to: ControlValue[], elapsed: number, fade: number, defaults: Map<string, number>): ControlValue[] {
     const key = (item: ControlValue) => item.patchId + ":" + item.channelIndex;
     const starts = new Map(from.map((item) => [key(item), item]));
     const targets = new Map(to.map((item) => [key(item), item]));
     const ids = new Set([...starts.keys(), ...targets.keys()]);
     const progress = fade <= 0 ? 1 : Math.max(0, Math.min(1, elapsed / fade));
     return [...ids].map((id) => {
-      const start = starts.get(id) ?? targets.get(id)!;
-      const target = targets.get(id) ?? start;
-      return { ...target, value: Math.round(start.value + (target.value - start.value) * progress) };
+      const target = targets.get(id)!;
+      const start = starts.get(id) ?? { ...target, value: defaults.get(id) ?? target.value };
+      const destination = targets.get(id) ?? start;
+      return { ...destination, value: Math.round(start.value + (destination.value - start.value) * progress) };
     });
   }
   function stopShowSequence() {
@@ -499,10 +500,18 @@ export default function App() {
         const scene = project.scenes.find((item) => item.id === cue.scene_id);
         if (!scene) throw new Error("Cue " + cue.name + " references a missing scene.");
         const target: ControlValue[] = scene.values.map((item) => ({ patchId: item.patch_id, channelIndex: item.channel_index, logicalChannelIndex: item.logical_channel_index, value: item.value }));
+        const defaults = new Map<string, number>();
+        for (const item of target) {
+          const patch = project.patches.find((candidate) => candidate.id === item.patchId);
+          const profile = patch && project.fixture_profiles.find((candidate) => candidate.id === patch.profile_id);
+          const mode = profile && patch && profile.modes.find((candidate) => candidate.name === patch.mode_name);
+          const logical = mode?.channels[item.channelIndex]?.logical_channels[item.logicalChannelIndex];
+          if (logical) defaults.set(item.patchId + ":" + item.channelIndex, logical.default_value);
+        }
         const started = Date.now(); let elapsed = 0;
         do {
           if (playbackTokenRef.current !== token) return;
-          const frame = interpolateSceneControls(current, target, elapsed, cue.fade_ms);
+          const frame = interpolateSceneControls(current, target, elapsed, cue.fade_ms, defaults);
           await invoke("render_and_submit_fixture_controls", { profiles: project.fixture_profiles, patches: project.patches, controls: frame });
           current = frame;
           if (cue.fade_ms === 0 || elapsed >= cue.fade_ms) break;
