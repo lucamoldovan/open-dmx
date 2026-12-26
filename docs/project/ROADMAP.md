@@ -1,8 +1,24 @@
 # Open DMX — Roadmap
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-26
 
 This is the active delivery roadmap. Daslight 5 functional inventory is a long-term reference, not a promise that every feature ships in the first release.
+
+## Output-engine phase closeout — 2026-12-26
+
+**Disposition: Phase 3 software baseline frozen for now; hardware acceptance remains open.** This closes the current implementation pass so dependent programmer/scene work can proceed, but it is not a claim of production certification or physical interoperability.
+
+- [x] Virtual output, dedicated scheduler, bounded/coalescing queue, multi-universe batch submission and per-universe fault isolation are implemented.
+- [x] Art-Net unicast ArtDmx and sACN/E1.31 adapters, explicit universe mappings, network-interface inventory and ArtPoll discovery foundations are implemented.
+- [x] ENTTEC DMX USB Pro buffered serial adapter and serial-port enumeration are implemented.
+- [x] Output start/stop/status and explicit arming are exposed through the desktop bridge.
+- [x] Scheduler failure-isolation test changed from a fixed sleep to bounded polling of observable outcomes (commit a7014fce).
+- [ ] Re-run full latest-head CI and record passing Windows/macOS/Linux results; the previous macOS failure is the reason for the test change.
+- [ ] Validate actual ENTTEC hardware and the user's FT232R/OpenDMX-style adapter; the current ENTTEC driver does not establish compatibility with generic FTDI/OpenDMX devices.
+- [ ] Validate physical Art-Net/sACN receivers, network discovery, sustained multi-universe timing, and disconnect/reconnect/safe-stop behavior.
+- [ ] Add a full operator-facing DMX level monitor and frame recording/replay in a later output/monitoring pass.
+
+**Safety boundary:** Do not advertise physical USB/network output as hardware-verified. Keep real-output arming explicit. Virtual output remains the safe development/test path. Stop currently releases the ENTTEC serial handle; a blackout-on-stop guarantee is not implemented.
 
 ## M0 — Desktop and domain foundation
 **Status:** In progress
