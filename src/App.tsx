@@ -399,7 +399,8 @@ export default function App() {
     setEffectPlaying(true); setError(null); setNotice("Live effects are running. Effect channels take precedence over programmer values.");
     try {
       while (effectPlaybackTokenRef.current === token) {
-        if (!output.running || outputFaulted) throw new Error("Output stopped or faulted. Live effects were cancelled.");
+        const liveStatus = await invoke<OutputStatus>("get_output_status");
+        if (!liveStatus.running || liveStatus.driverState !== "running") throw new Error("Output stopped or faulted. Live effects were cancelled.");
         const currentProject = liveProjectRef.current;
         if (!currentProject || currentProject.metadata.id !== startedProjectId) throw new Error("The active project changed. Live effects were cancelled.");
         const currentEffects = currentProject.effects.filter((effect) => effect.enabled);
