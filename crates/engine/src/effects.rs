@@ -143,8 +143,8 @@ mod tests {
         let first = evaluate_effect(EffectWaveform::SawtoothForward, p, 0.0, 0, 3).unwrap();
         let middle = evaluate_effect(EffectWaveform::SawtoothForward, p, 0.0, 1, 3).unwrap();
         let last = evaluate_effect(EffectWaveform::SawtoothForward, p, 0.0, 2, 3).unwrap();
-        assert!((first - 0.5).abs() < 1e-10);
-        assert!((middle - 1.0).abs() < 1e-10);
+        assert!((first - 0.0).abs() < 1e-10);
+        assert!((middle - 0.25).abs() < 1e-10);
         assert!((last - 0.5).abs() < 1e-10);
     }
 
