@@ -1,8 +1,12 @@
 # Open DMX — Feature Tracker
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-26
 
 Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
+
+## Current branch snapshot — 2026-12-26
+
+Phase 3 output-engine implementation is frozen as a usable software baseline so Phase 4 can proceed. This is a scope closeout, not hardware certification. Virtual output and scheduler foundations are implemented; Art-Net, sACN and ENTTEC USB Pro paths exist. Physical/network interoperability, the FT232R adapter, OpenDMX host-timed USB, blackout-on-stop, and a full DMX monitor remain unverified or out of scope. The scheduler's timing-sensitive failure-isolation test was hardened in commit a7014fce; latest-head cross-platform CI must still be observed before claiming the fix passed.
 
 ## Current branch snapshot — 2026-12-21
 
