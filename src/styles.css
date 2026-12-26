@@ -1015,3 +1015,6 @@ button:disabled { cursor:not-allowed; }
 .effect-library-panel .scene-row > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .effect-library-panel .scene-row > div strong { color: var(--text-primary); }
 .effect-library-panel .scene-row > div span { color: var(--text-muted); font-size: 11px; }
+
+.effect-transport { align-items: center; justify-content: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.effect-transport .subtle-copy { margin: 0; }
