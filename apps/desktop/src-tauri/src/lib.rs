@@ -503,6 +503,16 @@ fn get_output_status(state: State<'_, AppState>) -> OutputStatus {
 }
 
 #[tauri::command]
+fn get_output_monitor_frames(state: State<'_, AppState>) -> Vec<RenderedUniverseFrame> {
+    state.output.lock().ok()
+        .and_then(|output| output.as_ref().map(|active| active.scheduler.handle().snapshot_frames()))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(universe, frame)| RenderedUniverseFrame { universe: universe.0, slots: frame.slots().to_vec() })
+        .collect()
+}
+
+#[tauri::command]
 fn stop_output(state: State<'_, AppState>) -> Result<(), String> {
     let active = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?.take();
     if let Some(active) = active {
@@ -621,7 +631,7 @@ pub fn run() {
             get_runtime_status, start_virtual_output, start_artnet_output,
             start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls, render_and_submit_effect_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
-            list_serial_ports, start_enttec_pro_output, get_output_status, stop_output
+            list_serial_ports, start_enttec_pro_output, get_output_status, get_output_monitor_frames, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");
