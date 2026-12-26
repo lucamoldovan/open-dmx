@@ -393,6 +393,39 @@ fn render_and_submit_fixture_controls(
 
 
 #[tauri::command]
+fn render_and_submit_effect_controls(
+    state: State<'_, AppState>,
+    profiles: Vec<FixtureProfile>,
+    patches: Vec<FixturePatch>,
+    controls: Vec<FixtureControl>,
+    effects: Vec<EffectDefinition>,
+    elapsed_seconds: f64,
+) -> Result<Vec<u32>, String> {
+    if !elapsed_seconds.is_finite() || elapsed_seconds < 0.0 {
+        return Err("Effect elapsed time must be finite and non-negative".into());
+    }
+    let effect_controls = evaluate_effect_controls(&profiles, &patches, &effects, elapsed_seconds)
+        .map_err(|error| format!("Effect evaluation failed: {error:?}"))?;
+    let merged = merge_fixture_control_layers(
+        &[
+            ControlLayer { priority: 100, order: 0, controls },
+            ControlLayer { priority: 110, order: 1, controls: effect_controls },
+        ],
+        MergeMode::LatestTakesPrecedence,
+    ).map_err(|error| format!("Effect layer merge failed: {error:?}"))?;
+    let frames = compile_universe_frames(&profiles, &patches, &merged)
+        .map_err(|error| format!("Effect frame rendering failed: {error:?}"))?;
+    let universes = frames.keys().map(|universe| universe.0).collect::<Vec<_>>();
+    let output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
+    let active = output.as_ref().ok_or_else(|| "No output backend is running".to_string())?;
+    active.scheduler.handle().submit_frames(frames)
+        .map_err(|error| format!("Could not queue effect universe frames: {error:?}"))?;
+    Ok(universes)
+}
+
+
+
+#[tauri::command]
 fn validate_project_document(document: ProjectDocument) -> Result<(), String> {
     document.validate().map_err(|error| format!("Project validation failed: {error:?}"))
 }
