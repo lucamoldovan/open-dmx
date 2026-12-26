@@ -116,7 +116,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [x] Add a pure, deterministic waveform/effect evaluator with normalized output, fixture-index phase spread and validation.
 - [x] Add persisted Value/Curve effect definitions, fixture targets, waveform parameters and a Control-workspace editor.
 - [x] Validate effect IDs, finite parameter ranges, fixture references and attribute compatibility during project validation.
-- [ ] Connect saved definitions to profile-aware live fixture/channel contributions.
+- [x] Compile enabled saved definitions into sparse, profile-aware fixture/channel controls (pure evaluation only; no output submission).
 - [ ] Add Colour FX and Chaser FX models with fixture-order semantics.
 - [ ] Add Move FX only after the canonical Pan/Tilt capability model can express axis ranges and inversion safely.
 - [ ] Add explicit Edit, Blind and Live modes with isolated blind edits, temporary overrides and snapshots.
@@ -124,7 +124,7 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Add BPM clock, tap tempo and beat-division synchronization; audio/MIDI sync remain separately gated.
 - [ ] Verify deterministic evaluation, sparse channel contribution, cancellation, output-health gating and cross-platform behavior.
 
-**Phase 5 implementation boundary:** the first increment is clock-independent effect math only. It does not yet create persistent effect scenes, write DMX, or enable concurrent playback. Keep effect evaluation pure and deterministic; a later runtime owns time, fixture selection order, contribution layers and output submission.
+**Phase 5 implementation boundary:** effect math, persistence/editor, project validation and pure profile-aware control compilation are implemented. They do not yet schedule frames, write DMX, or enable concurrent playback. A later runtime must own the monotonic clock, contribution layers, cancellation and output-health gating.
 
 ## M8 — Timeline, mappings and Touch
 **Status:** Not started
