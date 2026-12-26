@@ -86,7 +86,7 @@ export default function App() {
   const patchingRef = useRef(false);
   const playbackTokenRef = useRef(0);
   const effectPlaybackTokenRef = useRef(0);
-  useEffect(() => () => { playbackTokenRef.current += 1; }, []);
+  useEffect(() => () => { playbackTokenRef.current += 1; effectPlaybackTokenRef.current += 1; }, []);
   useEffect(() => { setEffectAttribute(""); }, [selectedPatch]);
 
   const refreshStatus = useCallback(async () => {
