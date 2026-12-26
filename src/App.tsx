@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
+import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, SceneBank, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
 import { parseMappings } from "./features/output/universe-mapping";
 import { channelFeature } from "./features/programmer/channel-feature";
 import { errorText } from "./shared/errors";
@@ -13,7 +13,7 @@ import { useProjectDocument } from "./features/project/useProjectDocument";
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], scene_banks: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 export default function App() {
   const projectController = useProjectDocument();
@@ -65,6 +65,10 @@ export default function App() {
   const [groupMembers, setGroupMembers] = useState<string[]>([]);
   const [sceneName, setSceneName] = useState("Scene 1");
   const [selectedScene, setSelectedScene] = useState("");
+  const [sceneBankName, setSceneBankName] = useState("Main");
+  const [selectedSceneBank, setSelectedSceneBank] = useState("");
+  const [showPlaybackArmed, setShowPlaybackArmed] = useState(false);
+  const [showPlaying, setShowPlaying] = useState(false);
   const [cueName, setCueName] = useState("Cue 1");
   const [cueScene, setCueScene] = useState("");
   const [touchPageName, setTouchPageName] = useState("Main");
@@ -72,6 +76,7 @@ export default function App() {
   const [touchScene, setTouchScene] = useState("");
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
   const patchingRef = useRef(false);
+  const playbackTokenRef = useRef(0);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -90,7 +95,7 @@ export default function App() {
   function resetProjectEditorState() {
     setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
     setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
-    setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSceneName("Scene 1");
+    setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSelectedSceneBank(""); setSceneBankName("Main"); setShowPlaybackArmed(false); setShowPlaying(false); setSceneName("Scene 1");
     setCueName("Cue 1"); setCueScene(""); setTouchPageName("Main"); setSelectedTouchPage(""); setTouchScene("");
     setControlMode("fixtures"); setManualUniverse("1"); setManualPage(0); setManualSlots(Array(512).fill(0));
     setManualArmed(false); setTouchLiveArmed(false); setShowAdvanced(false); setSelectedFeature("ALL");
@@ -104,7 +109,7 @@ export default function App() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
     const baseRevision = projectController.getRevision();
-    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], scene_banks: loaded.scene_banks ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
@@ -316,11 +321,29 @@ export default function App() {
     if (!project.patches.length) { setError("Patch fixtures before capturing a scene."); return; }
     const name = sceneName.trim();
     if (!name) { setError("Enter a scene name."); return; }
-    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]).map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
-    if (!scene.values.length) { setError("Activate at least one channel by changing a control before capturing a scene."); return; }
-    updateProject({ ...project, scenes: [...project.scenes, scene] });
-    setSelectedScene(scene.id);
-    setSceneName(`Scene ${project.scenes.length + 2}`);
+    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.filter((item) => activeControls[item.patchId + ":" + item.channelIndex]).map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
+    if (!scene.values.length) { setError("Activate at least one channel before capturing a scene."); return; }
+    const bank = project.scene_banks.find((item) => item.id === selectedSceneBank) ?? project.scene_banks[0] ?? { id: crypto.randomUUID(), name: "Main", scene_ids: [] };
+    const banks = project.scene_banks.some((item) => item.id === bank.id) ? project.scene_banks.map((item) => item.id === bank.id ? { ...item, scene_ids: [...item.scene_ids, scene.id] } : item) : [...project.scene_banks, { ...bank, scene_ids: [scene.id] }];
+    updateProject({ ...project, scenes: [...project.scenes, scene], scene_banks: banks });
+    setSelectedScene(scene.id); setSelectedSceneBank(bank.id); setSceneName("Scene " + (project.scenes.length + 2));
+  }
+  function createSceneBank() {
+    if (!project) { setError("Create or open a project first."); return; }
+    const name = sceneBankName.trim(); if (!name) { setError("Enter a scene bank name."); return; }
+    const bank: SceneBank = { id: crypto.randomUUID(), name, scene_ids: [] };
+    updateProject({ ...project, scene_banks: [...project.scene_banks, bank] }); setSelectedSceneBank(bank.id); setSceneBankName("New bank");
+  }
+  function assignSceneToBank(sceneId: string, bankId: string) {
+    if (!project) return;
+    const banks = project.scene_banks.map((bank) => ({ ...bank, scene_ids: bank.scene_ids.filter((id) => id !== sceneId) }));
+    if (bankId) { const target = banks.find((bank) => bank.id === bankId); if (!target) return; target.scene_ids.push(sceneId); }
+    updateProject({ ...project, scene_banks: banks }); setSelectedSceneBank(bankId);
+  }
+  function deleteSceneBank(bankId: string) {
+    if (!project) return; const bank = project.scene_banks.find((item) => item.id === bankId);
+    if (!bank || !window.confirm("Delete scene bank " + bank.name + "? Its scenes will remain unassigned.")) return;
+    updateProject({ ...project, scene_banks: project.scene_banks.filter((item) => item.id !== bankId) }); if (selectedSceneBank === bankId) setSelectedSceneBank("");
   }
   function recallScene(sceneId: string) {
     if (!project) return;
