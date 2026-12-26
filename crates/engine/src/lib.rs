@@ -5,6 +5,8 @@
 //! deterministic 512-slot frames. Output timing and transport remain owned by
 //! the output scheduler and drivers.
 
+pub mod effects;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
