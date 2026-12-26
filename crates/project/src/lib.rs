@@ -23,7 +23,7 @@ pub struct ProjectMetadata {
     pub modified_utc: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProjectDocument {
     pub schema_version: u32,
     pub metadata: ProjectMetadata,
