@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, SceneBank, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
+import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, SceneBank, EffectDefinition, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
 import { parseMappings } from "./features/output/universe-mapping";
 import { channelFeature } from "./features/programmer/channel-feature";
 import { errorText } from "./shared/errors";
@@ -66,6 +66,11 @@ export default function App() {
   const [sceneName, setSceneName] = useState("Scene 1");
   const [selectedScene, setSelectedScene] = useState("");
   const [sceneBankName, setSceneBankName] = useState("Main");
+  const [effectName, setEffectName] = useState("Dimmer pulse");
+  const [effectWaveform, setEffectWaveform] = useState<EffectDefinition["waveform"]>("sine");
+  const [effectRate, setEffectRate] = useState(1);
+  const [effectSize, setEffectSize] = useState(0.5);
+  const [effectSpread, setEffectSpread] = useState(0);
   const [selectedSceneBank, setSelectedSceneBank] = useState("");
   const [showPlaybackArmed, setShowPlaybackArmed] = useState(false);
   const [showPlaying, setShowPlaying] = useState(false);
@@ -376,6 +381,31 @@ export default function App() {
     updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId), scene_banks: project.scene_banks.map((bank) => ({ ...bank, scene_ids: bank.scene_ids.filter((id) => id !== sceneId) })) });
     if (selectedScene === sceneId) setSelectedScene("");
   }
+
+  function createValueEffect() {
+    if (!project || !selectedPatchData || !selectedMode) { setError("Select a patched fixture before creating an effect."); return; }
+    const attribute = selectedMode.channels.flatMap((channel) => channel.logical_channels.map((logical) => logical.attribute)).find((item) => item.trim());
+    if (!attribute) { setError("The selected fixture has no logical attributes to animate."); return; }
+    const effect: EffectDefinition = {
+      id: crypto.randomUUID(), name: effectName.trim() || "Value effect", kind: "value",
+      target_patch_ids: [selectedPatchData.id], attribute, waveform: effectWaveform,
+      rate_hz: Math.max(0, Math.min(20, effectRate)), phase_cycles: 0,
+      fixture_phase_spread_cycles: Math.max(-4, Math.min(4, effectSpread)),
+      center: 0.5, size: Math.max(0, Math.min(1, effectSize)), enabled: false,
+    };
+    updateProject({ ...project, effects: [...project.effects, effect] });
+    setNotice("Effect saved. It is disabled until live effect playback is implemented and explicitly enabled.");
+    setEffectName("Value effect " + (project.effects.length + 2));
+  }
+  function toggleEffect(effectId: string) {
+    if (!project) return;
+    updateProject({ ...project, effects: project.effects.map((effect) => effect.id === effectId ? { ...effect, enabled: !effect.enabled } : effect) });
+  }
+  function deleteEffect(effectId: string) {
+    if (!project || !window.confirm("Delete this saved effect definition?")) return;
+    updateProject({ ...project, effects: project.effects.filter((effect) => effect.id !== effectId) });
+  }
+
   function addShowCue() {
     if (!project) { setError("Create or open a project first."); return; }
     const scene = project.scenes.find((item) => item.id === cueScene);
@@ -673,6 +703,18 @@ export default function App() {
 
         {page === "control" && <div className="control-workspace">
           <div className="control-mode-tabs" role="tablist" aria-label="Control surface"><button type="button" role="tab" aria-selected={controlMode === "fixtures"} className={controlMode === "fixtures" ? "selected" : ""} onClick={() => setControlMode("fixtures")}>FIXTURE PROGRAMMER</button><button type="button" role="tab" aria-selected={controlMode === "manual"} className={controlMode === "manual" ? "selected" : ""} onClick={() => setControlMode("manual")}>MANUAL DMX</button></div>
+          <section className="console-panel effect-library-panel">
+            <div className="panel-title"><div><span className="section-label">PROCEDURAL CONTROL</span><h2>Value &amp; Curve effects</h2></div><span>{project?.effects.length ?? 0} SAVED EFFECTS</span></div>
+            <div className="scene-toolbar effect-toolbar">
+              <label>Effect name<input value={effectName} onChange={(e) => setEffectName(e.target.value)} /></label>
+              <label>Waveform<select value={effectWaveform} onChange={(e) => setEffectWaveform(e.target.value as EffectDefinition["waveform"])}><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth_forward">Saw forward</option><option value="sawtooth_reverse">Saw reverse</option></select></label>
+              <label>Rate · Hz<input type="number" min="0" max="20" step="0.1" value={effectRate} onChange={(e) => setEffectRate(Number(e.target.value) || 0)} /></label>
+              <label>Size<input type="number" min="0" max="1" step="0.05" value={effectSize} onChange={(e) => setEffectSize(Number(e.target.value) || 0)} /></label>
+              <label>Fixture phase spread<input type="number" min="-4" max="4" step="0.125" value={effectSpread} onChange={(e) => setEffectSpread(Number(e.target.value) || 0)} /></label>
+              <button className="action-button" type="button" disabled={!selectedPatchData || !selectedMode} onClick={createValueEffect}>SAVE EFFECT FOR SELECTED FIXTURE</button>
+            </div>
+            {project?.effects.length ? <div className="scene-list">{project.effects.map((effect) => <div className="scene-row" key={effect.id}><div><strong>{effect.name}</strong><span>{effect.kind.toUpperCase()} · {effect.attribute} · {effect.waveform.replaceAll("_"," ")} · {effect.rate_hz.toFixed(2)} Hz · {effect.target_patch_ids.length} fixture(s)</span><span className="subtle-copy">Saved configuration only — live modulation is not connected yet.</span></div><button type="button" className="small-button" onClick={() => toggleEffect(effect.id)}>{effect.enabled ? "DISABLE" : "ENABLE"}</button><button type="button" className="text-button danger" onClick={() => deleteEffect(effect.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Save procedural Value/Curve effect settings here. Enabling a definition does not transmit or animate it yet.</p>}
+          </section>
           <section className="console-panel scene-snapshot-panel"><div className="panel-title"><div><span className="section-label">SCENE LIBRARY</span><h2>Scene banks</h2></div><span>{project?.scenes.length ?? 0} SAVED SCENES · {project?.scene_banks.length ?? 0} BANKS</span></div>
             <div className="scene-toolbar"><label>Bank name<input value={sceneBankName} onChange={(e) => setSceneBankName(e.target.value)} /></label><button className="small-button" type="button" disabled={!project} onClick={createSceneBank}>CREATE BANK</button><label>Active bank<select value={selectedSceneBank} onChange={(e) => setSelectedSceneBank(e.target.value)}><option value="">All / unassigned</option>{project?.scene_banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label><label>Scene name<input value={sceneName} onChange={(e) => setSceneName(e.target.value)} /></label><button className="action-button" type="button" disabled={!project || !project.patches.length || busy} onClick={captureScene}>CAPTURE CURRENT PROGRAMMER</button><label>Recall scene<select value={selectedScene} onChange={(e) => recallScene(e.target.value)}><option value="">Choose scene</option>{project?.scenes.filter((scene) => !selectedSceneBank || project.scene_banks.find((bank) => bank.id === selectedSceneBank)?.scene_ids.includes(scene.id)).map((scene) => <option key={scene.id} value={scene.id}>{scene.name}</option>)}</select></label></div>
             {project?.scene_banks.length ? <div className="scene-bank-list">{project.scene_banks.map((bank) => <div className="scene-bank-row" key={bank.id}><strong>{bank.name}</strong><span>{bank.scene_ids.length} scenes</span><button className="text-button danger" type="button" onClick={() => deleteSceneBank(bank.id)}>Delete bank</button></div>)}</div> : <p className="subtle-copy">Create banks to organize saved looks. Existing projects without banks remain compatible; their scenes appear as unassigned.</p>}
