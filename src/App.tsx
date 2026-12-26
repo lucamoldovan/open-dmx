@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
+import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, SceneBank, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
 import { parseMappings } from "./features/output/universe-mapping";
 import { channelFeature } from "./features/programmer/channel-feature";
 import { errorText } from "./shared/errors";
@@ -13,7 +13,7 @@ import { useProjectDocument } from "./features/project/useProjectDocument";
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], scene_banks: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 export default function App() {
   const projectController = useProjectDocument();
@@ -65,6 +65,10 @@ export default function App() {
   const [groupMembers, setGroupMembers] = useState<string[]>([]);
   const [sceneName, setSceneName] = useState("Scene 1");
   const [selectedScene, setSelectedScene] = useState("");
+  const [sceneBankName, setSceneBankName] = useState("Main");
+  const [selectedSceneBank, setSelectedSceneBank] = useState("");
+  const [showPlaybackArmed, setShowPlaybackArmed] = useState(false);
+  const [showPlaying, setShowPlaying] = useState(false);
   const [cueName, setCueName] = useState("Cue 1");
   const [cueScene, setCueScene] = useState("");
   const [touchPageName, setTouchPageName] = useState("Main");
@@ -72,6 +76,8 @@ export default function App() {
   const [touchScene, setTouchScene] = useState("");
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
   const patchingRef = useRef(false);
+  const playbackTokenRef = useRef(0);
+  useEffect(() => () => { playbackTokenRef.current += 1; }, []);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -90,7 +96,7 @@ export default function App() {
   function resetProjectEditorState() {
     setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
     setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
-    setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSceneName("Scene 1");
+    playbackTokenRef.current += 1; setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSelectedSceneBank(""); setSceneBankName("Main"); setShowPlaybackArmed(false); setShowPlaying(false); setSceneName("Scene 1");
     setCueName("Cue 1"); setCueScene(""); setTouchPageName("Main"); setSelectedTouchPage(""); setTouchScene("");
     setControlMode("fixtures"); setManualUniverse("1"); setManualPage(0); setManualSlots(Array(512).fill(0));
     setManualArmed(false); setTouchLiveArmed(false); setShowAdvanced(false); setSelectedFeature("ALL");
@@ -104,7 +110,7 @@ export default function App() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
     const baseRevision = projectController.getRevision();
-    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], scene_banks: loaded.scene_banks ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
@@ -266,16 +272,79 @@ export default function App() {
     updateProject({ ...project, fixture_groups: project.fixture_groups.filter((g) => g.id !== groupId) });
     if (selectedGroup === groupId) setSelectedGroup("");
   }
+  function applySelectedLookToGroup() {
+    if (!project || !selectedGroup || !selectedPatchData || !selectedMode) return;
+    const group = project.fixture_groups.find((item) => item.id === selectedGroup);
+    if (!group || group.patch_ids.length < 2) return;
+    const sourceValues = selectedMode.channels.map((channel, channelIndex) => {
+      const selectionKey = selectedPatchData.id + ":" + channelIndex;
+      if (!activeControls[selectionKey]) return null;
+      const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0;
+      const logical = channel.logical_channels[logicalIndex];
+      if (!logical) return null;
+      const key = selectionKey + ":" + logicalIndex;
+      return { channelName: channel.name.trim().toLowerCase(), attribute: logical.attribute.trim().toLowerCase(), value: controlValues[key] ?? logical.default_value };
+    }).filter((item): item is { channelName: string; attribute: string; value: number } => item !== null);
+    if (!sourceValues.length) { setError("Activate at least one channel on the selected fixture before applying its look to the group."); return; }
+    const nextValues = { ...controlValues };
+    const nextActive = { ...activeControls };
+    const nextLogical = { ...selectedLogicalChannels };
+    let applied = 0;
+    let skipped = 0;
+    for (const patchId of group.patch_ids) {
+      if (patchId === selectedPatchData.id) continue;
+      const patch = project.patches.find((item) => item.id === patchId);
+      const profile = patch && project.fixture_profiles.find((item) => item.id === patch.profile_id);
+      const mode = profile && patch && profile.modes.find((item) => item.name === patch.mode_name);
+      if (!patch || !mode) { skipped += sourceValues.length; continue; }
+      for (const source of sourceValues) {
+        const channelIndex = mode.channels.findIndex((channel) => channel.name.trim().toLowerCase() === source.channelName);
+        const channel = mode.channels[channelIndex];
+        const logicalIndex = channel?.logical_channels.findIndex((item) => item.attribute.trim().toLowerCase() === source.attribute) ?? -1;
+        if (!channel || logicalIndex < 0) { skipped++; continue; }
+        const selectionKey = patch.id + ":" + channelIndex;
+        const key = selectionKey + ":" + logicalIndex;
+        const maximum = channel.resolution === "sixteen_bit" ? 65535 : 255;
+        nextValues[key] = Math.max(0, Math.min(maximum, source.value));
+        nextLogical[selectionKey] = logicalIndex;
+        nextActive[selectionKey] = true;
+        applied++;
+      }
+    }
+    setControlValues(nextValues);
+    setSelectedLogicalChannels(nextLogical);
+    setActiveControls(nextActive);
+    setPreview([]);
+    setNotice("Applied " + applied + " matching channel contribution(s) to the other fixtures in \"" + group.name + "\". " + skipped + " unmatched channel(s) were left untouched. OFF channels were not copied; active zero values remain active.");
+  }
   function captureScene() {
     if (!project) { setError("Create or open a project first."); return; }
     if (!project.patches.length) { setError("Patch fixtures before capturing a scene."); return; }
     const name = sceneName.trim();
     if (!name) { setError("Enter a scene name."); return; }
-    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]).map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
-    if (!scene.values.length) { setError("Activate at least one channel by changing a control before capturing a scene."); return; }
-    updateProject({ ...project, scenes: [...project.scenes, scene] });
-    setSelectedScene(scene.id);
-    setSceneName(`Scene ${project.scenes.length + 2}`);
+    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.filter((item) => activeControls[item.patchId + ":" + item.channelIndex]).map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
+    if (!scene.values.length) { setError("Activate at least one channel before capturing a scene."); return; }
+    const bank = project.scene_banks.find((item) => item.id === selectedSceneBank) ?? project.scene_banks[0] ?? { id: crypto.randomUUID(), name: "Main", scene_ids: [] };
+    const banks = project.scene_banks.some((item) => item.id === bank.id) ? project.scene_banks.map((item) => item.id === bank.id ? { ...item, scene_ids: [...item.scene_ids, scene.id] } : item) : [...project.scene_banks, { ...bank, scene_ids: [scene.id] }];
+    updateProject({ ...project, scenes: [...project.scenes, scene], scene_banks: banks });
+    setSelectedScene(scene.id); setSelectedSceneBank(bank.id); setSceneName("Scene " + (project.scenes.length + 2));
+  }
+  function createSceneBank() {
+    if (!project) { setError("Create or open a project first."); return; }
+    const name = sceneBankName.trim(); if (!name) { setError("Enter a scene bank name."); return; }
+    const bank: SceneBank = { id: crypto.randomUUID(), name, scene_ids: [] };
+    updateProject({ ...project, scene_banks: [...project.scene_banks, bank] }); setSelectedSceneBank(bank.id); setSceneBankName("New bank");
+  }
+  function assignSceneToBank(sceneId: string, bankId: string) {
+    if (!project) return;
+    const banks = project.scene_banks.map((bank) => ({ ...bank, scene_ids: bank.scene_ids.filter((id) => id !== sceneId) }));
+    if (bankId) { const target = banks.find((bank) => bank.id === bankId); if (!target) return; target.scene_ids.push(sceneId); }
+    updateProject({ ...project, scene_banks: banks }); setSelectedSceneBank(bankId);
+  }
+  function deleteSceneBank(bankId: string) {
+    if (!project) return; const bank = project.scene_banks.find((item) => item.id === bankId);
+    if (!bank || !window.confirm("Delete scene bank " + bank.name + "? Its scenes will remain unassigned.")) return;
+    updateProject({ ...project, scene_banks: project.scene_banks.filter((item) => item.id !== bankId) }); if (selectedSceneBank === bankId) setSelectedSceneBank("");
   }
   function recallScene(sceneId: string) {
     if (!project) return;
@@ -304,7 +373,7 @@ export default function App() {
     if (!project) return;
     if (project.show_cues.some((cue) => cue.scene_id === sceneId) || project.touch_pages.some((page) => page.buttons.some((button) => button.scene_id === sceneId))) { setError("Remove show cues and Touch buttons referencing this scene before deleting it."); return; }
     if (!window.confirm("Delete this saved scene snapshot?")) return;
-    updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId) });
+    updateProject({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId), scene_banks: project.scene_banks.map((bank) => ({ ...bank, scene_ids: bank.scene_ids.filter((id) => id !== sceneId) })) });
     if (selectedScene === sceneId) setSelectedScene("");
   }
   function addShowCue() {
@@ -401,6 +470,65 @@ export default function App() {
     }, "Virtual diagnostic frame queued. No physical DMX or network output was used.");
   }
 
+  function interpolateSceneControls(from: ControlValue[], to: ControlValue[], elapsed: number, fade: number, defaults: Map<string, number>): ControlValue[] {
+    const key = (item: ControlValue) => item.patchId + ":" + item.channelIndex;
+    const starts = new Map(from.map((item) => [key(item), item]));
+    const targets = new Map(to.map((item) => [key(item), item]));
+    const ids = new Set([...starts.keys(), ...targets.keys()]);
+    const progress = fade <= 0 ? 1 : Math.max(0, Math.min(1, elapsed / fade));
+    return [...ids].map((id) => {
+      const target = targets.get(id) ?? starts.get(id)!;
+      const start = starts.get(id) ?? { ...target, value: defaults.get(id) ?? target.value };
+      const destination = target;
+      return { ...destination, value: Math.round(start.value + (destination.value - start.value) * progress) };
+    });
+  }
+  function stopShowSequence() {
+    playbackTokenRef.current += 1; setShowPlaying(false); setShowPlaybackArmed(false);
+    setNotice("Show playback stopped. The last submitted look remains on output; use STOP OUTPUT for the driver stop action.");
+  }
+  async function playShowSequence() {
+    if (!project || !project.show_cues.length) { setError("Add at least one cue before starting show playback."); return; }
+    if (!showPlaybackArmed || !output.running || outputFaulted) { setError("Arm show playback and start a healthy output backend first."); return; }
+    if (!window.confirm("Start live show playback? This transmits the cue sequence to the active DMX output.")) return;
+    const token = ++playbackTokenRef.current; setShowPlaying(true); setError(null); setNotice("Live show playback started.");
+    let current = controls.map((item) => ({ ...item }));
+    const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+    try {
+      for (const cue of project.show_cues) {
+        if (playbackTokenRef.current !== token) return;
+        const scene = project.scenes.find((item) => item.id === cue.scene_id);
+        if (!scene) throw new Error("Cue " + cue.name + " references a missing scene.");
+        const target: ControlValue[] = scene.values.map((item) => ({ patchId: item.patch_id, channelIndex: item.channel_index, logicalChannelIndex: item.logical_channel_index, value: item.value }));
+        const defaults = new Map<string, number>();
+        for (const item of target) {
+          const patch = project.patches.find((candidate) => candidate.id === item.patchId);
+          const profile = patch && project.fixture_profiles.find((candidate) => candidate.id === patch.profile_id);
+          const mode = profile && patch && profile.modes.find((candidate) => candidate.name === patch.mode_name);
+          const logical = mode?.channels[item.channelIndex]?.logical_channels[item.logicalChannelIndex];
+          if (logical) defaults.set(item.patchId + ":" + item.channelIndex, logical.default_value);
+        }
+        const started = Date.now(); let elapsed = 0;
+        do {
+          if (playbackTokenRef.current !== token) return;
+          const frame = interpolateSceneControls(current, target, elapsed, cue.fade_ms, defaults);
+          await invoke("render_and_submit_fixture_controls", { profiles: project.fixture_profiles, patches: project.patches, controls: frame });
+          current = frame;
+          if (cue.fade_ms === 0 || elapsed >= cue.fade_ms) break;
+          await wait(Math.min(40, cue.fade_ms - elapsed)); elapsed = Math.min(cue.fade_ms, Date.now() - started);
+        } while (true);
+        const hold = Math.max(0, cue.duration_ms - cue.fade_ms);
+        let held = 0;
+        while (held < hold && playbackTokenRef.current === token) {
+          const slice = Math.min(40, hold - held);
+          await wait(slice);
+          held += slice;
+        }
+      }
+      if (playbackTokenRef.current === token) setNotice("Show sequence completed. The final cue remains on output.");
+    } catch (e) { if (playbackTokenRef.current === token) setError("Show playback stopped: " + errorText(e)); }
+    finally { if (playbackTokenRef.current === token) { setShowPlaying(false); setShowPlaybackArmed(false); } }
+  }
   function createTouchPage() {
     if (!project) { setError("Create or open a project first."); return; }
     const name = touchPageName.trim();
@@ -493,7 +621,7 @@ export default function App() {
                 {backend === "sacn" && <><label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(e) => setSacnSource(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(e) => setSacnMappings(e.target.value)} /></label><label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(e) => setSacnPriority(e.target.value)} /></label><div className="mapping-hint">Optional interface binding uses the selected IPv4 interface from Setup.</div><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the source and universe mapping.</span></label></>}
                 {backend === "enttec" && <><label className="form-row"><span>Serial device</span><select value={usbPort} disabled={busy || output.running} onChange={(e) => setUsbPort(e.target.value)}><option value="">Select a serial port</option>{ports.map((p) => <option key={p.portName} value={p.portName}>{p.portName} · {p.portType}</option>)}</select></label><label className="form-row"><span>Application universe</span><input type="number" min="1" value={usbUniverse} disabled={busy || output.running} onChange={(e) => setUsbUniverse(e.target.value)} /></label><div className="warning-row"><strong>PHYSICAL OUTPUT</strong><span>This driver supports the buffered ENTTEC DMX USB Pro protocol (70304), not ENTTEC Open DMX USB.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I have verified the device and physical fixture line.</span></label></>}
               </div>
-              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
+              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { playbackTokenRef.current += 1; setShowPlaying(false); setShowPlaybackArmed(false); await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
               {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
             </section>
             <aside className="monitor-panel"><div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
@@ -545,12 +673,13 @@ export default function App() {
 
         {page === "control" && <div className="control-workspace">
           <div className="control-mode-tabs" role="tablist" aria-label="Control surface"><button type="button" role="tab" aria-selected={controlMode === "fixtures"} className={controlMode === "fixtures" ? "selected" : ""} onClick={() => setControlMode("fixtures")}>FIXTURE PROGRAMMER</button><button type="button" role="tab" aria-selected={controlMode === "manual"} className={controlMode === "manual" ? "selected" : ""} onClick={() => setControlMode("manual")}>MANUAL DMX</button></div>
-          <section className="console-panel scene-snapshot-panel"><div className="panel-title"><div><span className="section-label">SCENE LIBRARY</span><h2>Programmer snapshots</h2></div><span>{project?.scenes.length ?? 0} SAVED SCENES</span></div>
-            <div className="scene-toolbar"><label>Scene name<input value={sceneName} onChange={(e) => setSceneName(e.target.value)} /></label><button className="action-button" type="button" disabled={!project || !project.patches.length || busy} onClick={captureScene}>CAPTURE CURRENT PROGRAMMER</button><label>Recall scene<select value={selectedScene} onChange={(e) => recallScene(e.target.value)}><option value="">Choose scene</option>{project?.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.name}</option>)}</select></label></div>
-            {project?.scenes.length ? <div className="scene-list">{project.scenes.map((scene) => <div className={selectedScene === scene.id ? "scene-row selected" : "scene-row"} key={scene.id}><button type="button" onClick={() => recallScene(scene.id)}><strong>{scene.name}</strong><span>{scene.values.length} channel values · snapshot only</span></button><button type="button" className="text-button danger" onClick={() => deleteScene(scene.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Capture stores the current fixture-programmer values in the project. Recalling a snapshot loads values into the programmer for preview or explicit live submission; this is not timed playback.</p>}
+          <section className="console-panel scene-snapshot-panel"><div className="panel-title"><div><span className="section-label">SCENE LIBRARY</span><h2>Scene banks</h2></div><span>{project?.scenes.length ?? 0} SAVED SCENES · {project?.scene_banks.length ?? 0} BANKS</span></div>
+            <div className="scene-toolbar"><label>Bank name<input value={sceneBankName} onChange={(e) => setSceneBankName(e.target.value)} /></label><button className="small-button" type="button" disabled={!project} onClick={createSceneBank}>CREATE BANK</button><label>Active bank<select value={selectedSceneBank} onChange={(e) => setSelectedSceneBank(e.target.value)}><option value="">All / unassigned</option>{project?.scene_banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label><label>Scene name<input value={sceneName} onChange={(e) => setSceneName(e.target.value)} /></label><button className="action-button" type="button" disabled={!project || !project.patches.length || busy} onClick={captureScene}>CAPTURE CURRENT PROGRAMMER</button><label>Recall scene<select value={selectedScene} onChange={(e) => recallScene(e.target.value)}><option value="">Choose scene</option>{project?.scenes.filter((scene) => !selectedSceneBank || project.scene_banks.find((bank) => bank.id === selectedSceneBank)?.scene_ids.includes(scene.id)).map((scene) => <option key={scene.id} value={scene.id}>{scene.name}</option>)}</select></label></div>
+            {project?.scene_banks.length ? <div className="scene-bank-list">{project.scene_banks.map((bank) => <div className="scene-bank-row" key={bank.id}><strong>{bank.name}</strong><span>{bank.scene_ids.length} scenes</span><button className="text-button danger" type="button" onClick={() => deleteSceneBank(bank.id)}>Delete bank</button></div>)}</div> : <p className="subtle-copy">Create banks to organize saved looks. Existing projects without banks remain compatible; their scenes appear as unassigned.</p>}
+            {project?.scenes.length ? <div className="scene-list">{project.scenes.filter((scene) => !selectedSceneBank || project.scene_banks.find((bank) => bank.id === selectedSceneBank)?.scene_ids.includes(scene.id)).map((scene) => <div className={selectedScene === scene.id ? "scene-row selected" : "scene-row"} key={scene.id}><button type="button" onClick={() => recallScene(scene.id)}><strong>{scene.name}</strong><span>{scene.values.length} active channel contributions · recall only, no transmission</span></button><label>Bank<select aria-label={"Bank for " + scene.name} value={project.scene_banks.find((bank) => bank.scene_ids.includes(scene.id))?.id ?? ""} onChange={(e) => assignSceneToBank(scene.id,e.target.value)}><option value="">Unassigned</option>{project.scene_banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label><button type="button" className="text-button danger" onClick={() => deleteScene(scene.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Capture stores active programmer contributions. Recalling loads a look into the programmer only; it never transmits by itself.</p>}
           </section>
           <section hidden={controlMode !== "fixtures"} className="console-panel"><div className="panel-title"><div><span className="section-label">PROGRAMMER</span><h1>Fixture control</h1></div><span>{project?.patches.length ?? 0} PATCHED FIXTURES</span></div>
-            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3><select className="fixture-group-filter" value={selectedGroup} onChange={(e) => { setSelectedGroup(e.target.value); const group = project.fixture_groups.find((g) => g.id === e.target.value); if (group?.patch_ids.length) setSelectedPatch(group.patch_ids[0]); }}><option value="">All fixtures</option>{project.fixture_groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{project.patches.filter((p) => !selectedGroup || project.fixture_groups.find((g) => g.id === selectedGroup)?.patch_ids.includes(p.id)).map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="programmer-feature-tabs" role="group" aria-label="Programmer feature filter">{(["ALL","DIMMER","COLOR","POSITION","GOBO","BEAM","FOCUS","OTHER"] as FeatureTab[]).map((feature) => <button key={feature} type="button" className={selectedFeature === feature ? "selected" : ""} aria-pressed={selectedFeature === feature} onClick={() => setSelectedFeature(feature)}>{feature}</button>)}</div><div className="channel-grid">{selectedMode.channels.map((channel,index)=>({channel,index})).filter(({channel})=>selectedFeature === "ALL" || channelFeature(channel) === selectedFeature).map(({channel,index}) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const selectionKey = `${selectedPatchData.id}:${index}`; const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0; const key = `${selectionKey}:${logicalIndex}`; const logical = channel.logical_channels[logicalIndex]; const value = controlValues[key] ?? logical?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><button className={activeControls[selectionKey] ? "channel-enable active" : "channel-enable"} type="button" aria-pressed={!!activeControls[selectionKey]} onClick={() => setActiveControls((v) => ({ ...v, [selectionKey]: !v[selectionKey] }))}>{activeControls[selectionKey] ? "ON" : "OFF"}</button><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div>{channel.logical_channels.length > 1 && <select className="logical-channel-select" aria-label={`${channel.name} attribute`} value={logicalIndex} onChange={(e) => setSelectedLogicalChannels((old) => ({ ...old, [selectionKey]: Number(e.target.value) }))}>{channel.logical_channels.map((item, logicalPosition) => <option key={item.attribute+logicalPosition} value={logicalPosition}>{item.attribute}</option>)}</select>}<input aria-label={logical?.attribute ?? channel.name} type="range" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Number(e.target.value) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /><div className="channel-bottom"><span>{logical?.attribute ?? "Channel"}</span><input aria-label={`${logical?.attribute ?? channel.name} value`} type="number" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button><button className="small-button" type="button" onClick={() => { setControlValues({}); setActiveControls({}); setPreview([]); }}>RESET CONTROLS</button></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
+            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3><select className="fixture-group-filter" value={selectedGroup} onChange={(e) => { setSelectedGroup(e.target.value); const group = project.fixture_groups.find((g) => g.id === e.target.value); if (group?.patch_ids.length) setSelectedPatch(group.patch_ids[0]); }}><option value="">All fixtures</option>{project.fixture_groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{project.patches.filter((p) => !selectedGroup || project.fixture_groups.find((g) => g.id === selectedGroup)?.patch_ids.includes(p.id)).map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="programmer-feature-tabs" role="group" aria-label="Programmer feature filter">{(["ALL","DIMMER","COLOR","POSITION","GOBO","BEAM","FOCUS","OTHER"] as FeatureTab[]).map((feature) => <button key={feature} type="button" className={selectedFeature === feature ? "selected" : ""} aria-pressed={selectedFeature === feature} onClick={() => setSelectedFeature(feature)}>{feature}</button>)}</div><div className="channel-grid">{selectedMode.channels.map((channel,index)=>({channel,index})).filter(({channel})=>selectedFeature === "ALL" || channelFeature(channel) === selectedFeature).map(({channel,index}) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const selectionKey = `${selectedPatchData.id}:${index}`; const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0; const key = `${selectionKey}:${logicalIndex}`; const logical = channel.logical_channels[logicalIndex]; const value = controlValues[key] ?? logical?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><button className={activeControls[selectionKey] ? "channel-enable active" : "channel-enable"} type="button" aria-pressed={!!activeControls[selectionKey]} onClick={() => setActiveControls((v) => ({ ...v, [selectionKey]: !v[selectionKey] }))}>{activeControls[selectionKey] ? "ON" : "OFF"}</button><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div>{channel.logical_channels.length > 1 && <select className="logical-channel-select" aria-label={`${channel.name} attribute`} value={logicalIndex} onChange={(e) => setSelectedLogicalChannels((old) => ({ ...old, [selectionKey]: Number(e.target.value) }))}>{channel.logical_channels.map((item, logicalPosition) => <option key={item.attribute+logicalPosition} value={logicalPosition}>{item.attribute}</option>)}</select>}<input aria-label={logical?.attribute ?? channel.name} type="range" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Number(e.target.value) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /><div className="channel-bottom"><span>{logical?.attribute ?? "Channel"}</span><input aria-label={`${logical?.attribute ?? channel.name} value`} type="number" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button>{selectedGroup && (project.fixture_groups.find((group) => group.id === selectedGroup)?.patch_ids.length ?? 0) > 1 && <button className="small-button" type="button" onClick={applySelectedLookToGroup} disabled={busy}>APPLY LOOK TO GROUP</button>}<button className="small-button" type="button" onClick={() => { setControlValues({}); setActiveControls({}); setPreview([]); }}>RESET CONTROLS</button><span className="programmer-semantics">OFF = no contribution · 0 = active DMX zero</span></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
           </section>
           <section hidden={controlMode !== "manual"} className="console-panel">
             <div className="panel-title"><div><span className="section-label">DIRECT CHANNEL CONTROL</span><h1>Manual DMX</h1></div><span>512 SLOTS · 8-BIT</span></div>
@@ -568,7 +697,8 @@ export default function App() {
             {!project ? <div className="empty-table">Create or open a project in Setup before building a show.</div> : <>
               <div className="scene-toolbar"><label>Cue name<input value={cueName} onChange={(e) => setCueName(e.target.value)} /></label><label>Source scene<select value={cueScene} onChange={(e) => setCueScene(e.target.value)}><option value="">Select saved scene</option>{project.scenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.name}</option>)}</select></label><button className="action-button start" type="button" disabled={!project.scenes.length} onClick={addShowCue}>ADD CUE TO SHOW</button></div>
               {project.show_cues.length ? <div className="show-timeline"><div className="timeline-ruler"><span>SEQUENCE</span><span>SCENE / TIMING</span><span>TRANSITION</span><span>ORDER</span></div>{project.show_cues.map((cue,index) => { const scene = project.scenes.find((item) => item.id === cue.scene_id); return <div className="show-cue-row" key={cue.id}><div className="cue-index">{String(index+1).padStart(2,"0")}</div><div className="cue-details"><input aria-label="Cue name" value={cue.name} onChange={(e) => updateShowCue(cue.id,{name:e.target.value})}/><span>{scene?.name ?? "Missing scene"}</span></div><label>Duration (ms)<input type="number" min="1" value={cue.duration_ms} onChange={(e) => updateShowCue(cue.id,{duration_ms:Math.max(1,Number(e.target.value)||1),fade_ms:Math.min(cue.fade_ms,Math.max(1,Number(e.target.value)||1))})}/></label><label>Fade (ms)<input type="number" min="0" max={cue.duration_ms} value={cue.fade_ms} onChange={(e) => updateShowCue(cue.id,{fade_ms:Math.max(0,Math.min(cue.duration_ms,Number(e.target.value)||0))})}/></label><div className="cue-order"><button className="small-button" type="button" disabled={index===0} onClick={()=>moveShowCue(cue.id,-1)}>↑</button><button className="small-button" type="button" disabled={index===project.show_cues.length-1} onClick={()=>moveShowCue(cue.id,1)}>↓</button><button className="text-button danger" type="button" onClick={()=>deleteShowCue(cue.id)}>Remove</button></div></div>; })}</div> : <div className="empty-table">No cues yet. Capture scenes in Control, then add them to this sequence.</div>}
-              <div className="show-builder-notice"><strong>EDITOR ONLY — PLAYBACK ENGINE NOT CONNECTED</strong><span>This timeline is saved with the project and validates cue order, scene references, duration and fade values. It does not trigger timed DMX playback yet. No playback controls are shown until the native cue engine exists.</span></div>
+              <div className="show-playback-controls"><label className="confirm-row"><input type="checkbox" checked={showPlaybackArmed} disabled={!output.running || outputFaulted || showPlaying} onChange={(e) => { if (e.target.checked && !window.confirm("Arm live show playback? Pressing PLAY will transmit the cue sequence to the active output.")) return; setShowPlaybackArmed(e.target.checked); }} /><span>ARM LIVE SHOW PLAYBACK — {showPlaybackArmed ? "ARMED" : "DISARMED"}</span></label><button className="action-button start" type="button" disabled={!showPlaybackArmed || !output.running || outputFaulted || showPlaying || !project.show_cues.length} onClick={() => void playShowSequence()}>PLAY SHOW</button><button className="action-button stop" type="button" disabled={!showPlaying} onClick={stopShowSequence}>STOP PLAYBACK</button><span>{showPlaying ? "PLAYING · LIVE DMX" : "STOPPED · EDITOR READY"}</span></div>
+              <div className="show-builder-notice"><strong>LIVE PLAYBACK · OPERATOR ARMED</strong><span>Each cue submits interpolated fixture controls during its fade, then holds for the remaining cue duration. Playback requires a healthy active output and a second confirmation. Stopping playback leaves the last submitted look on the output; it does not promise a blackout.</span></div>
             </>}
           </section>
         </div>}

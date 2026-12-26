@@ -41,6 +41,55 @@ pub enum EngineError {
     ConflictingPhysicalChannelControl { patch_id: String, channel_index: usize },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MergeMode {
+    /// Highest-priority source wins; equal-priority sources use the highest DMX value.
+    HighestTakesPrecedence,
+    /// Highest-priority source wins; equal-priority sources use the most recently ordered source.
+    LatestTakesPrecedence,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ControlLayer {
+    pub priority: u8,
+    /// Monotonically increasing source order; larger values are newer.
+    pub order: u64,
+    pub controls: Vec<FixtureControl>,
+}
+
+/// Merge sparse programmer/scene layers by physical fixture channel.
+/// Missing controls are OFF (no contribution), never an implicit zero.
+/// Priority is resolved before HTP/LTP. HTP chooses the greatest value among
+/// equal-priority sources; LTP chooses the newest source among equal priority.
+pub fn merge_fixture_control_layers(layers: &[ControlLayer], mode: MergeMode) -> Result<Vec<FixtureControl>, EngineError> {
+    type Key = (String, usize);
+    let mut candidates: BTreeMap<Key, Vec<(u8, u64, FixtureControl)>> = BTreeMap::new();
+    for layer in layers {
+        let mut seen = BTreeSet::new();
+        for control in &layer.controls {
+            let key = (control.patch_id.clone(), control.channel_index);
+            if !seen.insert(key.clone()) {
+                return Err(EngineError::ConflictingPhysicalChannelControl { patch_id: control.patch_id.clone(), channel_index: control.channel_index });
+            }
+            candidates.entry(key).or_default().push((layer.priority, layer.order, control.clone()));
+        }
+    }
+    let mut merged = Vec::with_capacity(candidates.len());
+    for ((patch_id, channel_index), mut values) in candidates {
+        let highest_priority = values.iter().map(|item| item.0).max().unwrap_or(0);
+        values.retain(|item| item.0 == highest_priority);
+        let winner = match mode {
+            MergeMode::HighestTakesPrecedence => values.into_iter().max_by_key(|item| (item.2.value, item.1)),
+            MergeMode::LatestTakesPrecedence => values.into_iter().max_by_key(|item| item.1),
+        };
+        if let Some((_, _, control)) = winner {
+            debug_assert_eq!(control.patch_id, patch_id);
+            debug_assert_eq!(control.channel_index, channel_index);
+            merged.push(control);
+        }
+    }
+    Ok(merged)
+}
 #[derive(Debug, Clone)]
 struct ResolvedPatch<'a> {
     patch: &'a FixturePatch,
@@ -298,6 +347,35 @@ mod tests {
         }
     }
 
+    #[test]
+    fn htp_merge_uses_highest_priority_then_highest_value_and_ignores_off() {
+        let layers = vec![
+            ControlLayer { priority: 100, order: 1, controls: vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 180 }] },
+            ControlLayer { priority: 100, order: 2, controls: vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 220 }] },
+            ControlLayer { priority: 90, order: 3, controls: vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 255 }] },
+            ControlLayer { priority: 100, order: 4, controls: vec![] },
+        ];
+        let merged = merge_fixture_control_layers(&layers, MergeMode::HighestTakesPrecedence).unwrap();
+        assert_eq!(merged.len(), 1); assert_eq!(merged[0].value, 220);
+    }
+    #[test]
+    fn ltp_merge_uses_latest_order_after_priority_filter() {
+        let layers = vec![
+            ControlLayer { priority: 100, order: 1, controls: vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 50 }] },
+            ControlLayer { priority: 100, order: 2, controls: vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 20 }] },
+            ControlLayer { priority: 110, order: 0, controls: vec![FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 10 }] },
+        ];
+        let merged = merge_fixture_control_layers(&layers, MergeMode::LatestTakesPrecedence).unwrap();
+        assert_eq!(merged[0].value, 10);
+    }
+    #[test]
+    fn merge_rejects_duplicate_physical_channel_inside_one_layer() {
+        let layers = vec![ControlLayer { priority: 100, order: 1, controls: vec![
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 10 },
+            FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 1, value: 20 },
+        ] }];
+        assert!(matches!(merge_fixture_control_layers(&layers, MergeMode::HighestTakesPrecedence), Err(EngineError::ConflictingPhysicalChannelControl { .. })));
+    }
     #[test]
     fn cue_interpolation_is_deterministic_for_eight_and_sixteen_bit_values() {
         let from = vec![

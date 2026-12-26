@@ -6,7 +6,11 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 
 ## Current branch snapshot — 2026-12-26
 
-Phase 3 output-engine implementation is frozen as a usable software baseline so Phase 4 can proceed. This is a scope closeout, not hardware certification. Virtual output and scheduler foundations are implemented; Art-Net, sACN and ENTTEC USB Pro paths exist. Physical/network interoperability, the FT232R adapter, OpenDMX host-timed USB, blackout-on-stop, and a full DMX monitor remain unverified or out of scope. The scheduler's timing-sensitive failure-isolation test was hardened in commit a7014fce; latest-head cross-platform CI must still be observed before claiming the fix passed.
+Phase 3 output-engine implementation is frozen as a usable software baseline so Phase 4 can proceed. This is a scope closeout, not hardware certification. Virtual output and scheduler foundations are implemented; Art-Net, sACN and ENTTEC USB Pro paths exist. Physical/network interoperability, the FT232R adapter, OpenDMX host-timed USB, blackout-on-stop, and a full DMX monitor remain unverified or out of scope. The scheduler's timing-sensitive failure-isolation test was hardened in commit a7014fce; latest-head cross-platform CI run 52009687211 was still running at the last audit.
+
+## Phase 4 branch snapshot — Programmer and scenes
+
+Branch: `feat/phase-4-programmer-scenes`. Implemented the group-look action with channel-name/logical-attribute matching, target-resolution clamping and strict OFF-versus-active-zero behavior. Added persistent scene banks with assignment/filtering and backward-compatible empty defaults for older project documents. Scene recall only loads the programmer; Show Builder has a separate live-playback arm and PLAY confirmation, output-health gating, sequential cue fades, cue holds and responsive cancellation. The Rust engine exposes tested priority-first HTP/LTP merging (HTP: max value at equal priority; LTP: newest order at equal priority); missing contributions remain OFF. Concurrent multi-source playback is deliberately not enabled, so the merge primitive is not yet a live mixer. Phase 4 CI and manual desktop/Virtual-output acceptance are pending.
 
 ## Current branch snapshot — 2026-12-21
 

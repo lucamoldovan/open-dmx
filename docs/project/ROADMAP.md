@@ -100,10 +100,16 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - Matrix/strip generator and fixture limitations.
 
 ## M6 — Programmer and scenes
-**Status:** Not started
-- Profile-driven programmer controls.
-- Raw faders and explicit Off/zero semantics.
-- Scene banks, trigger/edit separation, fades and merge/priority.
+**Status:** Implemented on `feat/phase-4-programmer-scenes`; CI and manual desktop acceptance pending
+- [x] Profile-driven 8/16-bit programmer controls and explicit channel contribution ON/OFF semantics retained.
+- [x] Compatible-channel group look application maps by channel name and logical attribute, clamps to target resolution, preserves active zero, and leaves OFF/unmatched channels untouched.
+- [x] Persistent scene banks, scene assignment/unassignment, bank filtering and deletion without deleting the scenes.
+- [x] Scene recall remains programmer-only. Live sequence playback is a separate operator action with healthy-output gating, explicit arm confirmation and a second PLAY confirmation.
+- [x] Deterministic cue fades submit interpolated frames at a bounded ~25 Hz cadence, hold for the remaining cue duration, and support cancellation between frames/hold slices.
+- [x] Engine merge primitive defines priority-first HTP (highest value at equal priority) and LTP (newest ordered source at equal priority); sparse/missing controls are OFF, not zero.
+- [x] Rust tests cover scene-bank persistence/reference validation, HTP/LTP priority behavior, duplicate physical-channel rejection and existing fade endpoints/partial-look behavior.
+- [ ] Manual desktop acceptance: verify group look mapping across mixed fixture modes, scene-bank UX, fade smoothness on Virtual output, and live playback only on a deliberately armed test rig.
+- [ ] Concurrent layered playback is not enabled; the HTP/LTP merge primitive is groundwork and is not yet wired as a multi-source live mixer.
 
 ## M7 — Effects and live show operation
 **Status:** Not started
