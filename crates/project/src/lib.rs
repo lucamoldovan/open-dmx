@@ -37,6 +37,8 @@ pub struct ProjectDocument {
     #[serde(default)]
     pub scenes: Vec<FixtureScene>,
     #[serde(default)]
+    pub scene_banks: Vec<SceneBank>,
+    #[serde(default)]
     pub show_cues: Vec<ShowCue>,
     #[serde(default)]
     pub touch_pages: Vec<TouchPage>,
@@ -65,6 +67,14 @@ pub struct FixtureScene {
     pub name: String,
     #[serde(default)]
     pub values: Vec<SceneChannelValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneBank {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub scene_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +224,22 @@ impl ProjectDocument {
             }
         }
 
+        let mut bank_ids = BTreeSet::new();
+        for bank in &self.scene_banks {
+            if bank.id.trim().is_empty() || !bank_ids.insert(bank.id.as_str()) || bank.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("scene bank {} has an empty name or duplicate/empty ID", bank.id)));
+            }
+            let mut members = BTreeSet::new();
+            for scene_id in &bank.scene_ids {
+                if !members.insert(scene_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("scene bank {} contains duplicate scene {}", bank.id, scene_id)));
+                }
+                if !scene_ids.contains(scene_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("scene bank {} references missing scene {}", bank.id, scene_id)));
+                }
+            }
+        }
+
         let mut cue_ids = BTreeSet::new();
         let scene_ids: BTreeSet<&str> = self.scenes.iter().map(|scene| scene.id.as_str()).collect();
         for cue in &self.show_cues {
@@ -303,6 +329,7 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 fixture_layout: Vec::new(),
                 fixture_groups: Vec::new(),
                 scenes: Vec::new(),
+                scene_banks: Vec::new(),
                 show_cues: Vec::new(),
                 touch_pages: Vec::new(),
             }
@@ -361,9 +388,30 @@ mod tests {
             fixture_layout: Vec::new(),
             fixture_groups: Vec::new(),
             scenes: Vec::new(),
+            scene_banks: Vec::new(),
             show_cues: Vec::new(),
             touch_pages: Vec::new(),
         }
+    }
+
+    #[test]
+    fn scene_banks_round_trip_and_validate_scene_membership() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Open".into(), values: vec![] });
+        document.scene_banks.push(SceneBank { id: "bank-1".into(), name: "Looks".into(), scene_ids: vec!["scene-1".into()] });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+
+        document.scene_banks[0].scene_ids.push("missing-scene".into());
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(_))));
+    }
+
+    #[test]
+    fn scene_banks_reject_duplicate_scene_membership() {
+        let mut document = sample();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Open".into(), values: vec![] });
+        document.scene_banks.push(SceneBank { id: "bank-1".into(), name: "Looks".into(), scene_ids: vec!["scene-1".into(), "scene-1".into()] });
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(_))));
     }
 
     #[test]
