@@ -12,6 +12,12 @@ Phase 3 output-engine implementation is frozen as a usable software baseline so 
 
 Branch: `feat/phase-4-programmer-scenes`. Implemented the group-look action with channel-name/logical-attribute matching, target-resolution clamping and strict OFF-versus-active-zero behavior. Added persistent scene banks with assignment/filtering and backward-compatible empty defaults for older project documents. Scene recall only loads the programmer; Show Builder has a separate live-playback arm and PLAY confirmation, output-health gating, sequential cue fades, cue holds and responsive cancellation. The Rust engine exposes tested priority-first HTP/LTP merging (HTP: max value at equal priority; LTP: newest order at equal priority); missing contributions remain OFF. Concurrent multi-source playback is deliberately not enabled, so the merge primitive is not yet a live mixer. Phase 4 CI and manual desktop/Virtual-output acceptance are pending.
 
+## Phase 5 branch snapshot — Effects and live operation
+
+Branch: `feat/phase-5-effects-live-operation`, based on the Phase 4 branch. The first implementation increment adds a pure Rust effect evaluator supporting sine, triangle, square and forward/reverse sawtooth waveforms, normalized center/size scaling, elapsed-time rate, phase offset and fixture-index phase spread. The evaluator validates non-finite parameters, invalid ranges and fixture indexes and has unit coverage for waveform reference points, determinism, clamping, fixture-order distribution and negative phase wrapping.
+
+This is engine groundwork only: no persistent effect-scene schema, UI editor, DMX output integration, BPM clock or concurrent multi-source playback has been added yet. Phase 4's HTP/LTP merge primitive remains the intended layer-composition foundation, but must be wired and tested before layered live playback is enabled.
+
 ## Current branch snapshot — 2026-12-21
 
 This snapshot is authoritative for `feat/interface-redesign`. Older dated entries below are historical progress notes and may describe an earlier state.
