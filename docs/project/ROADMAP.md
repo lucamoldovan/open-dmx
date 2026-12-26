@@ -100,10 +100,13 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - Matrix/strip generator and fixture limitations.
 
 ## M6 — Programmer and scenes
-**Status:** Not started
-- Profile-driven programmer controls.
-- Raw faders and explicit Off/zero semantics.
-- Scene banks, trigger/edit separation, fades and merge/priority.
+**Status:** In progress — Phase 4 branch opened
+- [x] Existing profile-driven 8/16-bit programmer controls and explicit channel contribution ON/OFF semantics retained.
+- [x] Add compatible-channel group look application: map by channel name plus logical attribute, preserve active zero values, and leave OFF/unmatched channels untouched.
+- [ ] Add persistent scene banks and bank-aware scene editing/selection.
+- [ ] Separate scene edit/recall from explicit live trigger; require healthy output and clear operator intent for live actions.
+- [ ] Implement deterministic scene fades and define HTP/LTP/priority merge semantics before enabling concurrent playback.
+- [ ] Add automated tests for group mapping, Off versus zero, fade endpoints/interruption and merge rules.
 
 ## M7 — Effects and live show operation
 **Status:** Not started
