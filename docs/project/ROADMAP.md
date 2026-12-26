@@ -112,10 +112,17 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 - [ ] Concurrent layered playback is not enabled; the HTP/LTP merge primitive is groundwork and is not yet wired as a multi-source live mixer.
 
 ## M7 — Effects and live show operation
-**Status:** Not started
-- Colour, chaser, move, value and curve effects.
-- Edit/Blind/Live modes, temporary overrides and snapshots.
-- BPM and supported synchronization.
+**Status:** In progress on `feat/phase-5-effects-live-operation`
+- [x] Add a pure, deterministic waveform/effect evaluator with normalized output, fixture-index phase spread and validation.
+- [ ] Add profile-aware Value and Curve effect assignment to fixture/channel contributions.
+- [ ] Add Colour FX and Chaser FX models with fixture-order semantics.
+- [ ] Add Move FX only after the canonical Pan/Tilt capability model can express axis ranges and inversion safely.
+- [ ] Add explicit Edit, Blind and Live modes with isolated blind edits, temporary overrides and snapshots.
+- [ ] Integrate priority-aware live layers with the Phase 4 HTP/LTP merge primitive.
+- [ ] Add BPM clock, tap tempo and beat-division synchronization; audio/MIDI sync remain separately gated.
+- [ ] Verify deterministic evaluation, sparse channel contribution, cancellation, output-health gating and cross-platform behavior.
+
+**Phase 5 implementation boundary:** the first increment is clock-independent effect math only. It does not yet create persistent effect scenes, write DMX, or enable concurrent playback. Keep effect evaluation pure and deterministic; a later runtime owns time, fixture selection order, contribution layers and output submission.
 
 ## M8 — Timeline, mappings and Touch
 **Status:** Not started
