@@ -317,14 +317,9 @@ pub fn evaluate_effect_controls(
 ) -> Result<Vec<FixtureControl>, EngineError> {
     use effects::{evaluate_effect, EffectParameters, EffectWaveform};
 
-    let mut profile_map = BTreeMap::new();
-    for profile in profiles {
-        profile_map.insert(profile.id.as_str(), profile);
-    }
-    let mut patch_map = BTreeMap::new();
-    for patch in patches {
-        patch_map.insert(patch.id.as_str(), patch);
-    }
+    let resolved = resolve_patches(profiles, patches)?;
+    let resolved_map: BTreeMap<&str, &ResolvedPatch<'_>> =
+        resolved.iter().map(|item| (item.patch.id.as_str(), item)).collect();
     let mut controls = Vec::new();
     let mut seen = BTreeSet::new();
 
@@ -336,6 +331,9 @@ pub fn evaluate_effect_controls(
             DomainEffectWaveform::SawtoothForward => EffectWaveform::SawtoothForward,
             DomainEffectWaveform::SawtoothReverse => EffectWaveform::SawtoothReverse,
         };
+        if effect.target_patch_ids.is_empty() || effect.attribute.trim().is_empty() {
+            return Err(EngineError::InvalidEffect(format!("effect {} has no targets or attribute", effect.id)));
+        }
         let parameters = EffectParameters {
             rate_hz: effect.rate_hz,
             phase_cycles: effect.phase_cycles,
@@ -345,14 +343,11 @@ pub fn evaluate_effect_controls(
         };
 
         for (fixture_index, patch_id) in effect.target_patch_ids.iter().enumerate() {
-            let patch = patch_map.get(patch_id.as_str()).ok_or_else(|| EngineError::InvalidEffect(
+            let resolved_patch = resolved_map.get(patch_id.as_str()).ok_or_else(|| EngineError::InvalidEffect(
                 format!("effect {} references missing fixture {}", effect.id, patch_id)
             ))?;
-            let profile = profile_map.get(patch.profile_id.as_str()).ok_or_else(|| EngineError::MissingProfile {
-                patch_id: patch.id.clone(), profile_id: patch.profile_id.clone()
-            })?;
-            let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name)
-                .ok_or_else(|| EngineError::MissingMode { patch_id: patch.id.clone(), mode_name: patch.mode_name.clone() })?;
+            let patch = resolved_patch.patch;
+            let mode = resolved_patch.mode;
 
             let mut matched = false;
             for (channel_index, channel) in mode.channels.iter().enumerate() {
