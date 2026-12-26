@@ -67,6 +67,8 @@ export default function App() {
   const [selectedScene, setSelectedScene] = useState("");
   const [sceneBankName, setSceneBankName] = useState("Main");
   const [effectName, setEffectName] = useState("Dimmer pulse");
+  const [effectKind, setEffectKind] = useState<EffectDefinition["kind"]>("value");
+  const [effectAttribute, setEffectAttribute] = useState("");
   const [effectWaveform, setEffectWaveform] = useState<EffectDefinition["waveform"]>("sine");
   const [effectRate, setEffectRate] = useState(1);
   const [effectSize, setEffectSize] = useState(0.5);
@@ -384,10 +386,10 @@ export default function App() {
 
   function createValueEffect() {
     if (!project || !selectedPatchData || !selectedMode) { setError("Select a patched fixture before creating an effect."); return; }
-    const attribute = selectedMode.channels.flatMap((channel) => channel.logical_channels.map((logical) => logical.attribute)).find((item) => item.trim());
+    const attribute = effectAttribute || selectedMode.channels.flatMap((channel) => channel.logical_channels.map((logical) => logical.attribute)).find((item) => item.trim());
     if (!attribute) { setError("The selected fixture has no logical attributes to animate."); return; }
     const effect: EffectDefinition = {
-      id: crypto.randomUUID(), name: effectName.trim() || "Value effect", kind: "value",
+      id: crypto.randomUUID(), name: effectName.trim() || "Value effect", kind: effectKind,
       target_patch_ids: [selectedPatchData.id], attribute, waveform: effectWaveform,
       rate_hz: Math.max(0, Math.min(20, effectRate)), phase_cycles: 0,
       fixture_phase_spread_cycles: Math.max(-4, Math.min(4, effectSpread)),
@@ -707,6 +709,8 @@ export default function App() {
             <div className="panel-title"><div><span className="section-label">PROCEDURAL CONTROL</span><h2>Value &amp; Curve effects</h2></div><span>{project?.effects.length ?? 0} SAVED EFFECTS</span></div>
             <div className="scene-toolbar effect-toolbar">
               <label>Effect name<input value={effectName} onChange={(e) => setEffectName(e.target.value)} /></label>
+              <label>Effect type<select value={effectKind} onChange={(e) => setEffectKind(e.target.value as EffectDefinition["kind"])}><option value="value">Value</option><option value="curve">Curve</option></select></label>
+              <label>Attribute<select value={effectAttribute || selectedMode?.channels.flatMap((channel) => channel.logical_channels.map((logical) => logical.attribute)).find((item) => item.trim()) || ""} onChange={(e) => setEffectAttribute(e.target.value)}>{Array.from(new Set(selectedMode?.channels.flatMap((channel) => channel.logical_channels.map((logical) => logical.attribute)) ?? [])).map((attribute) => <option key={attribute} value={attribute}>{attribute}</option>)}</select></label>
               <label>Waveform<select value={effectWaveform} onChange={(e) => setEffectWaveform(e.target.value as EffectDefinition["waveform"])}><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth_forward">Saw forward</option><option value="sawtooth_reverse">Saw reverse</option></select></label>
               <label>Rate · Hz<input type="number" min="0" max="20" step="0.1" value={effectRate} onChange={(e) => setEffectRate(Number(e.target.value) || 0)} /></label>
               <label>Size<input type="number" min="0" max="1" step="0.05" value={effectSize} onChange={(e) => setEffectSize(Number(e.target.value) || 0)} /></label>
