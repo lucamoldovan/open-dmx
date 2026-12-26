@@ -398,7 +398,7 @@ pub fn load_project(path: &Path) -> Result<ProjectDocument, ProjectError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use open_dmx_domain::{ChannelResolution, FixtureChannel, FixtureLogicalChannel, FixtureMode, UniverseId};
+    use open_dmx_domain::{ChannelResolution, EffectDefinition, EffectKind, EffectWaveform, FixtureChannel, FixtureLogicalChannel, FixtureMode, UniverseId};
 
     fn sample() -> ProjectDocument {
         let profile = FixtureProfile {
@@ -421,6 +421,7 @@ mod tests {
             fixture_groups: Vec::new(),
             scenes: Vec::new(),
             scene_banks: Vec::new(),
+            effects: Vec::new(),
             show_cues: Vec::new(),
             touch_pages: Vec::new(),
         }
@@ -444,6 +445,43 @@ mod tests {
         document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Open".into(), values: vec![] });
         document.scene_banks.push(SceneBank { id: "bank-1".into(), name: "Looks".into(), scene_ids: vec!["scene-1".into(), "scene-1".into()] });
         assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(_))));
+    }
+
+
+    #[test]
+    fn effects_round_trip_and_validate_fixture_attribute_targets() {
+        let mut document = sample();
+        document.effects.push(EffectDefinition {
+            id: "fx-1".into(), name: "Dimmer pulse".into(), kind: EffectKind::Value,
+            target_patch_ids: vec!["fixture-1".into()], attribute: "Dimmer".into(),
+            waveform: EffectWaveform::Sine, rate_hz: 1.25, phase_cycles: 0.0,
+            fixture_phase_spread_cycles: 0.5, center: 0.5, size: 0.5, enabled: true,
+        });
+        let encoded = encode_project(&document).unwrap();
+        assert_eq!(decode_project(&encoded).unwrap(), document);
+
+        document.effects[0].attribute = "Pan".into();
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("has no Pan attribute")));
+    }
+
+    #[test]
+    fn effects_reject_missing_duplicate_targets_and_invalid_parameters() {
+        let mut document = sample();
+        let effect = EffectDefinition {
+            id: "fx-1".into(), name: "Pulse".into(), kind: EffectKind::Curve,
+            target_patch_ids: vec!["fixture-1".into()], attribute: "Dimmer".into(),
+            waveform: EffectWaveform::Triangle, rate_hz: 1.0, phase_cycles: 0.0,
+            fixture_phase_spread_cycles: 0.0, center: 0.5, size: 0.5, enabled: false,
+        };
+        document.effects.push(effect.clone());
+        document.effects[0].target_patch_ids.push("fixture-1".into());
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("duplicate or missing target")));
+        document.effects[0] = effect.clone();
+        document.effects[0].target_patch_ids[0] = "missing".into();
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(_))));
+        document.effects[0] = effect;
+        document.effects[0].rate_hz = f64::NAN;
+        assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("invalid waveform parameters")));
     }
 
     #[test]
