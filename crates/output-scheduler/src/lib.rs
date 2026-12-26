@@ -144,6 +144,11 @@ impl SchedulerHandle {
     }
 
     pub fn stats(&self) -> SchedulerStats { self.shared.lock().stats.clone() }
+
+    /// Clone the scheduler's latest active DMX frames for monitoring/recording.
+    pub fn snapshot_frames(&self) -> BTreeMap<UniverseId, DmxFrame> {
+        self.shared.lock().active.clone()
+    }
 }
 
 pub struct OutputScheduler {
