@@ -44,6 +44,9 @@ pub struct ProjectDocument {
     pub show_cues: Vec<ShowCue>,
     #[serde(default)]
     pub touch_pages: Vec<TouchPage>,
+    /// Independent timeline lanes for Super Scenes.
+    #[serde(default)]
+    pub show_tracks: Vec<ShowTrack>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +97,23 @@ pub struct ShowCue {
     pub scene_id: String,
     pub duration_ms: u32,
     pub fade_ms: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShowTrack {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub clips: Vec<ShowClip>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShowClip {
+    pub id: String,
+    pub scene_id: String,
+    pub start_ms: u64,
+    pub duration_ms: u32,
+    pub fade_in_ms: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -285,6 +305,26 @@ impl ProjectDocument {
             }
         }
 
+        let mut track_ids = BTreeSet::new();
+        let mut clip_ids = BTreeSet::new();
+        for track in &self.show_tracks {
+            if track.id.trim().is_empty() || track.name.trim().is_empty() || !track_ids.insert(track.id.as_str()) {
+                return Err(ProjectError::InvalidProject(format!("show track {} has an empty name or duplicate/empty ID", track.id)));
+            }
+            for clip in &track.clips {
+                if clip.id.trim().is_empty() || !clip_ids.insert(clip.id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("show clip {} has a duplicate/empty ID", clip.id)));
+                }
+                if !scene_ids.contains(clip.scene_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("show clip {} references missing scene {}", clip.id, clip.scene_id)));
+                }
+                if clip.duration_ms == 0 || clip.fade_in_ms > clip.duration_ms
+                    || clip.start_ms.checked_add(u64::from(clip.duration_ms)).is_none() {
+                    return Err(ProjectError::InvalidProject(format!("show clip {} has invalid timing", clip.id)));
+                }
+            }
+        }
+
         let mut touch_page_ids = BTreeSet::new();
         let mut touch_button_ids = BTreeSet::new();
         for page in &self.touch_pages {
@@ -364,6 +404,8 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 effects: Vec::new(),
                 show_cues: Vec::new(),
                 touch_pages: Vec::new(),
+            show_tracks: Vec::new(),
+                show_tracks: Vec::new(),
             }
         }
         other => return Err(ProjectError::UnsupportedSchemaVersion(other)),
@@ -573,6 +615,23 @@ mod tests {
         assert_eq!(decode_project(&encoded).unwrap(), document);
         document.show_cues[0].fade_ms = 6000;
         assert!(matches!(document.validate(), Err(ProjectError::InvalidProject(message)) if message.contains("duration/fade")));
+    }
+
+    #[test]
+    fn show_tracks_round_trip_and_validate_clip_timing_and_scene_references() {
+        let mut document = sample_project();
+        document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm".into(), values: vec![] });
+        document.show_tracks.push(ShowTrack { id: "track-1".into(), name: "Looks".into(), clips: vec![ShowClip {
+            id: "clip-1".into(), scene_id: "scene-1".into(), start_ms: 2500, duration_ms: 5000, fade_in_ms: 1200,
+        }] });
+        let decoded = decode_project(&encode_project(&document).unwrap()).unwrap();
+        assert_eq!(decoded.show_tracks, document.show_tracks);
+        let mut invalid = document.clone();
+        invalid.show_tracks[0].clips[0].fade_in_ms = 6000;
+        assert!(invalid.validate().is_err());
+        invalid = document;
+        invalid.show_tracks[0].clips[0].scene_id = "missing".into();
+        assert!(invalid.validate().is_err());
     }
 
     #[test]
