@@ -182,3 +182,13 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 - Scene capture stores only active contributions; scene recall and local Touch recall restore the active contribution set. Live Touch submits only saved scene values.
 - This is not a full HTP/LTP programmer, priority/merge system, fixture-wide group programmer, fan control or Beam On implementation.
 - Current CI validation is pending; Windows desktop runtime and physical DMX tests remain outstanding.
+
+
+### Live effect transport increment
+
+- Added a native Tauri command that evaluates enabled effect definitions against fixture profiles, merges them above programmer controls (priority 110 versus 100, LTP), compiles full universe frames, and atomically submits the batch through the existing output scheduler.
+- Added explicit START LIVE EFFECTS confirmation and STOP EFFECTS controls. The UI sends one sequential update approximately every 40 ms (25 Hz target), using monotonic elapsed time. The native output scheduler remains responsible for the actual refresh cadence.
+- Output stop and component unmount cancel the loop. The loop checks output health before each submission; evaluation, merge, or submit errors stop playback and surface an error.
+- STOP EFFECTS intentionally leaves the last submitted look on output. STOP OUTPUT remains the separate action to stop the backend. No blackout is implied.
+- Effects currently override matching programmer channels through a higher-priority LTP layer. Multiple effect definitions writing the same physical channel are rejected. This does not yet provide independent concurrent programmer/scene/show/effect source layers or selectable HTP/LTP per attribute.
+- The current kind field is persisted as Value/Curve metadata; both currently use the same normalized waveform evaluator. BPM sync, Colour/Chaser/Move-specific models and physical hardware acceptance remain outstanding.
