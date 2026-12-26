@@ -114,7 +114,9 @@ This is the active delivery roadmap. Daslight 5 functional inventory is a long-t
 ## M7 — Effects and live show operation
 **Status:** In progress on `feat/phase-5-effects-live-operation`
 - [x] Add a pure, deterministic waveform/effect evaluator with normalized output, fixture-index phase spread and validation.
-- [ ] Add profile-aware Value and Curve effect assignment to fixture/channel contributions.
+- [x] Add persisted Value/Curve effect definitions, fixture targets, waveform parameters and a Control-workspace editor.
+- [x] Validate effect IDs, finite parameter ranges, fixture references and attribute compatibility during project validation.
+- [ ] Connect saved definitions to profile-aware live fixture/channel contributions.
 - [ ] Add Colour FX and Chaser FX models with fixture-order semantics.
 - [ ] Add Move FX only after the canonical Pan/Tilt capability model can express axis ranges and inversion safely.
 - [ ] Add explicit Edit, Blind and Live modes with isolated blind edits, temporary overrides and snapshots.
