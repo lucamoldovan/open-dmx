@@ -13,7 +13,7 @@ import { useProjectDocument } from "./features/project/useProjectDocument";
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], scene_banks: [], show_cues: [], touch_pages: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], scene_banks: [], effects: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
 export default function App() {
   const projectController = useProjectDocument();
@@ -110,7 +110,7 @@ export default function App() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
     const baseRevision = projectController.getRevision();
-    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], scene_banks: loaded.scene_banks ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
+    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], scene_banks: loaded.scene_banks ?? [], effects: loaded.effects ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
