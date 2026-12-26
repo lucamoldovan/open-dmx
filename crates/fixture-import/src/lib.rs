@@ -4,7 +4,7 @@
 //! Unsupported GDTF structures are reported as warnings rather than silently
 //! treated as if they were fully imported.
 
-use std::io::{Cursor, Read, Seek};
+use std::io::{Read, Seek};
 use serde::Serialize;
 
 use gdtf::{dmx_mode::DmxBreak, GdtfFile};

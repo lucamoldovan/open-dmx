@@ -135,3 +135,84 @@ For each decision record: ID and date; status; context/problem; decision; altern
 - **Decision:** Retain the hybrid shell but redesign the visual language around compact, neutral console surfaces: graphite/charcoal, subtle borders, restrained steel-blue focus states, no purple accent, minimal cards, compact rows/tables and contextual monitoring.
 - **Rationale:** The first shell read too much like a generic SaaS dashboard and did not reflect the density and workflow layout of lighting-control software.
 - **Consequences:** Use the official Daslight 5 layout as a workflow reference only. Build genuine fixture, programmer, scene, mixer and timeline workflows before claiming parity. Keep controls truthful and disabled until implemented. See `FRONTEND-VISUAL-REDESIGN.md`.
+
+
+## D-017 — Manual-driven operator console composition
+- **Date:** 2026-12-21
+- **Status:** Accepted for iterative redesign; visual calibration remains in progress
+- **Context:** The Overview-first navigation and card-heavy workspace do not reflect the Setup / Control / Touch operator model shown in the 77-page manual.
+- **Decision:** Use direct top-level workspace tabs, keep output status globally visible, and tighten Setup/Control into dense console layouts. Preserve the functional-completion branch as the implementation baseline; do not replace it with a disconnected visual mockup.
+- **Rationale:** The redesign must improve fidelity without regressing project persistence, fixture import/patching, programmer preview, groups, snapshots, cue editing or Touch safety.
+- **Trade-offs:** Some manual workflows (2D fixture stage, true scene banks/effects, full Touch editor and multitrack Super Scenes) still require new domain/native functionality.
+- **Consequences:** Follow the page coverage and staged plan in `INTERFACE-REDESIGN.md`. Rust remains the sole owner of DMX scheduling; Show Builder must not be called Super Scenes until the timeline engine exists.
+
+
+## D-018 — Domain-first implementation of manual workflows
+- **Date:** 2026-12-21
+- **Status:** Accepted for implementation
+- **Context:** The manual describes scene banks, effect engines, multitrack Super Scenes, full Touch widgets and other workflows that are not represented by the current project schema or native engine.
+- **Decision:** Implement remaining workflows as real versioned domain models with validation and native deterministic behavior before exposing live UI controls. Use explicit capability states for integrations and hardware features that do not yet exist.
+- **Rationale:** Prevents visually convincing but nonfunctional controls, unsafe browser-timed DMX playback and project data that cannot round-trip.
+- **Consequences:** Work proceeds in dependency order: CI stabilization; Setup placements/properties; programmer and scene banks; deterministic native playback/merge; effect types; Super Scenes; Touch widgets/remote; integrations and advanced tools. Acceptance gates are documented in `IMPLEMENTATION-AUDIT-2026-12-21.md`.
+
+
+## D-019 — Versioned persistent 2D fixture layout
+- **Date:** 2026-12-21
+- **Status:** Implemented; automated checks pending
+- **Context:** The manual's Setup workflow includes a spatial fixture arrangement. The previous branch only showed fixtures in patch order and did not save their positions.
+- **Decision:** Add schema-v2 `fixture_layout` entries keyed by patch ID, with normalized integer X/Y coordinates and a 0–359 degree 2D rotation. Migrate schema v1 documents to v2 without changing existing fixture, group, scene, cue or Touch data.
+- **Rationale:** Integer normalized coordinates are deterministic, platform-independent and avoid floating-point serialization differences. Keeping layout separate from patch addressing prevents spatial edits from changing DMX patch data.
+- **Consequences:** Stage drag/drop and 45-degree rotation now update project data; positions persist on save. Full snapping, multi-selection and 3D orientation remain separate future work.
+
+
+## D-020 — Keep cue interpolation pure and native
+- **Date:** 2026-12-21
+- **Status:** Implemented as an engine primitive
+- **Context:** Show Builder stores cue duration/fade metadata but has no deterministic playback engine.
+- **Decision:** Add pure Rust interpolation over fixture controls, driven only by explicit elapsed/fade durations. Do not schedule DMX from browser timers.
+- **Rationale:** Pure interpolation is deterministic, unit-testable and keeps output timing ownership in the native layer. Partial scenes should not accidentally zero channels they do not mention.
+- **Consequences:** 8/16-bit interpolation, zero-duration behavior, and partial-look hold behavior have tests. Sequencing, scheduler integration, HTP/LTP/priority merge, release and transport controls remain future work.
+
+
+
+## D-021 — Restrict diagnostic full-frame output to Virtual backend
+- **Date:** 2026-12-21
+- **Status:** Implemented; CI verification pending
+- **Context:** The original diagnostic test action transmitted a complete 512-slot frame, with 509 zero values, to whichever backend was active. This could overwrite live physical/network fixture state.
+- **Decision:** Permit the diagnostic pattern only when both the selected and active output backends are Virtual. Enforce the restriction in the event handler as well as disabling the UI control.
+- **Rationale:** UI visibility alone is not a safety boundary. Physical output should be tested through explicit fixture patching and live programmer submission.
+- **Consequences:** The action is now labelled Virtual Test Frame; physical/network test workflows remain deliberate and separate.
+
+## D-022 — Align scene validation with physical DMX channel identity
+- **Date:** 2026-12-21
+- **Status:** Implemented; regression test added
+- **Context:** The project validator keyed scene values by logical attribute, while the native renderer rejects two controls for one physical channel.
+- **Decision:** Scene validation permits at most one value per `(patch_id, channel_index)`, while continuing to validate the selected logical-channel index.
+- **Rationale:** A project must not validate successfully and then fail when rendered by the native engine.
+- **Consequences:** Added a regression test for two logical attributes targeting one physical channel.
+
+## D-023 — Revision-checked fixture patch transactions
+- **Date:** 2026-12-21
+- **Status:** Implemented; frontend CI verification pending
+- **Context:** Native validation is asynchronous and could finish after the active project had changed.
+- **Decision:** Snapshot the project and revision, guard duplicate patch submissions, validate the full proposed document, and commit only if the revision is unchanged.
+- **Rationale:** Prevents stale async results from overwriting newer project edits.
+- **Consequences:** New/load/import/save paths advance the revision; project switching clears project-scoped editor selections and transient control state.
+
+
+
+## D-024 — Centralize project state and revision ownership
+- **Date:** 2026-12-21
+- **Status:** Implemented as first-pass project controller
+- **Context:** Project mutations were spread across the root React component, and asynchronous validation/import/load/save operations could race with edits.
+- **Decision:** Introduce a project document hook that owns the active snapshot, dirty flag and monotonic revision. Project workflows capture and compare revisions before committing asynchronous results.
+- **Rationale:** Prevents stale async work from replacing newer edits and establishes one mutation boundary for future undo/redo and transactions.
+- **Consequences:** Project persistence and fixture patch planning are extracted into feature modules. App workspace composition remains to be decomposed.
+
+## D-025 — Extract feature-level utilities and native project service
+- **Date:** 2026-12-21
+- **Status:** Implemented as an initial modularization pass
+- **Context:** App.tsx contained shared type contracts, protocol mapping parsing, fixture channel classification, error formatting and project I/O alongside workspace composition.
+- **Decision:** Move shared types, pure Setup patch planning, programmer channel classification, output universe parsing, shared error formatting and project persistence calls into focused modules.
+- **Rationale:** Gives each workflow a clearer boundary and makes pure logic independently testable without mounting the whole UI.
+- **Consequences:** Most feature JSX/state remains in App.tsx and is a known next refactoring task.

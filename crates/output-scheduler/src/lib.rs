@@ -413,8 +413,22 @@ mod tests {
         handle.submit_frame(UniverseId(1), DmxFrame::new()).unwrap();
         handle.submit_frame(UniverseId(2), DmxFrame::new()).unwrap();
 
-        thread::sleep(Duration::from_millis(70));
-        let stats = handle.stats();
+        // Wait for observable driver activity instead of assuming that a
+        // fixed sleep is enough on every CI runner (especially loaded macOS
+        // hosts). The deadline keeps the test bounded and reports a useful
+        // failure if the worker never processes the submitted batch.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let stats = loop {
+            let stats = handle.stats();
+            let first_sent = stats.per_universe.get(&UniverseId(1))
+                .is_some_and(|item| item.frames_sent > 0);
+            let second_failed = stats.per_universe.get(&UniverseId(2))
+                .is_some_and(|item| item.send_errors > 0);
+            if first_sent && second_failed { break stats; }
+            assert!(Instant::now() < deadline,
+                "scheduler did not record independent success/failure before timeout: {stats:?}");
+            thread::sleep(Duration::from_millis(5));
+        };
         assert!(stats.per_universe.get(&UniverseId(1)).unwrap().frames_sent > 0);
         assert!(stats.per_universe.get(&UniverseId(2)).unwrap().send_errors > 0);
         scheduler.shutdown().unwrap();

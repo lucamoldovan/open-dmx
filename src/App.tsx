@@ -1,59 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DragEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import type { Backend, Page, RuntimeStatus, OutputStatus, Profile, Patch, FixturePlacement, FixtureGroup, FixtureScene, ShowCue, TouchPage, Project, NetworkInterface, SerialPort, RenderedFrame, ControlValue, FeatureTab } from "./types";
+import { parseMappings } from "./features/output/universe-mapping";
+import { channelFeature } from "./features/programmer/channel-feature";
+import { errorText } from "./shared/errors";
+import { createSequentialPatchBatch } from "./features/setup/patching";
+import { invertSelection, selectAll, selectEveryNth } from "./features/setup/stage-selection";
+import { loadProjectDocument, saveProjectDocument, validateProjectDocument } from "./features/project/project-service";
+import { useProjectDocument } from "./features/project/useProjectDocument";
 
-type Backend = "virtual" | "artnet" | "sacn" | "enttec";
-type Page = "overview" | "setup" | "control" | "show" | "touch";
-type RuntimeStatus = { application: string; version: string; phase: string; coreReady: boolean; outputReady: boolean; outputMode: string; universes: number };
-type OutputStatus = { running: boolean; driverState: string; backend: string; framesReceived: number; framesCoalesced: number; framesRejected: number; framesSent: number; sendErrors: number; ticks: number; activeUniverses: number; lastError: string | null; perUniverse: { universe: number; framesSent: number; sendErrors: number; lastError: string | null }[] };
-type UniverseMapping = { applicationUniverse: number; protocolUniverse: number };
-type Profile = { id: string; manufacturer: string; model: string; source?: { format: string; file_name?: string | null; data_version?: string | null } | null; modes: Mode[] };
-type Mode = { name: string; footprint: number; channels: Channel[] };
-type Channel = { name: string; offsets: number[]; resolution: "eight_bit" | "sixteen_bit"; logical_channels: { attribute: string; default_value: number; functions: { name: string; dmx_min: number; dmx_max: number }[] }[] };
-type Patch = { id: string; profile_id: string; mode_name: string; universe: number; address: { start: number; footprint: number } };
-type FixtureGroup = { id: string; name: string; patch_ids: string[] };
-type FixtureScene = { id: string; name: string; values: { patch_id: string; channel_index: number; logical_channel_index: number; value: number }[] };
-type ShowCue = { id: string; name: string; scene_id: string; duration_ms: number; fade_ms: number };
-type TouchButton = { id: string; label: string; scene_id: string };
-type TouchPage = { id: string; name: string; buttons: TouchButton[] };
-type Project = { schema_version: number; metadata: { id: string; name: string; created_utc: string; modified_utc: string }; fixture_profiles: Profile[]; patches: Patch[]; fixture_groups: FixtureGroup[]; scenes: FixtureScene[]; show_cues: ShowCue[]; touch_pages: TouchPage[] };
-type NetworkInterface = { name: string; index: number | null; ipv4Addresses: { ip: string; netmask: string; broadcast: string | null }[]; isLoopback: boolean; isUp: boolean; isPointToPoint: boolean; macAddress: string | null };
-type SerialPort = { portName: string; portType: string };
-type RenderedFrame = { universe: number; slots: number[] };
-type ControlValue = { patchId: string; channelIndex: number; logicalChannelIndex: number; value: number };
 
 const emptyOutput: OutputStatus = { running: false, driverState: "stopped", backend: "not-configured", framesReceived: 0, framesCoalesced: 0, framesRejected: 0, framesSent: 0, sendErrors: 0, ticks: 0, activeUniverses: 0, lastError: null, perUniverse: [] };
 const emptyRuntime: RuntimeStatus = { application: "Open DMX", version: "0.1.0", phase: "Connecting to native core…", coreReady: false, outputReady: false, outputMode: "not-configured", universes: 0 };
-const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 1, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
+const newProject = (name = "Untitled show"): Project => { const now = new Date().toISOString(); return { schema_version: 2, metadata: { id: crypto.randomUUID(), name, created_utc: now, modified_utc: now }, fixture_profiles: [], patches: [], fixture_layout: [], fixture_groups: [], scenes: [], show_cues: [], touch_pages: [] }; };
 const getUniverse = (patch: Patch) => patch.universe;
-
-function parseMappings(value: string): UniverseMapping[] {
-  const entries = value.split(",").map((entry) => entry.trim()).filter(Boolean);
-  if (!entries.length) throw new Error("Enter at least one universe mapping.");
-  const seen = new Set<number>();
-  return entries.map((entry) => {
-    const parts = entry.split("=");
-    if (parts.length !== 2) throw new Error(`Invalid mapping "${entry}". Use appUniverse=protocolUniverse.`);
-    const applicationUniverse = Number(parts[0].trim()), protocolUniverse = Number(parts[1].trim());
-    if (!Number.isInteger(applicationUniverse) || applicationUniverse < 1 || seen.has(applicationUniverse)) throw new Error("Application universes must be unique positive integers.");
-    if (!Number.isInteger(protocolUniverse) || protocolUniverse < 0 || protocolUniverse > 65535) throw new Error("Protocol universe must be between 0 and 65535.");
-    seen.add(applicationUniverse);
-    return { applicationUniverse, protocolUniverse };
-  });
-}
-function errorText(reason: unknown) { return reason instanceof Error ? reason.message : String(reason); }
-function Icon({ name }: { name: string }) {
-  const paths: Record<string, string> = { overview: "M3 4h18v16H3z M3 9h18 M9 9v11", setup: "M4 5h16M4 12h16M4 19h16 M8 2v6 M16 9v6 M8 16v6", control: "M4 19V5m0 14h16M8 15l3-4 3 2 5-7", show: "M5 4v16l14-8z", touch: "M8 11V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5c0 4-2 6-6 6h-2c-2 0-3-1-4-2l-4-4a2 2 0 0 1 3-3l1 1" };
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name] ?? paths.overview} /></svg>;
-}
-
 export default function App() {
+  const projectController = useProjectDocument();
+  const { project, dirty } = projectController;
   const [runtime, setRuntime] = useState(emptyRuntime);
   const [output, setOutput] = useState(emptyOutput);
   const [page, setPage] = useState<Page>("overview");
-  const [project, setProject] = useState<Project | null>(null);
   const [projectPath, setProjectPath] = useState("");
   const [projectName, setProjectName] = useState("Untitled show");
-  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -74,9 +43,16 @@ export default function App() {
   const [modeSelection, setModeSelection] = useState("");
   const [patchUniverse, setPatchUniverse] = useState("1");
   const [patchAddress, setPatchAddress] = useState("1");
+  const [patchCount, setPatchCount] = useState("1");
   const [selectedPatch, setSelectedPatch] = useState("");
+  const [stageSelection, setStageSelection] = useState<string[]>([]);
+  const [snapStage, setSnapStage] = useState(true);
+  const [stageZoom, setStageZoom] = useState(100);
+  const [patchView, setPatchView] = useState<"table" | "grid">("table");
   const [controlValues, setControlValues] = useState<Record<string, number>>({});
+  const [activeControls, setActiveControls] = useState<Record<string, boolean>>({});
   const [selectedLogicalChannels, setSelectedLogicalChannels] = useState<Record<string, number>>({});
+  const [selectedFeature, setSelectedFeature] = useState<FeatureTab>("ALL");
   const [preview, setPreview] = useState<RenderedFrame[]>([]);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [controlMode, setControlMode] = useState<"fixtures" | "manual">("fixtures");
@@ -95,6 +71,7 @@ export default function App() {
   const [selectedTouchPage, setSelectedTouchPage] = useState("");
   const [touchScene, setTouchScene] = useState("");
   const [touchLiveArmed, setTouchLiveArmed] = useState(false);
+  const patchingRef = useRef(false);
 
   const refreshStatus = useCallback(async () => {
     const [r, o] = await Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status")]);
@@ -109,34 +86,46 @@ export default function App() {
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
-  function updateProject(next: Project) { setProject(next); setDirty(true); setPreview([]); }
+  function updateProject(next: Project) { projectController.updateProject(next); setPreview([]); }
+  function resetProjectEditorState() {
+    setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
+    setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
+    setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSceneName("Scene 1");
+    setCueName("Cue 1"); setCueScene(""); setTouchPageName("Main"); setSelectedTouchPage(""); setTouchScene("");
+    setControlMode("fixtures"); setManualUniverse("1"); setManualPage(0); setManualSlots(Array(512).fill(0));
+    setManualArmed(false); setTouchLiveArmed(false); setShowAdvanced(false); setSelectedFeature("ALL");
+  }
   function newProjectAction() {
     if (dirty && !window.confirm("Discard unsaved project changes and create a new project?")) return;
     const next = newProject(projectName.trim() || "Untitled show");
-    setProject(next); setProjectPath(""); setDirty(false); setControlValues({}); setSelectedLogicalChannels({}); setPreview([]); setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setNotice("New project created.");
+    projectController.replaceProject(next); setProjectPath(""); resetProjectEditorState(); setNotice("New project created.");
   }
   async function loadProject() {
     if (!projectPath.trim()) { setError("Enter the full path to a project JSON file."); return; }
     if (dirty && !window.confirm("Discard unsaved changes and open another project?")) return;
-    await runCommand(async () => { const loaded = await invoke<Project>("load_project_document", { path: projectPath.trim() }); await invoke("validate_project_document", { document: loaded }); setProject({ ...loaded, fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); setDirty(false); setControlValues({}); setSelectedLogicalChannels({}); setPreview([]); setSelectedPatch(loaded.patches[0]?.id ?? ""); setSelectedGroup(""); setSelectedScene(""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); setModeSelection(""); }, "Project loaded and validated.");
+    const baseRevision = projectController.getRevision();
+    await runCommand(async () => { const loaded = await loadProjectDocument<Project>(projectPath.trim()); await validateProjectDocument(loaded); if (projectController.getRevision() !== baseRevision) throw new Error("The active project changed while the file was loading. The loaded file was not applied; please retry."); projectController.replaceProject({ ...loaded, fixture_layout: loaded.fixture_layout ?? [], fixture_groups: loaded.fixture_groups ?? [], scenes: loaded.scenes ?? [], show_cues: loaded.show_cues ?? [], touch_pages: loaded.touch_pages ?? [] }); setProjectName(loaded.metadata.name); resetProjectEditorState(); setSelectedPatch(loaded.patches[0]?.id ?? ""); setProfileSelection(loaded.fixture_profiles[0]?.id ?? ""); }, "Project loaded and validated.");
   }
   async function saveProject() {
     if (!project) { setError("Create or open a project first."); return; }
     if (!projectPath.trim()) { setError("Enter a full destination path before saving."); return; }
     const document = { ...project, metadata: { ...project.metadata, name: projectName.trim() || project.metadata.name, modified_utc: new Date().toISOString() } };
-    await runCommand(async () => { await invoke("validate_project_document", { document }); await invoke("save_project_document", { path: projectPath.trim(), document }); setProject(document); setDirty(false); }, "Project saved.");
+    const baseRevision = projectController.getRevision();
+    await runCommand(async () => { await validateProjectDocument(document); await saveProjectDocument(projectPath.trim(), document); if (projectController.getRevision() === baseRevision) { projectController.markSaved(document); } else { setNotice("The validated project snapshot was saved, but newer edits remain unsaved."); } });
   }
   async function importGdtf(file?: File) {
     if (!file) return;
     await runCommand(async () => {
+      const base = project ?? newProject(projectName);
+      const baseRevision = projectController.getRevision();
       const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
       const result = await invoke<{ data_version: string; profiles: Profile[]; warnings: string[] }>("import_gdtf_archive", { bytes, fileName: file.name });
       if (!result.profiles.length) throw new Error("The archive contained no fixture profiles supported by the current importer.");
-      const base = project ?? newProject(projectName);
+      if (projectController.getRevision() !== baseRevision) throw new Error("The project changed while the fixture library was importing. No profiles were added; please retry.");
       const ids = new Set(base.fixture_profiles.map((p) => p.id));
       const imported = result.profiles.filter((p) => !ids.has(p.id));
       const next = { ...base, fixture_profiles: [...base.fixture_profiles, ...imported] };
-      setProject(next); setDirty(true); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
+      projectController.updateProject(next); setProfileSelection(imported[0]?.id ?? result.profiles[0].id);
       setNotice(`Imported ${imported.length} new profile(s) from ${file.name}. ${result.warnings.length} importer warning(s).`);
       if (result.warnings.length) setError(result.warnings.slice(0, 5).join("\n"));
     });
@@ -155,23 +144,110 @@ export default function App() {
     const broadcast = iface?.ipv4Addresses.find((a) => a.ip === selectedInterface)?.broadcast ?? undefined;
     await runCommand(async () => { const found = await invoke<{ ip: string; short_name?: string; long_name?: string; mac_address?: string }[]>("discover_artnet", { interfaceIp: selectedInterface, broadcastIp: broadcast, timeoutMs: 1800 }); setNodes(found); }, "Art-Net discovery finished.");
   }
-  function addPatch() {
+  async function addPatch() {
+    if (patchingRef.current) return;
     if (!project) { setError("Create or open a project before patching fixtures."); return; }
-    const profile = project.fixture_profiles.find((p) => p.id === profileSelection);
+    const baseProject = project;
+    const baseRevision = projectController.getRevision();
+    const profile = baseProject.fixture_profiles.find((p) => p.id === profileSelection);
     const mode = profile?.modes.find((m) => m.name === modeSelection);
-    const universe = Number(patchUniverse), address = Number(patchAddress);
+    let universe = Number(patchUniverse), address = Number(patchAddress);
+    const count = Number(patchCount);
     if (!profile || !mode) { setError("Select a fixture profile and mode."); return; }
-    if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address + mode.footprint - 1 > 512) { setError("Universe must be positive and the complete fixture footprint must fit in slots 1–512."); return; }
-    const nextPatch: Patch = { id: crypto.randomUUID(), profile_id: profile.id, mode_name: mode.name, universe, address: { start: address, footprint: mode.footprint } };
-    const next = { ...project, patches: [...project.patches, nextPatch] };
-    invoke("validate_project_document", { document: next }).then(() => { updateProject(next); setSelectedPatch(nextPatch.id); }).catch((e: unknown) => setError(errorText(e)));
+    if (!Number.isInteger(universe) || universe < 1 || !Number.isInteger(address) || address < 1 || address > 512) { setError("Universe must be positive and the starting address must be between 1 and 512."); return; }
+    if (!Number.isInteger(count) || count < 1 || count > 128) { setError("Fixture count must be between 1 and 128."); return; }
+    if (!Number.isInteger(mode.footprint) || mode.footprint < 1 || mode.footprint > 512) { setError("The selected fixture mode has an invalid DMX footprint."); return; }
+    const batch = createSequentialPatchBatch(profile.id, mode.name, mode.footprint, universe, address, count);
+    const added: Patch[] = batch.patches;
+    const next = { ...baseProject, patches: [...baseProject.patches, ...added] };
+    patchingRef.current = true; setBusy(true); setError(null); setNotice(null);
+    try {
+      await validateProjectDocument(next);
+      if (projectController.getRevision() !== baseRevision) throw new Error("The project changed while fixture patching was being validated. No fixtures were added; please retry.");
+      updateProject(next); setSelectedPatch(added[0].id);
+      setPatchUniverse(String(batch.nextUniverse)); setPatchAddress(String(batch.nextAddress));
+      setNotice(`Patched ${added.length} fixture(s) sequentially. Review the universe map before saving.`);
+    } catch (e) { setError(errorText(e)); }
+    finally { patchingRef.current = false; setBusy(false); }
   }
   function removePatch(id: string) {
     if (!project || !window.confirm("Remove this fixture patch? It will also be removed from any fixture groups.")) return;
-    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })) });
+    updateProject({ ...project, patches: project.patches.filter((p) => p.id !== id), fixture_layout: project.fixture_layout.filter((placement) => placement.patch_id !== id), fixture_groups: project.fixture_groups.map((g) => ({ ...g, patch_ids: g.patch_ids.filter((patchId) => patchId !== id) })), scenes: project.scenes.map((scene) => ({ ...scene, values: scene.values.filter((value) => value.patch_id !== id) })) });
     if (selectedPatch === id) setSelectedPatch("");
     setGroupMembers((members) => members.filter((patchId) => patchId !== id));
+    setStageSelection((members) => members.filter((patchId) => patchId !== id));
   }
+  function setFixturePlacement(patchId: string, x: number, y: number) {
+    if (!project) return;
+    const placement = project.fixture_layout.find((item) => item.patch_id === patchId);
+    const next: FixturePlacement = { patch_id: patchId, x: Math.max(500, Math.min(9_500, Math.round(x))), y: Math.max(500, Math.min(9_500, Math.round(y))), rotation_degrees: placement?.rotation_degrees ?? 0 };
+    updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== patchId), next] });
+  }
+  function alignStageSelection(mode: "left" | "center" | "distribute" | "top" | "middle" | "distribute-y") {
+    if (!project || stageSelection.length < 2) return;
+    const universePatches = project.patches.filter((patch) => patch.universe === Number(patchUniverse));
+    const selected = universePatches.filter((patch) => stageSelection.includes(patch.id));
+    if (selected.length < 2) return;
+    const count = universePatches.length;
+    const positions = selected.map((patch) => {
+      const saved = project.fixture_layout.find((item) => item.patch_id === patch.id);
+      const index = universePatches.findIndex((item) => item.id === patch.id);
+      return {
+        patch_id: patch.id,
+        x: saved?.x ?? Math.round((((index % 6) + 0.5) / 6) * 10_000),
+        y: saved?.y ?? Math.round(((Math.floor(index / 6) + 0.5) / Math.max(1, Math.ceil(count / 6))) * 10_000),
+        rotation_degrees: saved?.rotation_degrees ?? 0,
+      };
+    });
+    let next = positions;
+    if (mode === "left") {
+      const x = Math.min(...positions.map((item) => item.x));
+      next = positions.map((item) => ({ ...item, x }));
+    } else if (mode === "center") {
+      const x = Math.round((Math.min(...positions.map((item) => item.x)) + Math.max(...positions.map((item) => item.x))) / 2);
+      next = positions.map((item) => ({ ...item, x }));
+    } else if (mode === "distribute") {
+      const sorted = [...positions].sort((a, b) => a.x - b.x);
+      const first = sorted[0].x, last = sorted[sorted.length - 1].x;
+      next = sorted.map((item, index) => ({ ...item, x: Math.round(first + ((last - first) * index) / (sorted.length - 1)) }));
+    } else if (mode === "top") {
+      const y = Math.min(...positions.map((item) => item.y));
+      next = positions.map((item) => ({ ...item, y }));
+    } else if (mode === "middle") {
+      const y = Math.round((Math.min(...positions.map((item) => item.y)) + Math.max(...positions.map((item) => item.y))) / 2);
+      next = positions.map((item) => ({ ...item, y }));
+    } else {
+      const sorted = [...positions].sort((a, b) => a.y - b.y);
+      const first = sorted[0].y, last = sorted[sorted.length - 1].y;
+      next = sorted.map((item, index) => ({ ...item, y: Math.round(first + ((last - first) * index) / (sorted.length - 1)) }));
+    }
+    const ids = new Set(next.map((item) => item.patch_id));
+    updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => !ids.has(item.patch_id)), ...next] });
+  }
+  function rotateSelectedFixture() {
+    if (!project || !selectedPatch) return;
+    const current = project.fixture_layout.find((item) => item.patch_id === selectedPatch);
+    const universePatches = project.patches.filter((patch) => patch.universe === Number(patchUniverse));
+    const fallbackIndex = universePatches.findIndex((patch) => patch.id === selectedPatch);
+    const fallbackX = Math.round((((fallbackIndex % 6) + 0.5) / 6) * 10_000);
+    const fallbackY = Math.round(((Math.floor(fallbackIndex / 6) + 0.5) / Math.max(1, Math.ceil(universePatches.length / 6))) * 10_000);
+    const next: FixturePlacement = { patch_id: selectedPatch, x: current?.x ?? fallbackX, y: current?.y ?? fallbackY, rotation_degrees: ((current?.rotation_degrees ?? 0) + 45) % 360 };
+    updateProject({ ...project, fixture_layout: [...project.fixture_layout.filter((item) => item.patch_id !== selectedPatch), next] });
+  }
+  function dropFixtureOnStage(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!project) return;
+    const patchId = event.dataTransfer.getData("application/x-open-dmx-fixture");
+    const patch = project.patches.find((item) => item.id === patchId && item.universe === Number(patchUniverse));
+    if (!patch) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const rawX = ((event.clientX - bounds.left) / bounds.width) * 10_000;
+    const rawY = ((event.clientY - bounds.top) / bounds.height) * 10_000;
+    const x = snapStage ? Math.round(rawX / 250) * 250 : rawX;
+    const y = snapStage ? Math.round(rawY / 250) * 250 : rawY;
+    setFixturePlacement(patchId, x, y);
+  }
+
   function createFixtureGroup() {
     if (!project) { setError("Create or open a project first."); return; }
     const name = groupName.trim();
@@ -195,7 +271,8 @@ export default function App() {
     if (!project.patches.length) { setError("Patch fixtures before capturing a scene."); return; }
     const name = sceneName.trim();
     if (!name) { setError("Enter a scene name."); return; }
-    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
+    const scene: FixtureScene = { id: crypto.randomUUID(), name, values: controls.filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]).map((item) => ({ patch_id: item.patchId, channel_index: item.channelIndex, logical_channel_index: item.logicalChannelIndex, value: item.value })) };
+    if (!scene.values.length) { setError("Activate at least one channel by changing a control before capturing a scene."); return; }
     updateProject({ ...project, scenes: [...project.scenes, scene] });
     setSelectedScene(scene.id);
     setSceneName(`Scene ${project.scenes.length + 2}`);
@@ -206,12 +283,15 @@ export default function App() {
     if (!scene) return;
     const values: Record<string, number> = {};
     const logical: Record<string, number> = {};
+    const active: Record<string, boolean> = {};
     for (const item of scene.values) {
       const selectionKey = `${item.patch_id}:${item.channel_index}`;
       logical[selectionKey] = item.logical_channel_index;
+      active[selectionKey] = true;
       values[`${selectionKey}:${item.logical_channel_index}`] = item.value;
     }
     setControlValues(values);
+    setActiveControls(active);
     setSelectedLogicalChannels(logical);
     setSelectedScene(scene.id);
     setSelectedPatch(scene.values[0]?.patch_id ?? project.patches[0]?.id ?? "");
@@ -263,12 +343,13 @@ export default function App() {
       const mode = profile?.modes.find((m) => m.name === patch.mode_name);
       if (!mode) return [];
       return mode.channels.map((channel, index) => {
-        const logical_channel_index = selectedLogicalChannels[`${patch.id}:${index}`] ?? 0;
+        const selectionKey = `${patch.id}:${index}`;
+        const logical_channel_index = selectedLogicalChannels[selectionKey] ?? 0;
         const key = `${patch.id}:${index}:${logical_channel_index}`;
         return { patchId: patch.id, channelIndex: index, logicalChannelIndex: logical_channel_index, value: controlValues[key] ?? channel.logical_channels[logical_channel_index]?.default_value ?? 0 };
-      });
+      }).filter((item) => activeControls[`${item.patchId}:${item.channelIndex}`]);
     });
-  }, [project, controlValues, selectedLogicalChannels]);
+  }, [project, controlValues, selectedLogicalChannels, activeControls]);
   async function renderPreview(live: boolean) {
     if (!project || !project.patches.length) { setError("Patch at least one fixture before rendering controls."); return; }
     await runCommand(async () => {
@@ -297,13 +378,27 @@ export default function App() {
       }
     }, "Output backend started.");
   }
-  async function sendTestFrame() {
+  async function submitManualFrame() {
+    if (!manualArmed) { setError("Confirm the full-frame warning before submitting manual DMX."); return; }
+    const universe = Number(manualUniverse);
+    if (!Number.isInteger(universe) || universe < 1) { setError("Universe must be a positive integer."); return; }
+    if (!window.confirm(`Submit all 512 DMX slots to universe ${universe}? This replaces the complete output state for that universe, including any fixture-programmer values.`)) return;
     await runCommand(async () => {
-      const universe = backend === "artnet" ? parseMappings(artnetMappings)[0].applicationUniverse : backend === "sacn" ? parseMappings(sacnMappings)[0].applicationUniverse : backend === "enttec" ? Number(usbUniverse) : 1;
-      if (!Number.isInteger(universe) || universe < 1) throw new Error("Test-frame universe must be a positive integer.");
-      const slots = Array.from({ length: 512 }, () => 0); slots[0] = 255; slots[1] = 128; slots[2] = 64;
-      await invoke("submit_dmx_frame", { universe, slots });
-    }, "Test frame queued.");
+      await invoke("submit_dmx_frame", { universe, slots: manualSlots });
+      setManualArmed(false);
+    }, "Manual DMX full frame submitted.");
+  }
+
+  async function sendTestFrame() {
+    if (backend !== "virtual" || output.backend !== "virtual") {
+      setError("The diagnostic test frame is restricted to the Virtual backend. Use a patched fixture and an intentional live submission to test physical output.");
+      return;
+    }
+    await runCommand(async () => {
+      const slots = Array.from({ length: 512 }, () => 0);
+      slots[0] = 255; slots[1] = 128; slots[2] = 64;
+      await invoke("submit_dmx_frame", { universe: 1, slots });
+    }, "Virtual diagnostic frame queued. No physical DMX or network output was used.");
   }
 
   function createTouchPage() {
@@ -343,12 +438,15 @@ export default function App() {
     }
     const values: Record<string, number> = {};
     const logical: Record<string, number> = {};
+    const active: Record<string, boolean> = {};
     for (const item of scene.values) {
       const selectionKey = `${item.patch_id}:${item.channel_index}`;
       logical[selectionKey] = item.logical_channel_index;
+      active[selectionKey] = true;
       values[`${selectionKey}:${item.logical_channel_index}`] = item.value;
     }
     setControlValues(values);
+    setActiveControls(active);
     setSelectedLogicalChannels(logical);
     setSelectedPatch(scene.values[0]?.patch_id ?? project.patches[0]?.id ?? "");
     setNotice(`Touch scene "${scene.name}" loaded into the programmer. No DMX was transmitted.`);
@@ -362,21 +460,24 @@ export default function App() {
       <div className="brand"><div className="brand-symbol">OD</div><div className="brand-name">OPEN DMX <span>LIGHTING CONTROL</span></div></div>
       <div className="toolbar-divider" />
       <div className="project-name"><span>PROJECT</span><strong>{projectLabel}{dirty ? " •" : ""}</strong></div>
+      <nav className="workspace-tabs" aria-label="Primary workspaces">
+        {(["setup","control","show","touch"] as Page[]).map((item) => <button key={item} type="button" className={page === item ? "active" : ""} aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}>{item === "show" ? "SHOW BUILDER" : item.toUpperCase()}</button>)}
+      </nav>
       <div className="toolbar-spacer" />
+      <button className="output-chip" type="button" onClick={() => setPage("overview")} title="Open output and device settings"><i className={outputFaulted ? "fault" : output.running ? "ready" : ""} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</button>
       <div className="toolbar-status"><i className={runtime.coreReady ? "lamp ready" : "lamp"} />{runtime.coreReady ? "CORE READY" : "CORE STARTING"}</div>
-      <div className="toolbar-status"><i className={outputFaulted ? "lamp fault" : output.running ? "lamp ready" : "lamp"} />{outputFaulted ? "OUTPUT FAULT" : output.running ? `OUTPUT ON · ${output.backend.toUpperCase()}` : "OUTPUT OFF"}</div>
       <div className="toolbar-version">v{runtime.version}</div>
     </header>
     <div className="app-body">
-      <nav className="workspace-nav" aria-label="Workspaces">
-        <div className="nav-caption">WORKSPACES</div>
-        {(["overview","setup","control"] as Page[]).map((item) => <button key={item} className={page === item ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === item ? "page" : undefined} onClick={() => setPage(item)}><Icon name={item} /><span>{item === "overview" ? "Overview" : item === "setup" ? "Setup" : "Control"}</span></button>)}
-        <button className={page === "show" ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === "show" ? "page" : undefined} onClick={() => setPage("show")}><Icon name="show" /><span>Show Builder</span></button>
-        <button className={page === "touch" ? "nav-entry active" : "nav-entry"} type="button" aria-current={page === "touch" ? "page" : undefined} onClick={() => setPage("touch")}><Icon name="touch" /><span>Touch</span></button>
-        <div className="nav-bottom"><div className="nav-caption">SESSION</div><div className="session-state"><i className={error ? "lamp fault" : "lamp ready"} />{error ? "Needs attention" : "Local computer"}</div><span className="build-label">DEVELOPMENT BUILD</span></div>
-      </nav>
       <main className="work-area">
         <div className="page-toolbar"><div className="page-title"><span>OPEN DMX</span><b>/</b><strong>{pageTitle}</strong></div><div className="page-actions"><span className="connection-copy">{runtime.phase}</span><button className="small-button" type="button" onClick={() => runCommand(refreshStatus)} disabled={busy}>Refresh status</button></div></div>
+        <div className="workspace-intro">
+          <div className="workspace-intro-copy">
+            <strong>{page === "overview" ? "Output and system status" : page === "setup" ? "Get your show ready" : page === "control" ? "Control your fixtures" : page === "show" ? "Build your lighting sequence" : "Simple controls for the operator"}</strong>
+            <span>{page === "overview" ? "Choose an output driver, check its settings, and monitor the DMX signal." : page === "setup" ? "Create a project, add fixture profiles, then patch each fixture to its DMX address." : page === "control" ? "Select fixtures or groups, adjust their channels, and save looks as scenes." : page === "show" ? "Put saved scenes in order and set the timing for each cue." : "Create large, clear buttons that make saved scenes easy to trigger."}</span>
+          </div>
+          <span className="workspace-project-state">{project ? (dirty ? "UNSAVED CHANGES" : "PROJECT READY") : "NO PROJECT OPEN"}</span>
+        </div>
         {error && <div className="global-message is-error" role="alert"><strong>Needs attention</strong><span>{error}</span><button type="button" onClick={() => setError(null)} aria-label="Dismiss error">×</button></div>}
         {notice && <div className="global-message is-notice" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice(null)} aria-label="Dismiss message">×</button></div>}
 
@@ -392,7 +493,7 @@ export default function App() {
                 {backend === "sacn" && <><label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(e) => setSacnSource(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(e) => setSacnMappings(e.target.value)} /></label><label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(e) => setSacnPriority(e.target.value)} /></label><div className="mapping-hint">Optional interface binding uses the selected IPv4 interface from Setup.</div><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the source and universe mapping.</span></label></>}
                 {backend === "enttec" && <><label className="form-row"><span>Serial device</span><select value={usbPort} disabled={busy || output.running} onChange={(e) => setUsbPort(e.target.value)}><option value="">Select a serial port</option>{ports.map((p) => <option key={p.portName} value={p.portName}>{p.portName} · {p.portType}</option>)}</select></label><label className="form-row"><span>Application universe</span><input type="number" min="1" value={usbUniverse} disabled={busy || output.running} onChange={(e) => setUsbUniverse(e.target.value)} /></label><div className="warning-row"><strong>PHYSICAL OUTPUT</strong><span>This driver supports the buffered ENTTEC DMX USB Pro protocol (70304), not ENTTEC Open DMX USB.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I have verified the device and physical fixture line.</span></label></>}
               </div>
-              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running}>SEND TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
+              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
               {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
             </section>
             <aside className="monitor-panel"><div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
@@ -414,9 +515,22 @@ export default function App() {
             {project?.fixture_profiles.length ? <div className="profile-table"><table><thead><tr><th>MANUFACTURER</th><th>MODEL</th><th>MODES</th><th>SOURCE</th></tr></thead><tbody>{project.fixture_profiles.map((p) => <tr key={p.id} onClick={() => setProfileSelection(p.id)} className={profileSelection === p.id ? "selected-row" : ""}><td>{p.manufacturer}</td><td>{p.model}</td><td>{p.modes.length}</td><td>{p.source?.format ?? "Native"}</td></tr>)}</tbody></table></div> : <div className="empty-table">No fixture profiles yet. Import a GDTF file to add its supported fixture modes.</div>}
             {showAdvanced && project?.fixture_profiles.find((p) => p.id === profileSelection) && <pre className="json-inspector">{JSON.stringify(project.fixture_profiles.find((p) => p.id === profileSelection), null, 2)}</pre>}
           </section>
-          <section className="console-panel"><div className="panel-title"><div><span className="section-label">PATCH</span><h2>Fixture patch</h2></div><span>{project?.patches.length ?? 0} FIXTURES</span></div>
-            <div className="patch-form"><label>Profile<select value={profileSelection} onChange={(e) => { setProfileSelection(e.target.value); setModeSelection(""); }}><option value="">Select profile</option>{project?.fixture_profiles.map((p) => <option key={p.id} value={p.id}>{p.manufacturer} · {p.model}</option>)}</select></label><label>Mode<select value={modeSelection} onChange={(e) => setModeSelection(e.target.value)}><option value="">Select mode</option>{project?.fixture_profiles.find((p) => p.id === profileSelection)?.modes.map((m) => <option key={m.name} value={m.name}>{m.name} · {m.footprint} ch</option>)}</select></label><label>Universe<input type="number" min="1" value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)} /></label><label>Start address<input type="number" min="1" max="512" value={patchAddress} onChange={(e) => setPatchAddress(e.target.value)} /></label><button className="action-button start" type="button" onClick={addPatch} disabled={!project || busy}>ADD FIXTURE</button></div>
-            {project?.patches.length ? <table><thead><tr><th>FIXTURE ID</th><th>PROFILE</th><th>MODE</th><th>UNIVERSE</th><th>ADDRESS</th><th>FOOTPRINT</th><th /></tr></thead><tbody>{project.patches.map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <tr key={p.id} className={selectedPatch === p.id ? "selected-row" : ""} onClick={() => setSelectedPatch(p.id)}><td>{p.id.slice(0,8)}</td><td>{profile?.model ?? p.profile_id}</td><td>{p.mode_name}</td><td>U{getUniverse(p)}</td><td>{p.address.start}</td><td>{p.address.footprint}</td><td><button className="text-button danger" type="button" onClick={(e) => { e.stopPropagation(); removePatch(p.id); }}>Remove</button></td></tr>; })}</tbody></table> : <div className="empty-table">No fixtures patched. Choose a profile and mode, then assign a universe and starting address.</div>}
+          <section className="console-panel"><div className="panel-title"><div><span className="section-label">PATCH</span><h2>Fixture patch</h2></div><div className="patch-view-tools"><span>{project?.patches.length ?? 0} FIXTURES</span><div role="group" aria-label="Fixture patch view"><button type="button" className={patchView === "table" ? "selected" : ""} aria-pressed={patchView === "table"} onClick={() => setPatchView("table")}>LIST</button><button type="button" className={patchView === "grid" ? "selected" : ""} aria-pressed={patchView === "grid"} onClick={() => setPatchView("grid")}>GRID</button></div></div></div>
+            <div className="patch-form"><label>Profile<select value={profileSelection} onChange={(e) => { setProfileSelection(e.target.value); setModeSelection(""); }}><option value="">Select profile</option>{project?.fixture_profiles.map((p) => <option key={p.id} value={p.id}>{p.manufacturer} · {p.model}</option>)}</select></label><label>Mode<select value={modeSelection} onChange={(e) => setModeSelection(e.target.value)}><option value="">Select mode</option>{project?.fixture_profiles.find((p) => p.id === profileSelection)?.modes.map((m) => <option key={m.name} value={m.name}>{m.name} · {m.footprint} ch</option>)}</select></label><label>Universe<input type="number" min="1" value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)} /></label><label>Start address<input type="number" min="1" max="512" value={patchAddress} onChange={(e) => setPatchAddress(e.target.value)} /></label><label>Count<input type="number" min="1" max="128" value={patchCount} onChange={(e) => setPatchCount(e.target.value)} /></label><button className="action-button start" type="button" onClick={addPatch} disabled={!project || busy}>PATCH FIXTURE(S)</button></div>
+            {project?.patches.length ? (patchView === "table" ? <table><thead><tr><th>FIXTURE ID</th><th>PROFILE</th><th>MODE</th><th>UNIVERSE</th><th>ADDRESS</th><th>FOOTPRINT</th><th /></tr></thead><tbody>{project.patches.map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <tr key={p.id} className={selectedPatch === p.id ? "selected-row" : ""} onClick={() => setSelectedPatch(p.id)}><td>{p.id.slice(0,8)}</td><td>{profile?.model ?? p.profile_id}</td><td>{p.mode_name}</td><td>U{getUniverse(p)}</td><td>{p.address.start}</td><td>{p.address.footprint}</td><td><button className="text-button danger" type="button" onClick={(e) => { e.stopPropagation(); removePatch(p.id); }}>Remove</button></td></tr>; })}</tbody></table> : <div className="patch-fixture-grid">{project.patches.map((p,index) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <div key={p.id} className={selectedPatch === p.id ? "patch-fixture-card selected" : "patch-fixture-card"}><button type="button" className="patch-fixture-select" onClick={() => setSelectedPatch(p.id)}><span>FIXTURE {String(index+1).padStart(2,"0")}</span><strong>{profile?.model ?? p.profile_id}</strong><small>{profile?.manufacturer ?? "Unknown manufacturer"} · {p.mode_name}</small><small>U{p.universe} / DMX {p.address.start}–{p.address.start+p.address.footprint-1}</small></button><button className="text-button danger" type="button" onClick={() => removePatch(p.id)}>REMOVE</button></div>; })}</div>) : <div className="empty-table">No fixtures patched. Choose a profile and mode, then assign a universe and starting address.</div>}
+            <div className="universe-map-panel">
+              <div className="universe-map-heading"><div><strong>DMX UNIVERSE MAP</strong><span>512 CHANNELS · FIXTURE FOOTPRINTS</span></div><label>VIEW UNIVERSE<select value={patchUniverse} onChange={(e) => setPatchUniverse(e.target.value)}>{Array.from(new Set(["1", ...(project?.patches.map((p) => String(p.universe)) ?? [])])).sort((x,y)=>Number(x)-Number(y)).map((u)=><option key={u} value={u}>Universe {u}</option>)}</select></label></div>
+              <div className="universe-channel-grid" aria-label="512 channel patch map">{Array.from({length:512},(_,index)=>{const channel=index+1;const patch=project?.patches.find((p)=>p.universe===Number(patchUniverse)&&channel>=p.address.start&&channel<p.address.start+p.address.footprint);const profile=patch?project?.fixture_profiles.find((p)=>p.id===patch.profile_id):undefined;const active=patch?.id===selectedPatch;return <button key={channel} type="button" className={patch?"patched-channel"+(active?" selected":""):"empty-channel"} title={patch?profile?.model+" · "+patch.mode_name+" · DMX "+channel:"DMX "+channel+" · unpatched"} aria-label={patch?profile?.model+" channel "+channel:"Unpatched channel "+channel} onClick={()=>{if(patch)setSelectedPatch(patch.id);else setPatchAddress(String(channel));}}>{channel%16===1?<small>{channel}</small>:null}{patch&&channel===patch.address.start?<b>{profile?.model??"FIXTURE"}</b>:null}</button>;})}</div>
+              <div className="universe-map-legend"><span><i className="legend-patched"/> PATCHED FOOTPRINT</span><span><i className="legend-selected"/> SELECTED FIXTURE</span><span><i className="legend-empty"/> AVAILABLE CHANNEL</span></div>
+            </div>
+            <div className="fixture-stage-panel">
+              <div className="universe-map-heading"><div><strong>2D FIXTURE LAYOUT</strong><span>DRAG FIXTURES TO POSITION · SAVED IN PROJECT</span></div><div className="stage-tools"><span className="stage-front-label">FRONT OF STAGE</span><button className={snapStage ? "small-button selected" : "small-button"} type="button" aria-pressed={snapStage} onClick={() => setSnapStage((value) => !value)}>SNAP {snapStage ? "ON" : "OFF"}</button><span className="stage-selection-count">{stageSelection.filter((id) => project?.patches.some((patch) => patch.id === id && patch.universe === Number(patchUniverse))).length} SELECTED</span><button className="small-button" type="button" onClick={() => setStageSelection(selectAll((project?.patches.filter((p) => p.universe === Number(patchUniverse)) ?? []).map((p) => p.id)))}>SELECT ALL</button><button className="small-button" type="button" onClick={() => setStageSelection(invertSelection((project?.patches.filter((p) => p.universe === Number(patchUniverse)) ?? []).map((p) => p.id), stageSelection))}>INVERT</button><button className="small-button" type="button" onClick={() => setStageSelection(selectEveryNth((project?.patches.filter((p) => p.universe === Number(patchUniverse)) ?? []).map((p) => p.id), 2))}>EVERY 2ND</button><button className="small-button" type="button" onClick={() => setStageSelection([])}>CLEAR</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("left")}>ALIGN LEFT</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("center")}>ALIGN CENTER</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("top")}>ALIGN TOP</button><button className="small-button" type="button" disabled={stageSelection.length < 2} onClick={() => alignStageSelection("middle")}>ALIGN MIDDLE</button><button className="small-button" type="button" disabled={stageSelection.length < 3} onClick={() => alignStageSelection("distribute")}>DISTRIBUTE X</button><button className="small-button" type="button" disabled={stageSelection.length < 3} onClick={() => alignStageSelection("distribute-y")}>DISTRIBUTE Y</button><button className="small-button" type="button" disabled={!selectedPatch || !project?.patches.some((p) => p.id === selectedPatch && p.universe === Number(patchUniverse))} onClick={rotateSelectedFixture}>ROTATE SELECTED 45</button><label className="stage-zoom">ZOOM <input type="range" min="50" max="150" step="5" value={stageZoom} onChange={(event) => setStageZoom(Number(event.target.value))}/><span>{stageZoom}%</span></label></div></div>
+              <div className="fixture-stage-canvas" style={{ transform: "scale(" + (stageZoom / 100) + ")", transformOrigin: "top left", width: (10000 / stageZoom) + "%" }} onDragOver={(event) => event.preventDefault()} onDrop={dropFixtureOnStage}><div className="fixture-stage-grid"/><div className="fixture-stage-frontline"/>
+                {(project?.patches.filter((p)=>p.universe===Number(patchUniverse))??[]).map((p,index)=>{const profile=project?.fixture_profiles.find((v)=>v.id===p.profile_id);const active=p.id===selectedPatch;const saved=project?.fixture_layout.find((item)=>item.patch_id===p.id);const count=project?.patches.filter((item)=>item.universe===Number(patchUniverse)).length??1;const x=saved?.x??Math.round((((index%6)+0.5)/6)*10_000);const y=saved?.y??Math.round(((Math.floor(index/6)+0.5)/Math.max(1,Math.ceil(count/6)))*10_000);return <button key={p.id} type="button" draggable className={"stage-fixture"+(active?" selected":"")} style={{left:(x/100)+"%",top:(y/100)+"%",transform:"translate(-50%,-50%) rotate("+ (saved?.rotation_degrees??0) +"deg)"}} onDragStart={(event)=>event.dataTransfer.setData("application/x-open-dmx-fixture",p.id)} onClick={(event)=>{setSelectedPatch(p.id);setStageSelection((current)=>event.shiftKey?(current.includes(p.id)?current.filter((id)=>id!==p.id):[...current,p.id]):[p.id]);}} title="Drag to reposition; click to select; Shift-click to multi-select"><i>✦</i><b>{profile?.model??"Fixture"}</b><small>U{p.universe} · {p.address.start}</small></button>;})}
+                {!project?.patches.some((p)=>p.universe===Number(patchUniverse))&&<span className="stage-empty">Patch fixtures in this universe to arrange them here.</span>}
+              </div>
+              <div className="stage-preview-note">Positions and rotation are saved with the project. Drag a fixture to move it; select it and use Rotate to adjust its orientation. Fixtures without saved positions use a patch-order starting layout.</div>
+            </div>
             <div className="subtle-copy">The project validator rejects overlapping footprints, missing profile references, invalid addresses and mode/footprint mismatches before saving.</div>
           </section>
           <section className="console-panel"><div className="panel-title"><div><span className="section-label">FIXTURE GROUPS</span><h2>Selection sets</h2></div><span>{project?.fixture_groups.length ?? 0} GROUPS</span></div>
@@ -436,7 +550,7 @@ export default function App() {
             {project?.scenes.length ? <div className="scene-list">{project.scenes.map((scene) => <div className={selectedScene === scene.id ? "scene-row selected" : "scene-row"} key={scene.id}><button type="button" onClick={() => recallScene(scene.id)}><strong>{scene.name}</strong><span>{scene.values.length} channel values · snapshot only</span></button><button type="button" className="text-button danger" onClick={() => deleteScene(scene.id)}>Delete</button></div>)}</div> : <p className="subtle-copy">Capture stores the current fixture-programmer values in the project. Recalling a snapshot loads values into the programmer for preview or explicit live submission; this is not timed playback.</p>}
           </section>
           <section hidden={controlMode !== "fixtures"} className="console-panel"><div className="panel-title"><div><span className="section-label">PROGRAMMER</span><h1>Fixture control</h1></div><span>{project?.patches.length ?? 0} PATCHED FIXTURES</span></div>
-            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3><select className="fixture-group-filter" value={selectedGroup} onChange={(e) => { setSelectedGroup(e.target.value); const group = project.fixture_groups.find((g) => g.id === e.target.value); if (group?.patch_ids.length) setSelectedPatch(group.patch_ids[0]); }}><option value="">All fixtures</option>{project.fixture_groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{project.patches.filter((p) => !selectedGroup || project.fixture_groups.find((g) => g.id === selectedGroup)?.patch_ids.includes(p.id)).map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="channel-grid">{selectedMode.channels.map((channel, index) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const selectionKey = `${selectedPatchData.id}:${index}`; const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0; const key = `${selectionKey}:${logicalIndex}`; const logical = channel.logical_channels[logicalIndex]; const value = controlValues[key] ?? logical?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div>{channel.logical_channels.length > 1 && <select className="logical-channel-select" aria-label={`${channel.name} attribute`} value={logicalIndex} onChange={(e) => setSelectedLogicalChannels((old) => ({ ...old, [selectionKey]: Number(e.target.value) }))}>{channel.logical_channels.map((item, logicalPosition) => <option key={item.attribute+logicalPosition} value={logicalPosition}>{item.attribute}</option>)}</select>}<input aria-label={logical?.attribute ?? channel.name} type="range" min="0" max={max} value={value} onChange={(e) => setControlValues((v) => ({ ...v, [key]: Number(e.target.value) }))} /><div className="channel-bottom"><span>{logical?.attribute ?? "Channel"}</span><input aria-label={`${logical?.attribute ?? channel.name} value`} type="number" min="0" max={max} value={value} onChange={(e) => setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) }))} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button><button className="small-button" type="button" onClick={() => { setControlValues({}); setPreview([]); }}>RESET CONTROLS</button></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
+            {!project?.patches.length ? <div className="empty-table">Open Setup and import a fixture profile, then patch a fixture to start programming.</div> : <div className="control-layout"><aside className="fixture-list"><h3>FIXTURE LIST</h3><select className="fixture-group-filter" value={selectedGroup} onChange={(e) => { setSelectedGroup(e.target.value); const group = project.fixture_groups.find((g) => g.id === e.target.value); if (group?.patch_ids.length) setSelectedPatch(group.patch_ids[0]); }}><option value="">All fixtures</option>{project.fixture_groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{project.patches.filter((p) => !selectedGroup || project.fixture_groups.find((g) => g.id === selectedGroup)?.patch_ids.includes(p.id)).map((p) => { const profile = project.fixture_profiles.find((v) => v.id === p.profile_id); return <button type="button" key={p.id} className={selectedPatch === p.id ? "fixture-entry selected" : "fixture-entry"} onClick={() => setSelectedPatch(p.id)}><strong>{profile?.model ?? p.profile_id}</strong><span>U{getUniverse(p)} · {p.address.start}</span></button>; })}</aside><div className="programmer-area">{selectedPatchData && selectedMode ? <><div className="programmer-heading"><div><span className="section-label">{selectedProfile?.manufacturer}</span><h2>{selectedProfile?.model} · {selectedMode.name}</h2></div><span>{selectedMode.footprint} CHANNEL FOOTPRINT</span></div><div className="programmer-feature-tabs" role="group" aria-label="Programmer feature filter">{(["ALL","DIMMER","COLOR","POSITION","GOBO","BEAM","FOCUS","OTHER"] as FeatureTab[]).map((feature) => <button key={feature} type="button" className={selectedFeature === feature ? "selected" : ""} aria-pressed={selectedFeature === feature} onClick={() => setSelectedFeature(feature)}>{feature}</button>)}</div><div className="channel-grid">{selectedMode.channels.map((channel,index)=>({channel,index})).filter(({channel})=>selectedFeature === "ALL" || channelFeature(channel) === selectedFeature).map(({channel,index}) => { const max = channel.resolution === "sixteen_bit" ? 65535 : 255; const selectionKey = `${selectedPatchData.id}:${index}`; const logicalIndex = selectedLogicalChannels[selectionKey] ?? 0; const key = `${selectionKey}:${logicalIndex}`; const logical = channel.logical_channels[logicalIndex]; const value = controlValues[key] ?? logical?.default_value ?? 0; return <div className="channel-control" key={channel.name+index}><div className="channel-top"><strong>{channel.name}</strong><button className={activeControls[selectionKey] ? "channel-enable active" : "channel-enable"} type="button" aria-pressed={!!activeControls[selectionKey]} onClick={() => setActiveControls((v) => ({ ...v, [selectionKey]: !v[selectionKey] }))}>{activeControls[selectionKey] ? "ON" : "OFF"}</button><span>{channel.resolution === "sixteen_bit" ? "16-BIT" : "8-BIT"}</span></div>{channel.logical_channels.length > 1 && <select className="logical-channel-select" aria-label={`${channel.name} attribute`} value={logicalIndex} onChange={(e) => setSelectedLogicalChannels((old) => ({ ...old, [selectionKey]: Number(e.target.value) }))}>{channel.logical_channels.map((item, logicalPosition) => <option key={item.attribute+logicalPosition} value={logicalPosition}>{item.attribute}</option>)}</select>}<input aria-label={logical?.attribute ?? channel.name} type="range" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Number(e.target.value) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /><div className="channel-bottom"><span>{logical?.attribute ?? "Channel"}</span><input aria-label={`${logical?.attribute ?? channel.name} value`} type="number" min="0" max={max} value={value} onChange={(e) => { setControlValues((v) => ({ ...v, [key]: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })); setActiveControls((v) => ({ ...v, [selectionKey]: true })); }} /></div><div className="channel-offset">DMX {channel.offsets.map((o) => selectedPatchData.address.start + o).join(" / ")}</div></div>; })}</div><div className="button-row programmer-actions"><button className="action-button" type="button" onClick={() => renderPreview(false)} disabled={busy}>RENDER OFFLINE PREVIEW</button><button className="action-button start" type="button" onClick={() => renderPreview(true)} disabled={busy || !output.running}>RENDER &amp; SUBMIT LIVE</button><button className="small-button" type="button" onClick={() => { setControlValues({}); setActiveControls({}); setPreview([]); }}>RESET CONTROLS</button></div>{preview.length > 0 && <div className="preview-output"><strong>OFFLINE PREVIEW · NO TRANSMISSION</strong>{preview.map((f) => <div key={f.universe}>U{f.universe}: {f.slots.slice(0,24).map((v) => v.toString().padStart(3,"0")).join(" ")}</div>)}</div>}</> : <div className="empty-table">Select a fixture from the list to expose its profile-driven controls.</div>}</div></div>}
           </section>
           <section hidden={controlMode !== "manual"} className="console-panel">
             <div className="panel-title"><div><span className="section-label">DIRECT CHANNEL CONTROL</span><h1>Manual DMX</h1></div><span>512 SLOTS · 8-BIT</span></div>
@@ -445,7 +559,7 @@ export default function App() {
             <div className="manual-footer"><span>Editing U{manualUniverse} · channels {manualPage*32+1}–{manualPage*32+32}. Values remain local until submitted.</span><div className="manual-paging"><button className="small-button" type="button" disabled={manualPage===0} onClick={()=>setManualPage((v)=>Math.max(0,v-1))}>PREVIOUS</button><span>{manualPage+1} / 16</span><button className="small-button" type="button" disabled={manualPage===15} onClick={()=>setManualPage((v)=>Math.min(15,v+1))}>NEXT</button></div></div>
             <div className="warning-row"><strong>FULL FRAME</strong><span>Submitting this manual surface sends all 512 slot values for the selected universe. It can overwrite fixture-programmer values in that universe.</span></div>
             <label className="confirm-row"><input type="checkbox" checked={manualArmed} disabled={busy || !output.running} onChange={(e)=>setManualArmed(e.target.checked)}/><span>I understand this submits the complete 512-slot frame to the active output.</span></label>
-            <div className="button-row"><button className="action-button start" type="button" disabled={busy || !output.running || !manualArmed} onClick={()=>runCommand(async()=>{const universe=Number(manualUniverse);if(!Number.isInteger(universe)||universe<1)throw new Error("Universe must be a positive integer.");await invoke("submit_dmx_frame",{universe,slots:manualSlots});setManualArmed(false);}, "Manual DMX frame submitted.")}>SUBMIT FULL FRAME</button><button className="action-button" type="button" onClick={()=>setManualSlots(Array(512).fill(0))}>ZERO ALL CHANNELS</button></div>
+            <div className="button-row"><button className="action-button start" type="button" disabled={busy || !output.running || !manualArmed} onClick={submitManualFrame}>SUBMIT FULL FRAME</button><button className="action-button" type="button" onClick={()=>setManualSlots(Array(512).fill(0))}>ZERO ALL CHANNELS</button></div>
           </section>
         </div>}
 
