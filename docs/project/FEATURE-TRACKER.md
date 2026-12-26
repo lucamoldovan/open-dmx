@@ -6,7 +6,11 @@ Statuses: Not started, In progress, Blocked, Implemented, Tested, Deferred.
 
 ## Current branch snapshot — 2026-12-26
 
-Phase 3 output-engine implementation is frozen as a usable software baseline so Phase 4 can proceed. This is a scope closeout, not hardware certification. Virtual output and scheduler foundations are implemented; Art-Net, sACN and ENTTEC USB Pro paths exist. Physical/network interoperability, the FT232R adapter, OpenDMX host-timed USB, blackout-on-stop, and a full DMX monitor remain unverified or out of scope. The scheduler's timing-sensitive failure-isolation test was hardened in commit a7014fce; latest-head cross-platform CI must still be observed before claiming the fix passed.
+Phase 3 output-engine implementation is frozen as a usable software baseline so Phase 4 can proceed. This is a scope closeout, not hardware certification. Virtual output and scheduler foundations are implemented; Art-Net, sACN and ENTTEC USB Pro paths exist. Physical/network interoperability, the FT232R adapter, OpenDMX host-timed USB, blackout-on-stop, and a full DMX monitor remain unverified or out of scope. The scheduler's timing-sensitive failure-isolation test was hardened in commit a7014fce; latest-head cross-platform CI run 52009687211 was still running at the last audit.
+
+## Phase 4 branch snapshot — Programmer and scenes
+
+Branch: `feat/phase-4-programmer-scenes` (work in progress). The programmer now has an explicit `OFF = no contribution` versus `0 = active DMX zero` hint, plus an `APPLY LOOK TO GROUP` action. Group application maps source controls by matching channel name and logical attribute, clamps values to the target fixture's resolution, preserves active zero values, and leaves OFF or unmatched target channels untouched. Scene banks, explicit live scene triggering, fade execution and HTP/LTP/priority merge are not implemented yet; no concurrent scene playback is implied.
 
 ## Current branch snapshot — 2026-12-21
 
