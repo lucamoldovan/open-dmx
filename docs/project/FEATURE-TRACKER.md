@@ -12,6 +12,12 @@ Phase 3 output-engine implementation is frozen as a usable software baseline so 
 
 Branch: `feat/phase-4-programmer-scenes`. Implemented the group-look action with channel-name/logical-attribute matching, target-resolution clamping and strict OFF-versus-active-zero behavior. Added persistent scene banks with assignment/filtering and backward-compatible empty defaults for older project documents. Scene recall only loads the programmer; Show Builder has a separate live-playback arm and PLAY confirmation, output-health gating, sequential cue fades, cue holds and responsive cancellation. The Rust engine exposes tested priority-first HTP/LTP merging (HTP: max value at equal priority; LTP: newest order at equal priority); missing contributions remain OFF. Concurrent multi-source playback is deliberately not enabled, so the merge primitive is not yet a live mixer. Phase 4 CI and manual desktop/Virtual-output acceptance are pending.
 
+## Phase 5 branch snapshot — Effects and live operation
+
+Branch: `feat/phase-5-effects-live-operation`, based on the Phase 4 branch. The first implementation increment adds a pure Rust effect evaluator supporting sine, triangle, square and forward/reverse sawtooth waveforms, normalized center/size scaling, elapsed-time rate, phase offset and fixture-index phase spread. The evaluator validates non-finite parameters, invalid ranges and fixture indexes and has unit coverage for waveform reference points, determinism, clamping, fixture-order distribution and negative phase wrapping.
+
+This is engine groundwork only: no persistent effect-scene schema, UI editor, DMX output integration, BPM clock or concurrent multi-source playback has been added yet. Phase 4's HTP/LTP merge primitive remains the intended layer-composition foundation, but must be wired and tested before layered live playback is enabled.
+
 ## Current branch snapshot — 2026-12-21
 
 This snapshot is authoritative for `feat/interface-redesign`. Older dated entries below are historical progress notes and may describe an earlier state.
@@ -176,3 +182,13 @@ The detailed gap inventory and implementation order are maintained in `IMPLEMENT
 - Scene capture stores only active contributions; scene recall and local Touch recall restore the active contribution set. Live Touch submits only saved scene values.
 - This is not a full HTP/LTP programmer, priority/merge system, fixture-wide group programmer, fan control or Beam On implementation.
 - Current CI validation is pending; Windows desktop runtime and physical DMX tests remain outstanding.
+
+
+### Live effect transport increment
+
+- Added a native Tauri command that evaluates enabled effect definitions against fixture profiles, merges them above programmer controls (priority 110 versus 100, LTP), compiles full universe frames, and atomically submits the batch through the existing output scheduler.
+- Added explicit START LIVE EFFECTS confirmation and STOP EFFECTS controls. The UI sends one sequential update approximately every 40 ms (25 Hz target), using monotonic elapsed time. The native output scheduler remains responsible for the actual refresh cadence.
+- Output stop and component unmount cancel the loop. The loop checks output health before each submission; evaluation, merge, or submit errors stop playback and surface an error.
+- STOP EFFECTS intentionally leaves the last submitted look on output. STOP OUTPUT remains the separate action to stop the backend. No blackout is implied.
+- Effects currently override matching programmer channels through a higher-priority LTP layer. Multiple effect definitions writing the same physical channel are rejected. This does not yet provide independent concurrent programmer/scene/show/effect source layers or selectable HTP/LTP per attribute.
+- The current kind field is persisted as Value/Curve metadata; both currently use the same normalized waveform evaluator. BPM sync, Colour/Chaser/Move-specific models and physical hardware acceptance remain outstanding.

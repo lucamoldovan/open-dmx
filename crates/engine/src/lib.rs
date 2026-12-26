@@ -5,11 +5,13 @@
 //! deterministic 512-slot frames. Output timing and transport remain owned by
 //! the output scheduler and drivers.
 
+pub mod effects;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use open_dmx_domain::{
-    DmxFrame, FixturePatch, FixtureProfile, PatchAddress, UniverseId,
+    DmxFrame, EffectDefinition, EffectWaveform as DomainEffectWaveform, FixturePatch, FixtureProfile, PatchAddress, UniverseId,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -39,6 +41,7 @@ pub enum EngineError {
     LogicalChannelOutOfRange { patch_id: String, channel_index: usize, logical_channel_index: usize },
     ValueOutOfRange { patch_id: String, channel_index: usize, value: u16, maximum: u16 },
     ConflictingPhysicalChannelControl { patch_id: String, channel_index: usize },
+    InvalidEffect(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,6 +303,84 @@ pub fn compile_universe_frames(
     Ok(profile_frames)
 }
 
+
+/// Evaluate enabled project effects into sparse fixture controls.
+///
+/// Each definition's target_patch_ids order defines fixture phase order. The
+/// function is pure: callers provide elapsed time and decide how/when to merge
+/// the returned layer into output. Disabled definitions contribute nothing.
+pub fn evaluate_effect_controls(
+    profiles: &[FixtureProfile],
+    patches: &[FixturePatch],
+    effects: &[EffectDefinition],
+    elapsed_seconds: f64,
+) -> Result<Vec<FixtureControl>, EngineError> {
+    use effects::{evaluate_effect, EffectParameters, EffectWaveform};
+
+    let resolved = resolve_patches(profiles, patches)?;
+    let resolved_map: BTreeMap<&str, usize> = resolved.iter().enumerate()
+        .map(|(index, item)| (item.patch.id.as_str(), index)).collect();
+    let mut controls = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    for effect in effects.iter().filter(|effect| effect.enabled) {
+        let waveform = match effect.waveform {
+            DomainEffectWaveform::Sine => EffectWaveform::Sine,
+            DomainEffectWaveform::Triangle => EffectWaveform::Triangle,
+            DomainEffectWaveform::Square => EffectWaveform::Square,
+            DomainEffectWaveform::SawtoothForward => EffectWaveform::SawtoothForward,
+            DomainEffectWaveform::SawtoothReverse => EffectWaveform::SawtoothReverse,
+        };
+        if effect.target_patch_ids.is_empty() || effect.attribute.trim().is_empty() {
+            return Err(EngineError::InvalidEffect(format!("effect {} has no targets or attribute", effect.id)));
+        }
+        let parameters = EffectParameters {
+            rate_hz: effect.rate_hz,
+            phase_cycles: effect.phase_cycles,
+            fixture_phase_spread_cycles: effect.fixture_phase_spread_cycles,
+            center: effect.center,
+            size: effect.size,
+        };
+
+        for (fixture_index, patch_id) in effect.target_patch_ids.iter().enumerate() {
+            let resolved_index = resolved_map.get(patch_id.as_str()).ok_or_else(|| EngineError::InvalidEffect(
+                format!("effect {} references missing fixture {}", effect.id, patch_id)
+            ))?;
+            let resolved_patch = &resolved[*resolved_index];
+            let patch = resolved_patch.patch;
+            let mode = resolved_patch.mode;
+
+            let mut matched = false;
+            for (channel_index, channel) in mode.channels.iter().enumerate() {
+                for (logical_channel_index, logical) in channel.logical_channels.iter().enumerate() {
+                    if !logical.attribute.eq_ignore_ascii_case(&effect.attribute) { continue; }
+                    matched = true;
+                    let key = (patch.id.clone(), channel_index);
+                    if !seen.insert(key) {
+                        return Err(EngineError::ConflictingPhysicalChannelControl {
+                            patch_id: patch.id.clone(), channel_index
+                        });
+                    }
+                    let normalized = evaluate_effect(
+                        waveform, parameters, elapsed_seconds, fixture_index, effect.target_patch_ids.len()
+                    ).map_err(|error| EngineError::InvalidEffect(format!("{}: {:?}", effect.id, error)))?;
+                    let maximum = channel.resolution.maximum();
+                    let value = (normalized * f64::from(maximum)).round() as u16;
+                    controls.push(FixtureControl {
+                        patch_id: patch.id.clone(), channel_index, logical_channel_index, value
+                    });
+                }
+            }
+            if !matched {
+                return Err(EngineError::InvalidEffect(format!(
+                    "effect {} targets fixture {} without attribute {}", effect.id, patch.id, effect.attribute
+                )));
+            }
+        }
+    }
+    Ok(controls)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,6 +426,51 @@ mod tests {
             id: id.into(), profile_id: "profile-wash".into(), mode_name: "Basic".into(),
             universe: UniverseId(universe), address: PatchAddress::new(address, 3).unwrap(),
         }
+    }
+
+
+    fn effect(id: &str, attribute: &str, enabled: bool, targets: Vec<String>) -> EffectDefinition {
+        EffectDefinition {
+            id: id.into(), name: id.into(), kind: open_dmx_domain::EffectKind::Value,
+            target_patch_ids: targets, attribute: attribute.into(),
+            waveform: DomainEffectWaveform::Square, rate_hz: 1.0, phase_cycles: 0.0,
+            fixture_phase_spread_cycles: 0.0, center: 0.5, size: 0.5, enabled,
+        }
+    }
+
+    #[test]
+    fn enabled_effects_compile_to_profile_aware_eight_and_sixteen_bit_controls() {
+        let effects = vec![
+            effect("dimmer", "Dimmer", true, vec!["f1".into()]),
+            effect("pan", "Pan", true, vec!["f1".into()]),
+        ];
+        let controls = evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &effects, 0.0).unwrap();
+        assert_eq!(controls.len(), 2);
+        assert_eq!(controls[0], FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 255 });
+        assert_eq!(controls[1], FixtureControl { patch_id: "f1".into(), channel_index: 1, logical_channel_index: 0, value: 65535 });
+    }
+
+    #[test]
+    fn disabled_effects_contribute_nothing_and_target_order_drives_phase() {
+        let disabled = effect("off", "Dimmer", false, vec!["f1".into()]);
+        assert!(evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &[disabled], 0.0).unwrap().is_empty());
+
+        let mut spread = effect("spread", "Dimmer", true, vec!["f1".into(), "f2".into()]);
+        spread.waveform = DomainEffectWaveform::SawtoothForward;
+        spread.fixture_phase_spread_cycles = 0.5;
+        let controls = evaluate_effect_controls(
+            &[profile()], &[patch("f1", 1, 1), patch("f2", 1, 4)], &[spread], 0.0
+        ).unwrap();
+        assert_eq!(controls.iter().map(|control| control.value).collect::<Vec<_>>(), vec![0, 128]);
+    }
+
+    #[test]
+    fn effect_compilation_rejects_missing_attribute_and_duplicate_effect_writes() {
+        let missing = effect("bad", "Gobo", true, vec!["f1".into()]);
+        assert!(matches!(evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &[missing], 0.0), Err(EngineError::InvalidEffect(_))));
+
+        let effects = vec![effect("a", "Dimmer", true, vec!["f1".into()]), effect("b", "Dimmer", true, vec!["f1".into()])];
+        assert!(matches!(evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &effects, 0.0), Err(EngineError::ConflictingPhysicalChannelControl { .. })));
     }
 
     #[test]

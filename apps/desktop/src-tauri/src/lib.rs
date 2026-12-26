@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, fs, io::{Cursor, Write}, net::{Ipv4Addr, SocketAddr}, path::Path, sync::Mutex};
 
-use open_dmx_domain::{DmxFrame, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
-use open_dmx_engine::{compile_universe_frames, FixtureControl};
+use open_dmx_domain::{DmxFrame, EffectDefinition, FixturePatch, FixtureProfile, UniverseId, DMX_SLOTS_PER_UNIVERSE};
+use open_dmx_engine::{compile_universe_frames, evaluate_effect_controls, merge_fixture_control_layers, ControlLayer, FixtureControl, MergeMode};
 use open_dmx_project::{load_project, save_project_atomic, ProjectDocument};
 use open_dmx_fixture_import::{import_gdtf, GdtfImportResult};
 use open_dmx_output_artnet::{discover_artnet_nodes, ArtNetConfig, ArtNetDiscoveryConfig, ArtNetOutput, ArtNetNode};
@@ -393,6 +393,39 @@ fn render_and_submit_fixture_controls(
 
 
 #[tauri::command]
+fn render_and_submit_effect_controls(
+    state: State<'_, AppState>,
+    profiles: Vec<FixtureProfile>,
+    patches: Vec<FixturePatch>,
+    controls: Vec<FixtureControl>,
+    effects: Vec<EffectDefinition>,
+    elapsed_seconds: f64,
+) -> Result<Vec<u32>, String> {
+    if !elapsed_seconds.is_finite() || elapsed_seconds < 0.0 {
+        return Err("Effect elapsed time must be finite and non-negative".into());
+    }
+    let effect_controls = evaluate_effect_controls(&profiles, &patches, &effects, elapsed_seconds)
+        .map_err(|error| format!("Effect evaluation failed: {error:?}"))?;
+    let merged = merge_fixture_control_layers(
+        &[
+            ControlLayer { priority: 100, order: 0, controls },
+            ControlLayer { priority: 110, order: 1, controls: effect_controls },
+        ],
+        MergeMode::LatestTakesPrecedence,
+    ).map_err(|error| format!("Effect layer merge failed: {error:?}"))?;
+    let frames = compile_universe_frames(&profiles, &patches, &merged)
+        .map_err(|error| format!("Effect frame rendering failed: {error:?}"))?;
+    let universes = frames.keys().map(|universe| universe.0).collect::<Vec<_>>();
+    let output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
+    let active = output.as_ref().ok_or_else(|| "No output backend is running".to_string())?;
+    active.scheduler.handle().submit_frames(frames)
+        .map_err(|error| format!("Could not queue effect universe frames: {error:?}"))?;
+    Ok(universes)
+}
+
+
+
+#[tauri::command]
 fn validate_project_document(document: ProjectDocument) -> Result<(), String> {
     document.validate().map_err(|error| format!("Project validation failed: {error:?}"))
 }
@@ -586,7 +619,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls,
+            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls, render_and_submit_effect_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
             list_serial_ports, start_enttec_pro_output, get_output_status, stop_output
         ])

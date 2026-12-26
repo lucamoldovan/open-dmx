@@ -98,6 +98,33 @@ pub struct FixtureProfile {
     pub modes: Vec<FixtureMode>,
 }
 
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EffectKind { Value, Curve }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EffectWaveform { Sine, Triangle, Square, SawtoothForward, SawtoothReverse }
+
+/// Persistable effect configuration. Runtime timing and output are external.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EffectDefinition {
+    pub id: String,
+    pub name: String,
+    pub kind: EffectKind,
+    pub target_patch_ids: Vec<String>,
+    pub attribute: String,
+    pub waveform: EffectWaveform,
+    pub rate_hz: f64,
+    pub phase_cycles: f64,
+    pub fixture_phase_spread_cycles: f64,
+    pub center: f64,
+    pub size: f64,
+    #[serde(default)]
+    pub enabled: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixturePatch {
     pub id: String,
