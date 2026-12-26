@@ -432,6 +432,51 @@ mod tests {
         }
     }
 
+
+    fn effect(id: &str, attribute: &str, enabled: bool, targets: Vec<String>) -> EffectDefinition {
+        EffectDefinition {
+            id: id.into(), name: id.into(), kind: open_dmx_domain::EffectKind::Value,
+            target_patch_ids: targets, attribute: attribute.into(),
+            waveform: DomainEffectWaveform::Square, rate_hz: 1.0, phase_cycles: 0.0,
+            fixture_phase_spread_cycles: 0.0, center: 0.5, size: 0.5, enabled,
+        }
+    }
+
+    #[test]
+    fn enabled_effects_compile_to_profile_aware_eight_and_sixteen_bit_controls() {
+        let effects = vec![
+            effect("dimmer", "Dimmer", true, vec!["f1".into()]),
+            effect("pan", "Pan", true, vec!["f1".into()]),
+        ];
+        let controls = evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &effects, 0.0).unwrap();
+        assert_eq!(controls.len(), 2);
+        assert_eq!(controls[0], FixtureControl { patch_id: "f1".into(), channel_index: 0, logical_channel_index: 0, value: 255 });
+        assert_eq!(controls[1], FixtureControl { patch_id: "f1".into(), channel_index: 1, logical_channel_index: 0, value: 65535 });
+    }
+
+    #[test]
+    fn disabled_effects_contribute_nothing_and_target_order_drives_phase() {
+        let disabled = effect("off", "Dimmer", false, vec!["f1".into()]);
+        assert!(evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &[disabled], 0.0).unwrap().is_empty());
+
+        let mut spread = effect("spread", "Dimmer", true, vec!["f1".into(), "f2".into()]);
+        spread.waveform = DomainEffectWaveform::SawtoothForward;
+        spread.fixture_phase_spread_cycles = 0.5;
+        let controls = evaluate_effect_controls(
+            &[profile()], &[patch("f1", 1, 1), patch("f2", 1, 4)], &[spread], 0.0
+        ).unwrap();
+        assert_eq!(controls.iter().map(|control| control.value).collect::<Vec<_>>(), vec![0, 128]);
+    }
+
+    #[test]
+    fn effect_compilation_rejects_missing_attribute_and_duplicate_effect_writes() {
+        let missing = effect("bad", "Gobo", true, vec!["f1".into()]);
+        assert!(matches!(evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &[missing], 0.0), Err(EngineError::InvalidEffect(_))));
+
+        let effects = vec![effect("a", "Dimmer", true, vec!["f1".into()]), effect("b", "Dimmer", true, vec!["f1".into()])];
+        assert!(matches!(evaluate_effect_controls(&[profile()], &[patch("f1", 1, 1)], &effects, 0.0), Err(EngineError::ConflictingPhysicalChannelControl { .. })));
+    }
+
     #[test]
     fn htp_merge_uses_highest_priority_then_highest_value_and_ignores_off() {
         let layers = vec![
