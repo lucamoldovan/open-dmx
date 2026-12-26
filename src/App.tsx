@@ -477,9 +477,9 @@ export default function App() {
     const ids = new Set([...starts.keys(), ...targets.keys()]);
     const progress = fade <= 0 ? 1 : Math.max(0, Math.min(1, elapsed / fade));
     return [...ids].map((id) => {
-      const target = targets.get(id)!;
+      const target = targets.get(id) ?? starts.get(id)!;
       const start = starts.get(id) ?? { ...target, value: defaults.get(id) ?? target.value };
-      const destination = targets.get(id) ?? start;
+      const destination = target;
       return { ...destination, value: Math.round(start.value + (destination.value - start.value) * progress) };
     });
   }
