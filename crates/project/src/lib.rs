@@ -10,7 +10,7 @@ use std::{
     path::Path,
 };
 
-use open_dmx_domain::{FixturePatch, FixtureProfile, PatchAddress};
+use open_dmx_domain::{EffectDefinition, FixturePatch, FixtureProfile, PatchAddress};
 use serde::{Deserialize, Serialize};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 2;
@@ -38,6 +38,8 @@ pub struct ProjectDocument {
     pub scenes: Vec<FixtureScene>,
     #[serde(default)]
     pub scene_banks: Vec<SceneBank>,
+    #[serde(default)]
+    pub effects: Vec<EffectDefinition>,
     #[serde(default)]
     pub show_cues: Vec<ShowCue>,
     #[serde(default)]
@@ -240,6 +242,35 @@ impl ProjectDocument {
             }
         }
 
+        let mut effect_ids = BTreeSet::new();
+        for effect in &self.effects {
+            if effect.id.trim().is_empty() || !effect_ids.insert(effect.id.as_str()) || effect.name.trim().is_empty() {
+                return Err(ProjectError::InvalidProject(format!("effect {} has an empty name or duplicate/empty ID", effect.id)));
+            }
+            if effect.attribute.trim().is_empty() || effect.target_patch_ids.is_empty() {
+                return Err(ProjectError::InvalidProject(format!("effect {} needs an attribute and at least one target fixture", effect.id)));
+            }
+            if !effect.rate_hz.is_finite() || effect.rate_hz < 0.0
+                || !effect.phase_cycles.is_finite()
+                || !effect.fixture_phase_spread_cycles.is_finite()
+                || !effect.center.is_finite() || !(0.0..=1.0).contains(&effect.center)
+                || !effect.size.is_finite() || !(0.0..=1.0).contains(&effect.size) {
+                return Err(ProjectError::InvalidProject(format!("effect {} has invalid waveform parameters", effect.id)));
+            }
+            let mut targets = BTreeSet::new();
+            for patch_id in &effect.target_patch_ids {
+                if !targets.insert(patch_id.as_str()) || !patch_ids.contains(patch_id.as_str()) {
+                    return Err(ProjectError::InvalidProject(format!("effect {} has a duplicate or missing target fixture {}", effect.id, patch_id)));
+                }
+                let patch = self.patches.iter().find(|patch| patch.id == *patch_id).expect("patch ID checked above");
+                let profile = profiles.get(patch.profile_id.as_str()).expect("patch profile validated above");
+                let mode = profile.modes.iter().find(|mode| mode.name == patch.mode_name).expect("patch mode validated above");
+                if !mode.channels.iter().flat_map(|channel| &channel.logical_channels).any(|logical| logical.attribute.eq_ignore_ascii_case(&effect.attribute)) {
+                    return Err(ProjectError::InvalidProject(format!("effect {} targets fixture {} which has no {} attribute", effect.id, patch_id, effect.attribute)));
+                }
+            }
+        }
+
         let mut cue_ids = BTreeSet::new();
         let scene_ids: BTreeSet<&str> = self.scenes.iter().map(|scene| scene.id.as_str()).collect();
         for cue in &self.show_cues {
@@ -330,6 +361,7 @@ pub fn decode_project(bytes: &[u8]) -> Result<ProjectDocument, ProjectError> {
                 fixture_groups: Vec::new(),
                 scenes: Vec::new(),
                 scene_banks: Vec::new(),
+                effects: Vec::new(),
                 show_cues: Vec::new(),
                 touch_pages: Vec::new(),
             }
