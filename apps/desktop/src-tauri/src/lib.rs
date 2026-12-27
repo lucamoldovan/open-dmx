@@ -342,6 +342,29 @@ fn discover_artnet(
     discover_artnet_nodes(config).map_err(|error| format!("{error:?}"))
 }
 
+fn ensure_virtual_replay_backend(mode: &str) -> Result<(), String> {
+    if mode == "virtual" {
+        Ok(())
+    } else {
+        Err("Recorded replay is restricted to the Virtual output backend".into())
+    }
+}
+
+#[tauri::command]
+fn submit_virtual_replay_frame(state: State<'_, AppState>, universe: u32, slots: Vec<u8>) -> Result<(), String> {
+    if slots.len() != DMX_SLOTS_PER_UNIVERSE {
+        return Err(format!("A DMX frame must contain exactly {} slots", DMX_SLOTS_PER_UNIVERSE));
+    }
+    if universe == 0 { return Err("Application universe IDs start at 1".into()); }
+    let slots: [u8; DMX_SLOTS_PER_UNIVERSE] = slots.try_into()
+        .map_err(|_| "invalid DMX frame length".to_string())?;
+    let frame = DmxFrame::from_slots(slots);
+    let output = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?;
+    let active = output.as_ref().ok_or_else(|| "No output backend is running".to_string())?;
+    ensure_virtual_replay_backend(active.mode)?;
+    active.scheduler.handle().submit_frame(UniverseId(universe), frame)
+        .map_err(|error| format!("{:?}", error))
+}
 #[tauri::command]
 fn submit_dmx_frame(state: State<'_, AppState>, universe: u32, slots: Vec<u8>) -> Result<(), String> {
     if slots.len() != DMX_SLOTS_PER_UNIVERSE {
@@ -503,6 +526,16 @@ fn get_output_status(state: State<'_, AppState>) -> OutputStatus {
 }
 
 #[tauri::command]
+fn get_output_monitor_frames(state: State<'_, AppState>) -> Vec<RenderedUniverseFrame> {
+    state.output.lock().ok()
+        .and_then(|output| output.as_ref().map(|active| active.scheduler.handle().snapshot_frames()))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(universe, frame)| RenderedUniverseFrame { universe: universe.0, slots: frame.slots().to_vec() })
+        .collect()
+}
+
+#[tauri::command]
 fn stop_output(state: State<'_, AppState>) -> Result<(), String> {
     let active = state.output.lock().map_err(|_| "output state lock is poisoned".to_string())?.take();
     if let Some(active) = active {
@@ -531,6 +564,14 @@ mod tests {
             is_up,
             is_point_to_point: false,
             mac_address: None,
+        }
+    }
+
+    #[test]
+    fn virtual_replay_rejects_every_non_virtual_backend() {
+        assert!(ensure_virtual_replay_backend("virtual").is_ok());
+        for backend in ["artnet", "sacn-e1.31", "enttec-dmx-usb-pro", "not-configured"] {
+            assert!(ensure_virtual_replay_backend(backend).is_err(), "accepted {}", backend);
         }
     }
 
@@ -619,9 +660,9 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_runtime_status, start_virtual_output, start_artnet_output,
-            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, render_fixture_controls, render_and_submit_fixture_controls, render_and_submit_effect_controls,
+            start_sacn_output, list_network_interfaces, discover_artnet, submit_dmx_frame, submit_virtual_replay_frame, render_fixture_controls, render_and_submit_fixture_controls, render_and_submit_effect_controls,
             validate_project_document, load_project_document, save_project_document, import_gdtf_archive,
-            list_serial_ports, start_enttec_pro_output, get_output_status, stop_output
+            list_serial_ports, start_enttec_pro_output, get_output_status, get_output_monitor_frames, stop_output
         ])
         .run(tauri::generate_context!())
         .expect("error while running Open DMX");
