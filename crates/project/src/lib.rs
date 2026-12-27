@@ -619,7 +619,7 @@ mod tests {
 
     #[test]
     fn show_tracks_round_trip_and_validate_clip_timing_and_scene_references() {
-        let mut document = sample_project();
+        let mut document = sample();
         document.scenes.push(FixtureScene { id: "scene-1".into(), name: "Warm".into(), values: vec![] });
         document.show_tracks.push(ShowTrack { id: "track-1".into(), name: "Looks".into(), clips: vec![ShowClip {
             id: "clip-1".into(), scene_id: "scene-1".into(), start_ms: 2500, duration_ms: 5000, fade_in_ms: 1200,
