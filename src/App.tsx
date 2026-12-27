@@ -103,6 +103,7 @@ export default function App() {
   }, []);
   useEffect(() => { let active = true; Promise.all([invoke<RuntimeStatus>("get_runtime_status"), invoke<OutputStatus>("get_output_status"), invoke<RenderedFrame[]>("get_output_monitor_frames")]).then(([r,o,frames]) => { if (active) { setRuntime(r); setOutput(o); setMonitorFrames(frames); } }).catch((e: unknown) => { if (active) { setError(errorText(e)); setRuntime((v) => ({ ...v, phase: "Native core unavailable" })); } }); return () => { active = false; }; }, []);
   useEffect(() => { if (!output.running) return; const timer = window.setInterval(() => { refreshStatus().catch((e: unknown) => setError(errorText(e))); }, 750); return () => window.clearInterval(timer); }, [output.running, refreshStatus]);
+  useEffect(() => { if (!output.running) { monitorReplayTokenRef.current += 1; setReplayingOutput(false); setIsRecordingOutput(false); } }, [output.running]);
 
   useEffect(() => {
     if (!isRecordingOutput || !output.running) return;
