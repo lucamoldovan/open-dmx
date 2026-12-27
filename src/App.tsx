@@ -20,6 +20,10 @@ export default function App() {
   const { project, dirty } = projectController;
   const [runtime, setRuntime] = useState(emptyRuntime);
   const [output, setOutput] = useState(emptyOutput);
+  const [monitorFrames, setMonitorFrames] = useState<RenderedFrame[]>([]);
+  const [isRecordingOutput, setIsRecordingOutput] = useState(false);
+  const [recordedOutput, setRecordedOutput] = useState<{ elapsedMs: number; frames: RenderedFrame[] }[]>([]);
+  const [replayingOutput, setReplayingOutput] = useState(false);
   const [page, setPage] = useState<Page>("overview");
   const [projectPath, setProjectPath] = useState("");
   const [projectName, setProjectName] = useState("Untitled show");
@@ -86,6 +90,10 @@ export default function App() {
   const patchingRef = useRef(false);
   const playbackTokenRef = useRef(0);
   const effectPlaybackTokenRef = useRef(0);
+  const monitorReplayTokenRef = useRef(0);
+  const recordingStartedAtRef = useRef(0);
+  const monitorFramesRef = useRef<RenderedFrame[]>([]);
+  monitorFramesRef.current = monitorFrames;
   useEffect(() => () => { playbackTokenRef.current += 1; effectPlaybackTokenRef.current += 1; }, []);
   useEffect(() => { setEffectAttribute(""); }, [selectedPatch]);
 
@@ -99,11 +107,12 @@ export default function App() {
   useEffect(() => {
     if (!isRecordingOutput || !output.running) return;
     const timer = window.setInterval(() => {
-      if (!monitorFrames.length) return;
-      setRecordedOutput((items) => [...items, { elapsedMs: Date.now() - recordingStartedAtRef.current, frames: monitorFrames.map((frame) => ({ universe: frame.universe, slots: [...frame.slots] })) }].slice(-1000));
+      const frames = monitorFramesRef.current;
+      if (!frames.length) return;
+      setRecordedOutput((items) => [...items, { elapsedMs: Math.max(0, Math.round(performance.now() - recordingStartedAtRef.current)), frames: frames.map((frame) => ({ universe: frame.universe, slots: [...frame.slots] })) }].slice(-1000));
     }, 100);
     return () => window.clearInterval(timer);
-  }, [isRecordingOutput, output.running, monitorFrames]);
+  }, [isRecordingOutput, output.running]);
 
   async function replayRecordedOutput() {
     if (output.backend !== "virtual" || !output.running || !recordedOutput.length) return;
@@ -118,7 +127,7 @@ export default function App() {
         if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait));
         for (const frame of entry.frames) {
           if (token !== monitorReplayTokenRef.current) break;
-          await invoke("submit_dmx_frame", { universe: frame.universe, slots: frame.slots });
+          await invoke("submit_virtual_replay_frame", { universe: frame.universe, slots: frame.slots });
         }
         previous = entry.elapsedMs;
       }
@@ -139,7 +148,7 @@ export default function App() {
   function resetProjectEditorState() {
     setControlValues({}); setActiveControls({}); setSelectedLogicalChannels({}); setPreview([]);
     setProfileSelection(""); setModeSelection(""); setSelectedPatch(""); setStageSelection([]);
-    playbackTokenRef.current += 1; setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSelectedSceneBank(""); setSceneBankName("Main"); setShowPlaybackArmed(false); setShowPlaying(false); setSceneName("Scene 1");
+    playbackTokenRef.current += 1; monitorReplayTokenRef.current += 1; setReplayingOutput(false); setIsRecordingOutput(false); setGroupMembers([]); setSelectedGroup(""); setSelectedScene(""); setSelectedSceneBank(""); setSceneBankName("Main"); setShowPlaybackArmed(false); setShowPlaying(false); setSceneName("Scene 1");
     setCueName("Cue 1"); setCueScene(""); setTouchPageName("Main"); setSelectedTouchPage(""); setTouchScene("");
     setControlMode("fixtures"); setManualUniverse("1"); setManualPage(0); setManualSlots(Array(512).fill(0));
     setManualArmed(false); setTouchLiveArmed(false); setShowAdvanced(false); setSelectedFeature("ALL");
@@ -759,7 +768,7 @@ export default function App() {
                 {backend === "sacn" && <><label className="form-row"><span>Source name</span><input value={sacnSource} disabled={busy || output.running} onChange={(e) => setSacnSource(e.target.value)} /></label><label className="form-row"><span>Universe mapping</span><input value={sacnMappings} disabled={busy || output.running} onChange={(e) => setSacnMappings(e.target.value)} /></label><label className="form-row"><span>Priority</span><input type="number" min="0" max="200" value={sacnPriority} disabled={busy || output.running} onChange={(e) => setSacnPriority(e.target.value)} /></label><div className="mapping-hint">Optional interface binding uses the selected IPv4 interface from Setup.</div><div className="warning-row"><strong>NETWORK OUTPUT</strong><span>sACN packets will be transmitted using the configured source identity.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I checked the source and universe mapping.</span></label></>}
                 {backend === "enttec" && <><label className="form-row"><span>Serial device</span><select value={usbPort} disabled={busy || output.running} onChange={(e) => setUsbPort(e.target.value)}><option value="">Select a serial port</option>{ports.map((p) => <option key={p.portName} value={p.portName}>{p.portName} · {p.portType}</option>)}</select></label><label className="form-row"><span>Application universe</span><input type="number" min="1" value={usbUniverse} disabled={busy || output.running} onChange={(e) => setUsbUniverse(e.target.value)} /></label><div className="warning-row"><strong>PHYSICAL OUTPUT</strong><span>This driver supports the buffered ENTTEC DMX USB Pro protocol (70304), not ENTTEC Open DMX USB.</span></div><label className="confirm-row"><input type="checkbox" checked={networkArmed} disabled={busy || output.running} onChange={(e) => setNetworkArmed(e.target.checked)} /><span>I have verified the device and physical fixture line.</span></label></>}
               </div>
-              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { playbackTokenRef.current += 1; effectPlaybackTokenRef.current += 1; setEffectPlaying(false); setShowPlaying(false); setShowPlaybackArmed(false); await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
+              <div className="output-controls"><button className="action-button start" type="button" onClick={startOutput} disabled={busy || output.running || (backend !== "virtual" && !networkArmed)}>{busy ? "PLEASE WAIT…" : "START OUTPUT"}</button><button className="action-button" type="button" onClick={sendTestFrame} disabled={busy || !output.running || backend !== "virtual" || output.backend !== "virtual"} title="Diagnostic only: sends a test frame to the Virtual backend.">VIRTUAL TEST FRAME</button><button className="action-button stop" type="button" onClick={() => runCommand(async () => { playbackTokenRef.current += 1; effectPlaybackTokenRef.current += 1; monitorReplayTokenRef.current += 1; setReplayingOutput(false); setIsRecordingOutput(false); setEffectPlaying(false); setShowPlaying(false); setShowPlaybackArmed(false); await invoke("stop_output"); setNetworkArmed(false); setManualArmed(false); }, "Output stopped.")} disabled={busy || !output.running}>STOP OUTPUT</button><button className="small-button" type="button" onClick={refreshHardware} disabled={busy}>Refresh devices</button></div>
               {output.lastError && <div className="error-message"><strong>Output warning</strong><span>{output.lastError}</span></div>}
             </section>
             <aside className="monitor-panel"><div className="monitor-heading"><span className="section-label">ENGINE MONITOR</span><h2>Live status</h2></div>
@@ -767,7 +776,7 @@ export default function App() {
               <div className="monitor-footnote">Counters describe scheduler/driver submissions, not independently verified light output.</div>
             </aside>
           </div>
-          <section className="console-panel dmx-monitor-panel"><div className="dmx-record-toolbar"><button className="small-button" type="button" disabled={!output.running || replayingOutput} onClick={() => { if (isRecordingOutput) setIsRecordingOutput(false); else { recordingStartedAtRef.current = Date.now(); setRecordedOutput([]); setIsRecordingOutput(true); } }}>{isRecordingOutput ? "STOP RECORDING" : "RECORD SESSION"}</button><button className="small-button" type="button" disabled={output.backend !== "virtual" || !output.running || !recordedOutput.length || replayingOutput} onClick={() => void replayRecordedOutput()}>REPLAY TO VIRTUAL</button><button className="small-button" type="button" disabled={!replayingOutput} onClick={stopRecordedReplay}>STOP REPLAY</button><span>{recordedOutput.length} / 1000 snapshots{isRecordingOutput ? " · RECORDING" : ""}</span></div><div className="panel-title"><div><span className="section-label">LIVE OUTPUT</span><h2>DMX level monitor</h2></div><span>{monitorFrames.length} ACTIVE UNIVERSES</span></div>{monitorFrames.length ? <div className="dmx-monitor-universes">{monitorFrames.map((frame) => <div className="dmx-monitor-universe" key={frame.universe}><strong>U{frame.universe}</strong><div className="dmx-level-grid">{frame.slots.map((value,index) => <div className="dmx-level-cell" key={index} title={`Universe ${frame.universe} · Channel ${index+1}: ${value}`}><span>{index+1}</span><i style={{ height: `${value/255*100}%` }} /><b>{value}</b></div>)}</div></div>)}</div> : <p className="subtle-copy">Start an output and submit fixture or manual DMX values to see the latest scheduler-held levels here. This software snapshot is not an electrical DMX analyser.</p>}</section><section className="universe-section"><div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>{output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}</section>
+          <section className="console-panel dmx-monitor-panel"><div className="dmx-record-toolbar"><button className="small-button" type="button" disabled={!output.running || replayingOutput} onClick={() => { if (isRecordingOutput) setIsRecordingOutput(false); else { recordingStartedAtRef.current = performance.now(); setRecordedOutput([]); setIsRecordingOutput(true); } }}>{isRecordingOutput ? "STOP RECORDING" : "RECORD SESSION"}</button><button className="small-button" type="button" disabled={output.backend !== "virtual" || !output.running || !recordedOutput.length || replayingOutput} onClick={() => void replayRecordedOutput()}>REPLAY TO VIRTUAL</button><button className="small-button" type="button" disabled={!replayingOutput} onClick={stopRecordedReplay}>STOP REPLAY</button><span>{recordedOutput.length} / 1000 snapshots{isRecordingOutput ? " · RECORDING" : ""}</span></div><div className="panel-title"><div><span className="section-label">LIVE OUTPUT</span><h2>DMX level monitor</h2></div><span>{monitorFrames.length} ACTIVE UNIVERSES</span></div>{monitorFrames.length ? <div className="dmx-monitor-universes">{monitorFrames.map((frame) => <div className="dmx-monitor-universe" key={frame.universe}><strong>U{frame.universe}</strong><div className="dmx-level-grid">{frame.slots.map((value,index) => <div className="dmx-level-cell" key={index} title={`Universe ${frame.universe} · Channel ${index+1}: ${value}`}><span>{index+1}</span><i style={{ height: `${value/255*100}%` }} /><b>{value}</b></div>)}</div></div>)}</div> : <p className="subtle-copy">Start an output and submit fixture or manual DMX values to see the latest scheduler-held levels here. This software snapshot is not an electrical DMX analyser.</p>}</section><section className="universe-section"><div className="table-heading"><div><span className="section-label">OUTPUT DIAGNOSTICS</span><h2>Universe activity</h2></div><span>{output.perUniverse.length} ACTIVE ENTRIES</span></div>{output.perUniverse.length ? <table><thead><tr><th>UNIVERSE</th><th>SUCCESSFUL SUBMISSIONS</th><th>ERRORS</th><th>LAST ERROR</th></tr></thead><tbody>{output.perUniverse.map((item) => <tr key={item.universe}><td>U{item.universe}</td><td>{item.framesSent.toLocaleString()}</td><td className={item.sendErrors ? "state-error" : ""}>{item.sendErrors}</td><td className="last-error">{item.lastError ?? "—"}</td></tr>)}</tbody></table> : <div className="empty-table">No active universe output. Start an output driver to see activity here.</div>}</section>
         </>}
 
         {page === "setup" && <div className="setup-workspace">
